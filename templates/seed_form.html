@@ -1,0 +1,314 @@
+{% extends "base.html" %}
+
+{% block title %}Seed Management - Agriculture System{% endblock %}
+{% block header %}Seed Usage Entry{% endblock %}
+{% block subheader %}Record seed usage for different crops{% endblock %}
+
+{% block content %}
+<!-- Hidden data passed from backend -->
+{% if success %}
+<div id="successFlag" data-success="true" style="display: none;"></div>
+{% endif %}
+
+<form action="/insert/seed" method="POST" id="seedForm">
+    <div class="form-group">
+        <label for="date">Date:</label>
+        <input type="date" id="date" name="date" required>
+    </div>
+    
+    <div class="form-group">
+        <label for="name_batayidar">Batayidar Name:</label>
+        <select id="name_batayidar" name="name_batayidar" required>
+            <option value="">Select Batayidar</option>
+            {% for n in names %}
+            <option value="{{ n }}">{{ n }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    
+    <div class="form-group">
+        <label for="crop">Crop Type:</label>
+        <select id="crop" name="crop" required>
+            <option value="">Select Crop</option>
+            {% for c in crops %}
+            <option value="{{ c }}">{{ c }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    
+    <div class="form-group">
+        <label for="qty">Seed Quantity:</label>
+        <input type="number" id="qty" name="qty" step="0.01" min="0" required placeholder="Enter seed quantity">
+    </div>
+    
+    <div class="form-group">
+        <label for="notes">Notes (Optional):</label>
+        <textarea id="notes" name="notes" rows="2" placeholder="Add any additional notes"></textarea>
+    </div>
+    
+    <div class="button-group">
+        <button type="submit" class="submit-btn">
+            <span>Save Seed Data</span>
+        </button>
+        <button type="button" class="reset-btn" onclick="resetForm()">
+            <span>Reset Form</span>
+        </button>
+    </div>
+</form>
+
+<a href="/" class="back-btn">← Back to Main Menu</a>
+
+<!-- Custom Popup Message -->
+<div id="successPopup" class="popup">
+    <div class="popup-content">
+        <div class="popup-icon">✓</div>
+        <h3>Success!</h3>
+        <p>Seed data has been saved successfully.</p>
+        <button class="popup-btn" onclick="hidePopupAndClear()">Add Next Entry</button>
+    </div>
+</div>
+
+<script>
+// Check if success flag exists and show popup
+document.addEventListener('DOMContentLoaded', function() {
+    var successFlag = document.getElementById('successFlag');
+    if (successFlag) {
+        setTimeout(function() {
+            showPopup();
+            clearForm();
+        }, 100);
+    }
+    
+    // Set default date to today
+    var today = new Date().toISOString().split('T')[0];
+    var dateInput = document.getElementById('date');
+    if (dateInput) {
+        dateInput.value = today;
+    }
+    
+    // Add form validation
+    var form = document.getElementById('seedForm');
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            var date = document.getElementById('date').value;
+            var batayidar = document.getElementById('name_batayidar').value;
+            var crop = document.getElementById('crop').value;
+            var qty = document.getElementById('qty').value;
+            
+            if(!date || !batayidar || !crop || !qty) {
+                e.preventDefault();
+                alert('Please fill in all required fields!');
+            }
+        });
+    }
+});
+
+function showPopup() {
+    var popup = document.getElementById('successPopup');
+    if (popup) {
+        popup.style.display = 'flex';
+    }
+}
+
+function hidePopup() {
+    var popup = document.getElementById('successPopup');
+    if (popup) {
+        popup.style.display = 'none';
+    }
+}
+
+function hidePopupAndClear() {
+    hidePopup();
+    clearForm();
+}
+
+function clearForm() {
+    var form = document.getElementById('seedForm');
+    if (form) {
+        form.reset();
+        // Set default date to today
+        var today = new Date().toISOString().split('T')[0];
+        var dateInput = document.getElementById('date');
+        if (dateInput) {
+            dateInput.value = today;
+        }
+    }
+}
+
+function resetForm() {
+    if(confirm('Are you sure you want to reset the form?')) {
+        clearForm();
+    }
+}
+
+// Auto-hide popup when clicking outside
+window.onclick = function(event) {
+    var popup = document.getElementById('successPopup');
+    if(event.target == popup) {
+        hidePopup();
+    }
+}
+</script>
+
+<style>
+.button-group {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.submit-btn, .reset-btn {
+    padding: 12px 24px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+    font-weight: 600;
+    transition: background-color 0.3s;
+}
+
+.submit-btn {
+    background-color: #4CAF50;
+    color: white;
+}
+
+.submit-btn:hover {
+    background-color: #45a049;
+}
+
+.reset-btn {
+    background-color: #f44336;
+    color: white;
+}
+
+.reset-btn:hover {
+    background-color: #da190b;
+}
+
+.form-group {
+    margin-bottom: 15px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: 600;
+    color: #333;
+}
+
+.form-group input, 
+.form-group select, 
+.form-group textarea {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+.form-group textarea {
+    resize: vertical;
+}
+
+.back-btn {
+    display: inline-block;
+    margin-top: 20px;
+    padding: 10px 20px;
+    background-color: #6c757d;
+    color: white;
+    text-decoration: none;
+    border-radius: 4px;
+    transition: background-color 0.3s;
+}
+
+.back-btn:hover {
+    background-color: #5a6268;
+}
+
+/* Popup styles */
+.popup {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+}
+
+.popup-content {
+    background-color: white;
+    padding: 30px;
+    border-radius: 10px;
+    text-align: center;
+    max-width: 400px;
+    width: 90%;
+    animation: slideIn 0.3s ease-out;
+}
+
+@keyframes slideIn {
+    from {
+        transform: translateY(-100px);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+.popup-icon {
+    width: 60px;
+    height: 60px;
+    background-color: #4CAF50;
+    color: white;
+    border-radius: 50%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 30px;
+    margin: 0 auto 20px;
+}
+
+.popup h3 {
+    margin: 0 0 10px;
+    color: #333;
+    font-size: 24px;
+}
+
+.popup p {
+    margin: 0 0 20px;
+    color: #666;
+    font-size: 16px;
+}
+
+.popup-btn {
+    background-color: #4CAF50;
+    color: white;
+    border: none;
+    padding: 12px 30px;
+    border-radius: 5px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.3s;
+}
+
+.popup-btn:hover {
+    background-color: #45a049;
+}
+
+/* Highlight for today's date */
+input[type="date"] {
+    background-color: #f9f9f9;
+}
+
+input[type="date"]:focus {
+    outline: none;
+    border-color: #4CAF50;
+}
+</style>
+{% endblock %}

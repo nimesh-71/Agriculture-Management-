@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sugarcane Report</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f7fa;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+        h1 {
+            color: #2E7D32;
+            border-bottom: 3px solid #4CAF50;
+            padding-bottom: 15px;
+            margin-top: 0;
+            font-size: 28px;
+        }
+        h2 {
+            color: #2E7D32;
+            margin-top: 30px;
+        }
+        h3 {
+            color: #1B5E20;
+            margin-top: 20px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #555;
+        }
+        select, input {
+            width: 100%;
+            max-width: 400px;
+            padding: 10px 15px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 15px;
+            background: #fafafa;
+            transition: border-color 0.3s;
+        }
+        select:focus, input:focus {
+            border-color: #4CAF50;
+            outline: none;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.1);
+        }
+        .btn {
+            padding: 10px 25px;
+            border: none;
+            border-radius: 6px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: inline-block;
+            text-decoration: none;
+        }
+        .btn-primary {
+            background: #4CAF50;
+            color: white;
+        }
+        .btn-primary:hover {
+            background: #388E3C;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(76, 175, 80, 0.3);
+        }
+        .btn-success {
+            background: #2196F3;
+            color: white;
+        }
+        .btn-success:hover {
+            background: #1976D2;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(33, 150, 243, 0.3);
+        }
+        .btn-warning {
+            background: #FF9800;
+            color: white;
+        }
+        .btn-warning:hover {
+            background: #F57C00;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(255, 152, 0, 0.3);
+        }
+        .btn-danger {
+            background: #f44336;
+            color: white;
+        }
+        .btn-danger:hover {
+            background: #d32f2f;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(244, 67, 54, 0.3);
+        }
+        .actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 20px 0;
+        }
+        .flash-messages {
+            margin: 15px 0;
+            padding: 12px 18px;
+            border-radius: 6px;
+            background: #e8f5e9;
+            border-left: 4px solid #4CAF50;
+            color: #2E7D32;
+        }
+        .flash-messages.error {
+            background: #ffebee;
+            border-left-color: #f44336;
+            color: #c62828;
+        }
+        .report-section {
+            margin-top: 30px;
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+            margin: 15px 0;
+        }
+        table th {
+            background: #2E7D32;
+            color: white;
+            padding: 10px 12px;
+            text-align: left;
+            font-weight: 600;
+        }
+        table td {
+            padding: 8px 12px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        table tr:nth-child(even) {
+            background: #f8f9fa;
+        }
+        table tr:hover {
+            background: #e8f5e9;
+        }
+        .summary-box {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border: 1px solid #e0e0e0;
+        }
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+        .summary-item {
+            background: white;
+            padding: 15px;
+            border-radius: 6px;
+            border-left: 4px solid #4CAF50;
+        }
+        .summary-item .label {
+            font-size: 12px;
+            color: #777;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .summary-item .value {
+            font-size: 20px;
+            font-weight: 700;
+            color: #2E7D32;
+            margin-top: 5px;
+        }
+        .summary-item .value.negative {
+            color: #f44336;
+        }
+        .table-container {
+            overflow-x: auto;
+            margin: 15px 0;
+        }
+        .summary-grid-final {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+        .summary-item-final {
+            background: white;
+            padding: 15px;
+            border-radius: 6px;
+            border-left: 4px solid #4CAF50;
+        }
+        .summary-item-final .label {
+            font-size: 12px;
+            color: #777;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .summary-item-final .value {
+            font-size: 18px;
+            font-weight: 700;
+            margin-top: 5px;
+        }
+        .summary-item-final .value.positive {
+            color: #2E7D32;
+        }
+        .summary-item-final .value.negative {
+            color: #d32f2f;
+        }
+        .text-center {
+            text-align: center;
+            padding: 40px 20px;
+            color: #888;
+        }
+        .text-center p {
+            font-size: 18px;
+        }
+        .font-large {
+            font-size: 24px;
+            font-weight: bold;
+        }
+        .mt-30 {
+            margin-top: 30px;
+        }
+        .pt-15 {
+            padding-top: 15px;
+        }
+        .border-top {
+            border-top: 2px solid #4CAF50;
+        }
+        .color-green {
+            color: #2E7D32;
+        }
+        .color-red {
+            color: #d32f2f;
+        }
+        .color-orange {
+            color: #FF9800;
+        }
+        .color-purple {
+            color: #9C27B0;
+        }
+        .bg-light-green {
+            background: #E8F5E9;
+        }
+        .bg-orange {
+            background: #FFF3E0;
+        }
+        .bg-purple {
+            background: #F3E5F5;
+        }
+        .text-right {
+            text-align: right;
+        }
+        .fw-bold {
+            font-weight: bold;
+        }
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+            .actions {
+                flex-direction: column;
+            }
+            .actions .btn {
+                width: 100%;
+                text-align: center;
+            }
+            select, input {
+                max-width: 100%;
+            }
+            .summary-grid {
+                grid-template-columns: 1fr;
+            }
+            .summary-grid-final {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🌾 Sugarcane Report</h1>
+        
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="flash-messages {% if category == 'error' %}error{% endif %}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Farmer Selection Form -->
+        <form method="POST" action="{{ url_for('sugarcane_report') }}">
+            <div class="form-group">
+                <label for="farmer">Select Farmer</label>
+                <select name="farmer" id="farmer" required>
+                    <option value="">-- Select Farmer --</option>
+                    {% for farmer in farmers %}
+                        <option value="{{ farmer }}" {% if farmer == selected_farmer %}selected{% endif %}>
+                            {{ farmer }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="actions">
+                <button type="submit" class="btn btn-primary">Generate Report</button>
+                {% if selected_farmer %}
+                    <a href="{{ url_for('download_sugarcane_pdf') }}?farmer={{ selected_farmer|urlencode }}" class="btn btn-success">📄 Download PDF</a>
+                {% endif %}
+            </div>
+        </form>
+
+        <!-- Report Content -->
+        {% if selected_farmer %}
+            <div class="report-section">
+                <h2>Report for: {{ selected_farmer }}</h2>
+                
+                <!-- Summary Cards -->
+                <div class="summary-grid">
+                    <div class="summary-item">
+                        <div class="label">Total Harvest Revenue</div>
+                        <div class="value">{{ s_amount|format_currency }}</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="label">Total Net Weight</div>
+                        <div class="value">{{ s_net_wet|format_number }} kg</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="label">Total Expenses</div>
+                        <div class="value">{{ total_expenses|format_currency }}</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="label">Net Price</div>
+                        <div class="value">{{ net_price|format_currency }}</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="label">Farmer Share</div>
+                        <div class="value {% if farmer_share < 0 %}negative{% endif %}">
+                            {{ farmer_share|format_currency }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sugarcane Transactions -->
+                {% if sugarcane_transactions %}
+                    <h3>Sugarcane Transactions</h3>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Slip No</th>
+                                    <th>Vehicle</th>
+                                    <th>Contractor</th>
+                                    <th>Net Wet (kg)</th>
+                                    <th>Rate</th>
+                                    <th>Amount</th>
+                                    <th>Transport</th>
+                                    <th>Harvesting</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for t in sugarcane_transactions %}
+                                    <tr>
+                                        <td>{{ t[0].strftime('%Y-%m-%d') if t[0] else '' }}</td>
+                                        <td>{{ t[1] }}</td>
+                                        <td>{{ t[2] }}</td>
+                                        <td>{{ t[3] }}</td>
+                                        <td>{{ t[4]|format_number if t[4] else '0' }}</td>
+                                        <td>{{ t[5]|format_number if t[5] else '0' }}</td>
+                                        <td>{{ t[6]|format_number if t[6] else '0' }}</td>
+                                        <td>{{ t[8]|format_number if t[8] else '0' }}</td>
+                                        <td>{{ t[10]|format_number if t[10] else '0' }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% endif %}
+
+                <!-- Fertilizer Transactions -->
+                {% if fertilizer_transactions %}
+                    <h3 class="color-orange">Fertilizer Transactions</h3>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Product</th>
+                                    <th>Qty</th>
+                                    <th>Price</th>
+                                    <th>Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for t in fertilizer_transactions %}
+                                    <tr>
+                                        <td>{{ t[0].strftime('%Y-%m-%d') if t[0] else '' }}</td>
+                                        <td>{{ t[1] }}</td>
+                                        <td>{{ t[2]|format_number if t[2] else '0' }}</td>
+                                        <td>{{ t[3]|format_currency if t[3] else 'Rs. 0.00' }}</td>
+                                        <td>{{ t[4]|format_currency if t[4] else 'Rs. 0.00' }}</td>
+                                    </tr>
+                                {% endfor %}
+                                <tr class="fw-bold bg-orange">
+                                    <td colspan="4" class="text-right">Total:</td>
+                                    <td>{{ f_total|format_currency }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                {% endif %}
+
+                <!-- Medicine Transactions -->
+                {% if medicine_transactions %}
+                    <h3 class="color-purple">Medicine Transactions</h3>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Medicine</th>
+                                    <th>Qty</th>
+                                    <th>Price</th>
+                                    <th>Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for t in medicine_transactions %}
+                                    <tr>
+                                        <td>{{ t[0].strftime('%Y-%m-%d') if t[0] else '' }}</td>
+                                        <td>{{ t[1] }}</td>
+                                        <td>{{ t[2]|format_number if t[2] else '0' }}</td>
+                                        <td>{{ t[3]|format_currency if t[3] else 'Rs. 0.00' }}</td>
+                                        <td>{{ t[4]|format_currency if t[4] else 'Rs. 0.00' }}</td>
+                                    </tr>
+                                {% endfor %}
+                                <tr class="fw-bold bg-purple">
+                                    <td colspan="4" class="text-right">Total:</td>
+                                    <td>{{ m_total|format_currency }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                {% endif %}
+
+                <!-- Financial Summary -->
+                <div class="summary-box bg-light-green mt-30">
+                    <h3>Financial Summary</h3>
+                    <div class="summary-grid-final">
+                        <div class="summary-item-final">
+                            <div class="label">Total Harvest Revenue</div>
+                            <div class="value positive">{{ s_amount|format_currency }}</div>
+                        </div>
+                        <div class="summary-item-final">
+                            <div class="label">Transport Charges</div>
+                            <div class="value">{{ s_t_amt|format_currency }}</div>
+                        </div>
+                        <div class="summary-item-final">
+                            <div class="label">Fertilizer Expenses</div>
+                            <div class="value">{{ f_total|format_currency }}</div>
+                        </div>
+                        <div class="summary-item-final">
+                            <div class="label">Medicine Expenses</div>
+                            <div class="value">{{ m_total|format_currency }}</div>
+                        </div>
+                        <div class="summary-item-final">
+                            <div class="label">Total Expenses</div>
+                            <div class="value negative">{{ total_expenses|format_currency }}</div>
+                        </div>
+                        <div class="summary-item-final">
+                            <div class="label">Net Price</div>
+                            <div class="value positive">{{ net_price|format_currency }}</div>
+                        </div>
+                        <div class="summary-item-final">
+                            <div class="label">Quarter Share (1/4)</div>
+                            <div class="value">{{ quarter_share|format_currency }}</div>
+                        </div>
+                        <div class="summary-item-final">
+                            <div class="label">Half Harvest</div>
+                            <div class="value">{{ half_harvest|format_currency }}</div>
+                        </div>
+                        <div class="summary-item-final border-top pt-15" style="grid-column: 1 / -1;">
+                            <div class="label" style="font-size: 16px; font-weight: bold;">Farmer Final Share</div>
+                            {% if farmer_share < 0 %}
+                                <div class="value negative font-large">
+                                    {{ farmer_share|format_currency }}
+                                    <span style="font-size: 14px; display: block; color: #d32f2f;">⚠️ Farmer owes this amount</span>
+                                </div>
+                            {% else %}
+                                <div class="value positive font-large">
+                                    {{ farmer_share|format_currency }}
+                                    <span style="font-size: 14px; display: block; color: #2E7D32;">✅ Farmer receives this amount</span>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% else %}
+            <div class="text-center">
+                <p>Please select a farmer to generate the report.</p>
+            </div>
+        {% endif %}
+    </div>
+</body>
+</html>

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}Fertilizer Uses - Agriculture System{% endblock %}
+{% block header %}Fertilizer Usage Entry{% endblock %}
+{% block subheader %}Record fertilizer application to crops{% endblock %}
+
+{% block content %}
+<form action="/insert/fertilizer_uses" method="POST">
+    <div class="form-group">
+        <label for="i_date">Application Date:</label>
+        <input type="date" id="i_date" name="i_date" required>
+    </div>
+    
+    <div class="form-group">
+        <label for="name_batayidar">Batayidar Name:</label>
+        <select id="name_batayidar" name="name_batayidar" required>
+            {% for n in names %}
+            <option value="{{ n }}">{{ n }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    
+    <div class="form-group">
+        <label for="crop">Crop:</label>
+        <select id="crop" name="crop" required>
+            {% for c in crops %}
+            <option value="{{ c }}">{{ c }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    
+    <div class="form-group">
+        <label for="product_name">Fertilizer Product:</label>
+        <input type="text" id="product_name" name="product_name" required placeholder="Enter fertilizer name">
+    </div>
+    
+    <div class="form-row">
+        <div class="form-group">
+            <label for="qty">Quantity Used:</label>
+            <input type="number" id="qty" name="qty" step="0.01" min="0" required placeholder="Enter quantity">
+        </div>
+        
+        <div class="form-group">
+            <label for="price">Price (per unit):</label>
+            <input type="number" id="price" name="price" step="0.01" min="0" required placeholder="Enter price">
+        </div>
+    </div>
+    
+    <button type="submit" class="submit-btn">
+        <span>Save Fertilizer Usage</span>
+    </button>
+</form>
+
+<a href="/" class="back-btn">← Back to Main Menu</a>
+{% endblock %}

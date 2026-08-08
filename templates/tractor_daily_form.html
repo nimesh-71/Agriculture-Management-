@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}Daily Tractor - Agriculture System{% endblock %}
+{% block header %}Daily Tractor Entry{% endblock %}
+{% block subheader %}Record daily tractor operations with phone number{% endblock %}
+
+{% block content %}
+<form action="/insert/daily_tractor" method="POST">
+    <div class="form-row">
+        <div class="form-group">
+            <label for="s_date">📅 Date:</label>
+            <input type="date" id="s_date" name="s_date" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="iname">👨‍🌾 Farmer Name:</label>
+            <input type="text" id="iname" name="iname" required placeholder="Enter farmer name">
+        </div>
+    </div>
+    
+    <div class="form-row">
+        <div class="form-group">
+            <label for="phone">📞 Phone Number: <span style="color: red;">*</span></label>
+            <input type="tel" id="phone" name="phone" required placeholder="Enter phone number (e.g., 9876543210)" pattern="[0-9]{10}" title="Please enter a valid 10-digit phone number">
+            <small style="color: #666;">Enter 10-digit mobile number</small>
+        </div>
+        
+        <div class="form-group">
+            <label for="advance_amount">💰 Advance Amount:</label>
+            <input type="number" id="advance_amount" name="advance_amount" step="0.01" min="0" required placeholder="Enter advance amount">
+        </div>
+    </div>
+    
+    <div class="form-row">
+        <div class="form-group">
+            <label for="start_time">🕐 Start Time:</label>
+            <input type="time" id="start_time" name="start_time" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="stop_time">🕒 Stop Time:</label>
+            <input type="time" id="stop_time" name="stop_time" required>
+        </div>
+    </div>
+    
+    <div class="form-row">
+        <div class="form-group">
+            <label for="rate">💰 Rate (per hour):</label>
+            <input type="number" id="rate" name="rate" step="0.01" min="0" required placeholder="Enter rate per hour">
+        </div>
+    </div>
+    
+    <div class="form-group">
+        <label for="reason">📝 Operation Reason:</label>
+        <select id="reason" name="reason" required>
+            <option value="">-- Select Operation Reason --</option>
+            <option value="बखरनी">🚜 बखरनी (Bakharani)</option>
+            <option value="प्लाऊ">🌾 प्लाऊ (Plough)</option>
+            <option value="ट्राली">🚛 ट्राली (Trolley)</option>
+            <option value="रोटरवेटर">⚙️ रोटरवेटर (Rotavator)</option>
+            <option value="घारे">💧 घारे (Ghare)</option>
+        </select>
+        <small style="color: #666;">Select the operation reason from the dropdown</small>
+    </div>
+    
+    <button type="submit" class="submit-btn">
+        <span>💾 Save Daily Tractor Entry</span>
+    </button>
+</form>
+
+<a href="/" class="back-btn">← Back to Main Menu</a>
+
+<style>
+    .form-row {
+        display: flex;
+        gap: 20px;
+        margin-bottom: 20px;
+        flex-wrap: wrap;
+    }
+    .form-group {
+        flex: 1;
+        min-width: 200px;
+    }
+    .form-group label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: bold;
+        color: #333;
+    }
+    .form-group input, .form-group select {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #ddd;
+        border-radius: 5px;
+        font-size: 14px;
+    }
+    .form-group input:focus, .form-group select:focus {
+        outline: none;
+        border-color: #4CAF50;
+    }
+    .submit-btn {
+        background: linear-gradient(135deg, #4CAF50, #45a049);
+        color: white;
+        padding: 12px 30px;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 16px;
+        font-weight: bold;
+        margin-top: 10px;
+    }
+    .submit-btn:hover {
+        background: linear-gradient(135deg, #45a049, #3d8b40);
+    }
+    .back-btn {
+        display: inline-block;
+        margin-top: 20px;
+        color: #666;
+        text-decoration: none;
+    }
+    .back-btn:hover {
+        color: #333;
+    }
+    small {
+        display: block;
+        margin-top: 5px;
+        font-size: 12px;
+    }
+</style>
+{% endblock %}

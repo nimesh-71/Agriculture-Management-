@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sold Crop Entry</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --paper: #EBE3CC;
+            --paper-dark: #E1D7B9;
+            --card: #FBF8EE;
+            --ink: #26301E;
+            --ink-soft: #5B6350;
+            --ink-faint: #8C9078;
+            --green: #3F6B33;
+            --green-deep: #294A20;
+            --gold: #B9860F;
+            --rust: #9C4529;
+            --rule: #C7BC94;
+            --rule-soft: #D9D0AE;
+            --shadow-sm: 0 2px 8px rgba(38, 48, 30, 0.08);
+            --shadow-card: 0 14px 34px -10px rgba(38, 48, 30, 0.2), 0 3px 8px rgba(38, 48, 30, 0.07);
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            color: var(--ink);
+            min-height: 100vh;
+            padding: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: var(--paper);
+            background-image:
+                repeating-linear-gradient(0deg, rgba(38,48,30,0.05) 0px, rgba(38,48,30,0.05) 1px, transparent 1px, transparent 38px),
+                radial-gradient(ellipse at top left, rgba(255,255,255,0.5), transparent 55%),
+                radial-gradient(ellipse at bottom right, rgba(38,48,30,0.05), transparent 60%);
+        }
+
+        .container {
+            max-width: 700px;
+            width: 100%;
+            background: var(--card);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius-md);
+            padding: 40px 40px 34px;
+            box-shadow: var(--shadow-card);
+            position: relative;
+            overflow: hidden;
+            animation: slideUp 0.5s ease-out;
+        }
+
+        .container::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; bottom: 0;
+            width: 12px;
+            background-image: linear-gradient(var(--rule) 50%, transparent 50%);
+            background-size: 100% 12px;
+            background-repeat: repeat-y;
+            opacity: 0.55;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(18px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .form-header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 30px;
+            padding-bottom: 22px;
+            border-bottom: 2px solid var(--ink);
+        }
+
+        .form-header .icon-wrapper {
+            width: 52px;
+            height: 52px;
+            background: rgba(63, 107, 51, 0.09);
+            border: 1.5px solid var(--green);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--green);
+            font-size: 20px;
+            flex-shrink: 0;
+            transform: rotate(-4deg);
+        }
+
+        .form-header h1 {
+            font-family: 'Fraunces', serif;
+            font-size: 24px;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+            color: var(--ink);
+        }
+
+        .form-header .subtitle {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 12.5px;
+            color: var(--ink-soft);
+            font-weight: 500;
+            margin-top: 3px;
+        }
+
+        .form-header .actions { margin-left: auto; }
+
+        .btn-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: var(--paper);
+            border: 1px solid var(--rule);
+            border-radius: 999px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-weight: 600;
+            font-size: 12px;
+            letter-spacing: 0.3px;
+            color: var(--ink-soft);
+            cursor: pointer;
+            transition: var(--transition);
+            text-decoration: none;
+        }
+
+        .btn-back:hover {
+            background: var(--ink);
+            border-color: var(--ink);
+            color: var(--card);
+        }
+
+        /* ===== ALERT / FLASH MESSAGES ===== */
+        .alert-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+            max-width: 420px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: none;
+        }
+
+        .alert {
+            padding: 15px 18px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 500;
+            background: var(--card);
+            border: 1px solid var(--rule);
+            border-left: 4px solid;
+            box-shadow: var(--shadow-card);
+            animation: slideInRight 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            pointer-events: auto;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .alert::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 2px;
+            background: rgba(38, 48, 30, 0.25);
+            animation: progressBar var(--duration) linear forwards;
+        }
+
+        @keyframes progressBar { from { width: 100%; } to { width: 0%; } }
+
+        @keyframes slideInRight {
+            from { opacity: 0; transform: translateX(60px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        @keyframes slideOutRight {
+            from { opacity: 1; transform: translateX(0); }
+            to { opacity: 0; transform: translateX(60px); }
+        }
+
+        .alert.removing { animation: slideOutRight 0.35s ease forwards; }
+
+        .alert-success { border-left-color: var(--green); }
+        .alert-success .alert-icon { color: var(--green); }
+        .alert-success::after { background: var(--green); }
+
+        .alert-error { border-left-color: var(--rust); }
+        .alert-error .alert-icon { color: var(--rust); }
+        .alert-error::after { background: var(--rust); }
+
+        .alert-icon { font-size: 19px; flex-shrink: 0; }
+
+        .alert-content {
+            flex: 1;
+            font-size: 13.5px;
+            line-height: 1.5;
+            color: var(--ink-soft);
+        }
+
+        .alert-content .alert-title {
+            font-family: 'IBM Plex Mono', monospace;
+            font-weight: 700;
+            font-size: 12px;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            display: block;
+            margin-bottom: 3px;
+            color: var(--ink);
+        }
+
+        .alert-close {
+            background: none;
+            border: none;
+            font-size: 16px;
+            cursor: pointer;
+            color: var(--ink-faint);
+            opacity: 0.7;
+            transition: var(--transition);
+            padding: 4px;
+            flex-shrink: 0;
+            pointer-events: auto;
+        }
+
+        .alert-close:hover { opacity: 1; color: var(--rust); transform: rotate(90deg); }
+
+        /* ===== FORM STYLES ===== */
+        .form-group { margin-bottom: 20px; }
+
+        .form-label {
+            display: block;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            color: var(--ink-soft);
+        }
+
+        .form-label .required { color: var(--rust); }
+
+        .form-control {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1.5px solid var(--rule);
+            border-radius: var(--radius-sm);
+            font-size: 15px;
+            font-family: 'Inter', sans-serif;
+            transition: var(--transition);
+            background: var(--card);
+            color: var(--ink);
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--green);
+            box-shadow: 0 0 0 3px rgba(63, 107, 51, 0.12);
+        }
+
+        .form-control:hover { border-color: var(--green); }
+
+        select.form-control {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%235B6350' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            padding-right: 40px;
+            cursor: pointer;
+        }
+
+        .form-helper {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 11px;
+            color: var(--ink-faint);
+            margin-top: 5px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 14px;
+            margin-top: 28px;
+            padding-top: 22px;
+            border-top: 1px dashed var(--rule);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            padding: 13px 28px;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: var(--transition);
+            justify-content: center;
+            flex: 1;
+        }
+
+        .btn-primary {
+            background: var(--green);
+            color: var(--card);
+            box-shadow: 0 4px 14px rgba(63, 107, 51, 0.3);
+        }
+
+        .btn-primary:hover { background: var(--green-deep); transform: translateY(-2px); box-shadow: 0 8px 20px rgba(63, 107, 51, 0.32); }
+        .btn-primary:active { transform: translateY(0); }
+
+        .btn-secondary {
+            background: var(--paper);
+            color: var(--ink-soft);
+            border: 1px solid var(--rule);
+        }
+
+        .btn-secondary:hover { background: var(--paper-dark); transform: translateY(-2px); }
+        .btn-secondary:active { transform: translateY(0); }
+
+        /* Preview Box — ledger tally strip */
+        .preview-box {
+            background: var(--paper);
+            border-radius: var(--radius-sm);
+            padding: 16px 18px;
+            margin-top: 14px;
+            border: 1px dashed var(--rule);
+            display: none;
+        }
+
+        .preview-box.show { display: block; animation: slideDown 0.25s ease-out; }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .preview-box .preview-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 13px;
+        }
+
+        .preview-box .preview-item .label { color: var(--ink-faint); }
+        .preview-box .preview-item .value { font-weight: 600; color: var(--ink); }
+
+        .preview-box .total-row {
+            border-top: 1px solid var(--rule);
+            padding-top: 8px;
+            margin-top: 6px;
+            font-size: 14.5px;
+        }
+
+        .preview-box .total-row .value { color: var(--green); font-weight: 700; }
+
+        /* Loading state */
+        .btn.loading { opacity: 0.75; pointer-events: none; }
+        .btn.loading .spinner { display: inline-block; animation: spin 0.8s linear infinite; }
+
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        @media (max-width: 600px) {
+            body { padding: 15px; }
+            .container { padding: 26px 22px; }
+            .form-row { grid-template-columns: 1fr; }
+            .form-header { flex-wrap: wrap; }
+            .form-header .actions { margin-left: 0; width: 100%; }
+            .form-actions { flex-direction: column; }
+            .btn { flex: none; }
+            .alert-container {
+                max-width: calc(100% - 30px);
+                top: 10px;
+                right: 15px;
+            }
+            .alert { padding: 13px 15px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Flash Messages Container -->
+    <div class="alert-container" id="alertContainer"></div>
+
+    <!-- Flash messages passed as JSON, not inlined into JS strings -->
+    <script id="flash-data" type="application/json">{{ get_flashed_messages(with_categories=true) | tojson }}</script>
+
+    <div class="container">
+        <!-- Header -->
+        <div class="form-header">
+            <div class="icon-wrapper">
+                <i class="fas fa-hand-holding-usd"></i>
+            </div>
+            <div>
+                <h1>Sold Crop Entry</h1>
+                <div class="subtitle">Record crop sales with quantity and rate</div>
+            </div>
+            <div class="actions">
+                <a href="{{ url_for('home') }}" class="btn-back">
+                    <i class="fas fa-home"></i> Dashboard
+                </a>
+            </div>
+        </div>
+
+        <!-- Form -->
+        <form method="POST" action="{{ url_for('insert_sold_crop') }}" id="soldCropForm">
+            <div class="form-group">
+                <label class="form-label">Date <span class="required">*</span></label>
+                <input type="date" name="idate" class="form-control" required 
+                       value="{{ request.form.get('idate', datetime.now().strftime('%Y-%m-%d')) }}">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Crop Name <span class="required">*</span></label>
+                <select name="crop" class="form-control" required>
+                    <option value="">Select Crop</option>
+                    {% for crop in crops %}
+                        <option value="{{ crop }}" {% if request.form.get('crop') == crop %}selected{% endif %}>
+                            {{ crop }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Quantity (Quintals) <span class="required">*</span></label>
+                    <input type="number" name="qty_quintal" class="form-control" step="0.01" required 
+                           placeholder="0.00" id="qtyInput" value="{{ request.form.get('qty_quintal', '') }}">
+                    <div class="form-helper">1 quintal = 100 kg</div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Rate per Quintal (₹) <span class="required">*</span></label>
+                    <input type="number" name="amount" class="form-control" step="0.01" required 
+                           placeholder="0.00" id="rateInput" value="{{ request.form.get('amount', '') }}">
+                    <div class="form-helper">Rate in Indian Rupees</div>
+                </div>
+            </div>
+
+            <!-- Preview Box -->
+            <div class="preview-box" id="previewBox">
+                <div class="preview-item">
+                    <span class="label">Quantity</span>
+                    <span class="value" id="previewQty">0.00</span>
+                </div>
+                <div class="preview-item">
+                    <span class="label">Rate per Quintal</span>
+                    <span class="value" id="previewRate">₹ 0.00</span>
+                </div>
+                <div class="preview-item total-row">
+                    <span class="label" style="font-weight:700;">Total Amount</span>
+                    <span class="value" id="previewTotal">₹ 0.00</span>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="submitBtn">
+                    <i class="fas fa-save"></i> <span>Save Record</span>
+                </button>
+                <button type="reset" class="btn btn-secondary">
+                    <i class="fas fa-undo"></i> Reset
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- JAVASCRIPT - All client-side code            -->
+    <!-- ============================================ -->
+    <script>
+        // ============================================
+        // GET FLASH MESSAGES FROM SERVER
+        // Read from the JSON <script type="application/json"> block above.
+        // ============================================
+        var flashMessages = [];
+        (function() {
+            var el = document.getElementById('flash-data');
+            if (!el) return;
+            try {
+                var raw = JSON.parse(el.textContent || '[]');
+                for (var i = 0; i < raw.length; i++) {
+                    flashMessages.push({ category: raw[i][0], message: raw[i][1] });
+                }
+            } catch (e) {
+                console.error('Failed to parse flash messages', e);
+            }
+        })();
+
+        // ============================================
+        // SHOW FLASH MESSAGES ON PAGE LOAD
+        // ============================================
+        document.addEventListener('DOMContentLoaded', function() {
+            for (var i = 0; i < flashMessages.length; i++) {
+                var msg = flashMessages[i];
+                showAlert(msg.category, msg.message);
+            }
+        });
+
+        // ============================================
+        // SHOW ALERT FUNCTION
+        // ============================================
+        function showAlert(category, message) {
+            var container = document.getElementById('alertContainer');
+            var alertDiv = document.createElement('div');
+
+            var duration = category === 'success' ? 3000 : 25000;
+
+            var icon = 'info-circle';
+            var title = 'Info';
+            if (category === 'success') {
+                icon = 'check-circle';
+                title = 'Success';
+            } else if (category === 'error') {
+                icon = 'exclamation-circle';
+                title = 'Error';
+            }
+
+            alertDiv.className = 'alert alert-' + category;
+            alertDiv.dataset.duration = duration;
+            alertDiv.innerHTML = 
+                '<span class="alert-icon">' +
+                    '<i class="fas fa-' + icon + '"></i>' +
+                '</span>' +
+                '<div class="alert-content">' +
+                    '<span class="alert-title">' + title + '</span>' +
+                    message +
+                '</div>' +
+                '<button class="alert-close" onclick="closeAlert(this)" title="Dismiss">' +
+                    '<i class="fas fa-times"></i>' +
+                '</button>';
+
+            container.appendChild(alertDiv);
+            alertDiv.style.setProperty('--duration', duration + 'ms');
+
+            var timer = setTimeout(function() {
+                closeAlert(alertDiv);
+            }, duration);
+
+            alertDiv._timer = timer;
+            alertDiv._remaining = duration;
+            alertDiv._startTime = Date.now();
+
+            alertDiv.addEventListener('mouseenter', function() {
+                clearTimeout(this._timer);
+                var elapsed = Date.now() - this._startTime;
+                this._remaining = Math.max(0, parseInt(this.dataset.duration) - elapsed);
+            });
+
+            alertDiv.addEventListener('mouseleave', function() {
+                this._startTime = Date.now();
+                var self = this;
+                this._timer = setTimeout(function() {
+                    closeAlert(self);
+                }, this._remaining);
+            });
+        }
+
+        // ============================================
+        // CLOSE ALERT FUNCTION
+        // ============================================
+        function closeAlert(element) {
+            if (element.tagName === 'BUTTON') {
+                element = element.closest('.alert');
+            }
+            if (!element) return;
+
+            if (element._timer) {
+                clearTimeout(element._timer);
+            }
+
+            element.classList.add('removing');
+
+            setTimeout(function() {
+                if (element.parentNode) {
+                    element.parentNode.removeChild(element);
+                }
+            }, 400);
+        }
+
+        // ============================================
+        // LIVE PREVIEW CALCULATION
+        // ============================================
+        var qtyInput = document.getElementById('qtyInput');
+        var rateInput = document.getElementById('rateInput');
+        var previewBox = document.getElementById('previewBox');
+        var previewQty = document.getElementById('previewQty');
+        var previewRate = document.getElementById('previewRate');
+        var previewTotal = document.getElementById('previewTotal');
+
+        function updatePreview() {
+            var qty = parseFloat(qtyInput.value) || 0;
+            var rate = parseFloat(rateInput.value) || 0;
+            var total = qty * rate;
+
+            if (qty > 0 && rate > 0) {
+                previewBox.classList.add('show');
+                previewQty.textContent = qty.toFixed(2) + ' quintals';
+                previewRate.textContent = '₹ ' + rate.toFixed(2);
+                previewTotal.textContent = '₹ ' + total.toFixed(2);
+            } else {
+                previewBox.classList.remove('show');
+            }
+        }
+
+        qtyInput.addEventListener('input', updatePreview);
+        rateInput.addEventListener('input', updatePreview);
+
+        // ============================================
+        // FORM VALIDATION
+        // ============================================
+        document.getElementById('soldCropForm').addEventListener('submit', function(e) {
+            var qty = parseFloat(qtyInput.value);
+            var rate = parseFloat(rateInput.value);
+            var submitBtn = document.getElementById('submitBtn');
+
+            if (qty <= 0) {
+                e.preventDefault();
+                showAlert('error', 'Please enter a valid quantity greater than 0');
+                qtyInput.focus();
+                qtyInput.style.borderColor = '#9C4529';
+                setTimeout(function() {
+                    qtyInput.style.borderColor = '';
+                }, 3000);
+                return;
+            }
+            if (rate <= 0) {
+                e.preventDefault();
+                showAlert('error', 'Please enter a valid rate greater than 0');
+                rateInput.focus();
+                rateInput.style.borderColor = '#9C4529';
+                setTimeout(function() {
+                    rateInput.style.borderColor = '';
+                }, 3000);
+                return;
+            }
+
+            submitBtn.classList.add('loading');
+            submitBtn.innerHTML = '<i class="fas fa-spinner spinner"></i> Saving...';
+        });
+
+        // ============================================
+        // REMOVE ERROR STATE ON INPUT
+        // ============================================
+        var formControls = document.querySelectorAll('.form-control');
+        for (var i = 0; i < formControls.length; i++) {
+            formControls[i].addEventListener('input', function() {
+                this.style.borderColor = '';
+            });
+        }
+    </script>
+</body>
+</html>

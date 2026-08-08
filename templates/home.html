@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agriculture Management Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700;9..144,900&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --paper: #EBE3CC;
+            --paper-dark: #E1D7B9;
+            --card: #FBF8EE;
+            --ink: #26301E;
+            --ink-soft: #5B6350;
+            --ink-faint: #8C9078;
+            --green: #3F6B33;
+            --green-deep: #294A20;
+            --gold: #B9860F;
+            --gold-light: #D9A63A;
+            --rust: #9C4529;
+            --teal: #00897B;
+            --orange: #E65100;
+            --rule: #C7BC94;
+            --rule-soft: #D9D0AE;
+            --shadow-sm: 0 2px 8px rgba(38, 48, 30, 0.08);
+            --shadow-card: 0 10px 24px -8px rgba(38, 48, 30, 0.18), 0 2px 6px rgba(38, 48, 30, 0.06);
+            --shadow-card-hover: 0 22px 40px -12px rgba(38, 48, 30, 0.26), 0 6px 14px rgba(38, 48, 30, 0.1);
+            --radius-sm: 6px;
+            --radius-md: 10px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            color: var(--ink);
+            line-height: 1.6;
+            min-height: 100vh;
+            padding: 40px 24px 64px;
+            position: relative;
+            background-color: var(--paper);
+            background-image:
+                repeating-linear-gradient(0deg, rgba(38,48,30,0.05) 0px, rgba(38,48,30,0.05) 1px, transparent 1px, transparent 38px),
+                radial-gradient(ellipse at top left, rgba(255,255,255,0.5), transparent 55%),
+                radial-gradient(ellipse at bottom right, rgba(38,48,30,0.05), transparent 60%);
+        }
+
+        .motes { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+        .mote {
+            position: absolute;
+            width: 5px; height: 5px;
+            background: var(--gold-light);
+            border-radius: 50%;
+            opacity: 0.18;
+            animation: moteDrift linear infinite;
+        }
+        .mote:nth-child(1) { left: 8%; top: 100%; width: 4px; height: 4px; animation-duration: 26s; animation-delay: 0s; }
+        .mote:nth-child(2) { left: 28%; top: 100%; width: 3px; height: 3px; animation-duration: 21s; animation-delay: 4s; }
+        .mote:nth-child(3) { left: 52%; top: 100%; width: 6px; height: 6px; animation-duration: 30s; animation-delay: 2s; }
+        .mote:nth-child(4) { left: 71%; top: 100%; width: 3px; height: 3px; animation-duration: 23s; animation-delay: 8s; }
+        .mote:nth-child(5) { left: 88%; top: 100%; width: 5px; height: 5px; animation-duration: 27s; animation-delay: 5s; }
+        @keyframes moteDrift {
+            0% { transform: translateY(0) translateX(0); opacity: 0; }
+            8% { opacity: 0.22; }
+            92% { opacity: 0.18; }
+            100% { transform: translateY(-110vh) translateX(30px); opacity: 0; }
+        }
+
+        .container {
+            max-width: 1180px;
+            width: 100%;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ===== LEDGER COVER HEADER ===== */
+        .main-header {
+            background: var(--card);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-card);
+            padding: 40px 32px 32px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            animation: fadeInUp 0.7s ease-out;
+        }
+
+        .main-header::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; bottom: 0;
+            width: 14px;
+            background-image: linear-gradient(var(--rule) 50%, transparent 50%);
+            background-size: 100% 12px;
+            background-repeat: repeat-y;
+            opacity: 0.6;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .seal {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 74px;
+            height: 74px;
+            border: 2.5px solid var(--green);
+            border-radius: 50%;
+            margin-bottom: 18px;
+            position: relative;
+            color: var(--green);
+            transform: rotate(-6deg);
+        }
+        .seal::before {
+            content: '';
+            position: absolute;
+            inset: 6px;
+            border: 1px dashed var(--green);
+            border-radius: 50%;
+            opacity: 0.55;
+        }
+        .seal i { font-size: 26px; }
+
+        .main-header h1 {
+            font-family: 'Fraunces', serif;
+            font-optical-sizing: auto;
+            font-size: 46px;
+            font-weight: 700;
+            color: var(--ink);
+            letter-spacing: -0.5px;
+            margin-bottom: 10px;
+        }
+
+        .main-header h1 em {
+            font-style: italic;
+            font-weight: 500;
+            color: var(--green);
+        }
+
+        .main-header p {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 13.5px;
+            color: var(--ink-soft);
+            font-weight: 500;
+            letter-spacing: 0.2px;
+            max-width: 520px;
+            margin: 0 auto;
+        }
+
+        .header-rule {
+            width: 100%;
+            max-width: 340px;
+            height: 1px;
+            background: repeating-linear-gradient(90deg, var(--rule) 0 6px, transparent 6px 11px);
+            margin: 22px auto 0;
+        }
+
+        /* ===== SECTION HEADERS ===== */
+        .section-header {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            margin: 46px 0 22px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid var(--ink);
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .section-title {
+            font-family: 'Fraunces', serif;
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--ink);
+            display: flex;
+            align-items: baseline;
+            gap: 12px;
+        }
+
+        .section-title .tab-index {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--card);
+            background: var(--green);
+            padding: 3px 9px;
+            border-radius: 4px;
+            letter-spacing: 0.5px;
+        }
+
+        .count-badge {
+            font-family: 'IBM Plex Mono', monospace;
+            color: var(--ink-soft);
+            font-size: 13px;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+        }
+        .count-badge::before { content: '— '; }
+        .count-badge::after { content: ' entries'; }
+
+        /* ===== GRID & CARDS ===== */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+            gap: 18px;
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius-sm);
+            padding: 24px 22px 20px;
+            text-decoration: none;
+            color: var(--ink);
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease;
+            display: flex;
+            flex-direction: column;
+            box-shadow: var(--shadow-sm);
+            position: relative;
+            animation: cardFadeIn 0.5s ease-out backwards;
+        }
+
+        .card:nth-child(n)  { animation-delay: calc(0.03s * var(--i, 0)); }
+
+        @keyframes cardFadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card:focus-visible, a:focus-visible {
+            outline: 2px solid var(--green);
+            outline-offset: 2px;
+        }
+
+        .entry-no {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--ink-faint);
+            letter-spacing: 1px;
+            margin-bottom: 14px;
+        }
+
+        .card-top {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            margin-bottom: 12px;
+        }
+
+        .card-icon {
+            flex-shrink: 0;
+            width: 42px;
+            height: 42px;
+            background: rgba(63, 107, 51, 0.09);
+            color: var(--green);
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            transition: transform 0.28s ease, background 0.28s ease, color 0.28s ease;
+        }
+
+        .card-title {
+            font-family: 'Fraunces', serif;
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: -0.2px;
+            padding-top: 4px;
+        }
+
+        .card-desc {
+            font-size: 13.5px;
+            color: var(--ink-soft);
+            flex-grow: 1;
+            line-height: 1.55;
+        }
+
+        .card-footer {
+            margin-top: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+            color: var(--ink-soft);
+            padding-top: 14px;
+            border-top: 1px dashed var(--rule);
+            transition: color 0.28s ease;
+        }
+
+        .card-footer i { transition: transform 0.28s ease; }
+
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-card-hover);
+            border-color: var(--green);
+        }
+        .card:hover .card-icon {
+            background: var(--green);
+            color: var(--card);
+            transform: rotate(-4deg);
+        }
+        .card:hover .card-footer { color: var(--green); }
+        .card:hover .card-footer i { transform: translateX(3px); }
+
+        /* report cards — gold ink */
+        .card.report .card-icon { background: rgba(185, 134, 15, 0.12); color: var(--gold); }
+        .card.report:hover { border-color: var(--gold); }
+        .card.report:hover .card-icon { background: var(--gold); color: var(--card); }
+        .card.report:hover .card-footer { color: var(--gold); }
+
+        /* weedicide cards — rust ink */
+        .card.weedicide .card-icon { background: rgba(156, 69, 41, 0.1); color: var(--rust); }
+        .card.weedicide:hover { border-color: var(--rust); }
+        .card.weedicide:hover .card-icon { background: var(--rust); color: var(--card); }
+        .card.weedicide:hover .card-footer { color: var(--rust); }
+
+        /* sold crop cards — gold/amber ink */
+        .card.sold-crop .card-icon { background: rgba(185, 134, 15, 0.12); color: var(--gold); }
+        .card.sold-crop:hover { border-color: var(--gold); }
+        .card.sold-crop:hover .card-icon { background: var(--gold); color: var(--card); }
+        .card.sold-crop:hover .card-footer { color: var(--gold); }
+
+        /* labour payment cards — teal ink */
+        .card.labour .card-icon { background: rgba(0, 137, 123, 0.12); color: var(--teal); }
+        .card.labour:hover { border-color: var(--teal); }
+        .card.labour:hover .card-icon { background: var(--teal); color: var(--card); }
+        .card.labour:hover .card-footer { color: var(--teal); }
+
+        /* expenses cards — orange ink */
+        .card.expenses .card-icon { background: rgba(230, 81, 0, 0.12); color: var(--orange); }
+        .card.expenses:hover { border-color: var(--orange); }
+        .card.expenses:hover .card-icon { background: var(--orange); color: var(--card); }
+        .card.expenses:hover .card-footer { color: var(--orange); }
+
+        /* rubber-stamp "NEW" badge */
+        .stamp {
+            position: absolute;
+            top: 16px;
+            right: 14px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            color: var(--rust);
+            border: 1.5px solid var(--rust);
+            border-radius: 3px;
+            padding: 2px 7px;
+            transform: rotate(-8deg);
+            opacity: 0.85;
+        }
+
+        /* ===== TALLY BOARD (stats) ===== */
+        .stats-wrapper {
+            background: var(--card);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius-md);
+            padding: 30px 32px;
+            box-shadow: var(--shadow-card);
+            margin-top: 46px;
+        }
+
+        .stats-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 0;
+        }
+
+        .stat-card {
+            padding: 6px 22px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            border-left: 1px solid var(--rule);
+        }
+        .stat-card:first-child { border-left: none; padding-left: 4px; }
+
+        .stat-icon {
+            width: 40px;
+            height: 40px;
+            background: var(--paper);
+            border: 1px solid var(--rule);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            color: var(--green);
+            flex-shrink: 0;
+        }
+
+        .stat-info { display: flex; flex-direction: column; }
+
+        .stat-value {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 19px;
+            font-weight: 600;
+            color: var(--ink);
+            line-height: 1.2;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--ink-faint);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 3px;
+            font-weight: 500;
+        }
+
+        /* ===== FOOTER ===== */
+        .footer {
+            margin-top: 40px;
+            padding-top: 22px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: var(--ink-faint);
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 12px;
+            letter-spacing: 0.3px;
+            gap: 8px;
+        }
+        .footer i { color: var(--green); }
+
+        /* ===== SCROLLBAR ===== */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--paper-dark); }
+        ::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--green); }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 1024px) {
+            .main-header h1 { font-size: 38px; }
+        }
+
+        @media (max-width: 768px) {
+            body { padding: 20px 14px 40px; }
+            .main-header { padding: 30px 20px 24px; }
+            .main-header h1 { font-size: 30px; }
+            .main-header p { font-size: 15px; }
+            .grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+            .card { padding: 18px 16px 16px; }
+            .stats-container { grid-template-columns: 1fr 1fr; gap: 18px 0; }
+            .stat-card { border-left: none; padding-left: 4px; }
+            .stats-wrapper { padding: 22px 20px; }
+            .section-title { font-size: 19px; }
+        }
+
+        @media (max-width: 480px) {
+            .grid { grid-template-columns: 1fr; }
+            .stats-container { grid-template-columns: 1fr; }
+            .main-header h1 { font-size: 25px; }
+            .seal { width: 60px; height: 60px; }
+        }
+
+        /* ===== PRINT STYLES ===== */
+        @media print {
+            .motes { display: none; }
+            .card { break-inside: avoid; box-shadow: none !important; }
+            .card:hover { transform: none !important; }
+            body { background: white; padding: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="motes">
+        <div class="mote"></div>
+        <div class="mote"></div>
+        <div class="mote"></div>
+        <div class="mote"></div>
+        <div class="mote"></div>
+    </div>
+
+    <div class="container">
+        <!-- Ledger cover header -->
+        <header class="main-header">
+            <div class="seal"><i class="fas fa-wheat-awn"></i></div>
+            <h1><em>Agriculture</em> Management</h1>
+            <p>Every field, purchase, and harvest — recorded, tallied, and kept in order.</p>
+            <div class="header-rule"></div>
+        </header>
+
+        <!-- Reports Section -->
+        <div class="section-header">
+            <h2 class="section-title"><span class="tab-index">I</span> Analytics &amp; Reports</h2>
+            <span class="count-badge">4</span>
+        </div>
+        <div class="grid">
+            <a href="{{ url_for('crop_report') }}" class="card report" style="--i:1">
+                <div class="entry-no">FILE 01</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-seedling"></i></div>
+                    <div class="card-title">Crop Report</div>
+                </div>
+                <div class="card-desc">Detailed crop-wise analytics, yields, and complete transaction history.</div>
+                <div class="card-footer">
+                    <span>View report</span>
+                    <i class="fas fa-arrow-right"></i>
+                </div>
+            </a>
+
+            <a href="{{ url_for('sugarcane_report') }}" class="card report" style="--i:2">
+                <div class="entry-no">FILE 02</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-cubes"></i></div>
+                    <div class="card-title">Sugarcane Report</div>
+                </div>
+                <div class="card-desc">Advanced sugarcane financials and intelligent partner share calculations.</div>
+                <div class="card-footer">
+                    <span>View report</span>
+                    <i class="fas fa-arrow-right"></i>
+                </div>
+            </a>
+
+            <!-- Labour Payment Report -->
+            <a href="{{ url_for('labour_payment_report') }}" class="card report" style="--i:3">
+                <div class="entry-no">FILE 03</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-hand-holding-heart"></i></div>
+                    <div class="card-title">Labour Payment Report</div>
+                </div>
+                <div class="card-desc">Complete labour payment history with filters and summaries.</div>
+                <div class="card-footer">
+                    <span>View report</span>
+                    <i class="fas fa-arrow-right"></i>
+                </div>
+            </a>
+
+            <!-- Expenses Report -->
+            <a href="{{ url_for('expenses_report') }}" class="card report" style="--i:4">
+                <div class="entry-no">FILE 04</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-coin"></i></div>
+                    <div class="card-title">Expenses Report</div>
+                </div>
+                <div class="card-desc">Complete expense history with filters and summaries.</div>
+                <div class="card-footer">
+                    <span>View report</span>
+                    <i class="fas fa-arrow-right"></i>
+                </div>
+            </a>
+        </div>
+
+        <!-- Data Entry Section -->
+        <div class="section-header">
+            <h2 class="section-title"><span class="tab-index">II</span> Operations Hub</h2>
+            <span class="count-badge">18</span>
+        </div>
+        <div class="grid">
+
+            <!-- Tractor Operations -->
+            <a href="{{ url_for('tractor_form') }}" class="card" style="--i:1">
+                <div class="entry-no">ENTRY 01</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-truck-pickup"></i></div>
+                    <div class="card-title">Tractor Entry</div>
+                </div>
+                <div class="card-desc">Log standard tractor operations, timing, and dynamic rates.</div>
+                <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <a href="{{ url_for('tractor_daily_form') }}" class="card" style="--i:2">
+                <div class="entry-no">ENTRY 02</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-calendar-check"></i></div>
+                    <div class="card-title">Daily Tractor</div>
+                </div>
+                <div class="card-desc">Lightning-fast entry for daily tractor usage and financial advances.</div>
+                <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <a href="{{ url_for('threshar_form') }}" class="card" style="--i:3">
+                <div class="entry-no">ENTRY 03</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-cogs"></i></div>
+                    <div class="card-title">Thresher Entry</div>
+                </div>
+                <div class="card-desc">Record heavy thresher machinery usage and process timing.</div>
+                <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <!-- Crop & Seed Management -->
+            <a href="{{ url_for('seed_form') }}" class="card" style="--i:4">
+                <div class="entry-no">ENTRY 04</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-leaf"></i></div>
+                    <div class="card-title">Seed Distribution</div>
+                </div>
+                <div class="card-desc">Manage and track seed allocations directly to sharecroppers.</div>
+                <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <a href="{{ url_for('crop_form') }}" class="card" style="--i:5">
+                <div class="entry-no">ENTRY 05</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-chart-line"></i></div>
+                    <div class="card-title">Crop Production</div>
+                </div>
+                <div class="card-desc">Log finalized harvest yields securely by agricultural partner.</div>
+                <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <!-- Fertilizer Management -->
+            <a href="{{ url_for('fertilizer_purchase_form') }}" class="card" style="--i:6">
+                <div class="entry-no">ENTRY 06</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-shopping-cart"></i></div>
+                    <div class="card-title">Fertilizer Purchase</div>
+                </div>
+                <div class="card-desc">Track inward inventory of complex fertilizers and official permits.</div>
+                <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <a href="{{ url_for('fertilizer_uses_form') }}" class="card" style="--i:7">
+                <div class="entry-no">ENTRY 07</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-spray-can"></i></div>
+                    <div class="card-title">Fertilizer Usage</div>
+                </div>
+                <div class="card-desc">Record precision application of fertilizers to specific fields.</div>
+                <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <!-- Medicine Management -->
+            <a href="{{ url_for('medicine_purchase_form') }}" class="card" style="--i:8">
+                <div class="entry-no">ENTRY 08</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-store"></i></div>
+                    <div class="card-title">Medicine Purchase</div>
+                </div>
+                <div class="card-desc">Log inward inventory for specialized agricultural medicines.</div>
+                <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <a href="{{ url_for('medicine_uses_form') }}" class="card" style="--i:9">
+                <div class="entry-no">ENTRY 09</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-prescription-bottle"></i></div>
+                    <div class="card-title">Medicine Usage</div>
+                </div>
+                <div class="card-desc">Track application of plant medicines to protect specific crops.</div>
+                <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <a href="{{ url_for('medicine_purchase_list') }}" class="card" style="--i:10">
+                <div class="entry-no">REGISTER</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-clipboard-list"></i></div>
+                    <div class="card-title">Medicine Register</div>
+                </div>
+                <div class="card-desc">View and filter the master list of all medicine transactions.</div>
+                <div class="card-footer"><span>View register</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <!-- Weedicide Management -->
+            <a href="{{ url_for('weedicide_purchase_form') }}" class="card weedicide" style="--i:11">
+                <div class="stamp">NEW</div>
+                <div class="entry-no">ENTRY 11</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-box"></i></div>
+                    <div class="card-title">Weedicide Purchase</div>
+                </div>
+                <div class="card-desc">Record inward inventory for aggressive weed control agents.</div>
+                <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <a href="{{ url_for('weedicide_uses_form') }}" class="card weedicide" style="--i:12">
+                <div class="stamp">NEW</div>
+                <div class="entry-no">ENTRY 12</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-bottle-droplet"></i></div>
+                    <div class="card-title">Weedicide Usage</div>
+                </div>
+                <div class="card-desc">Track application times and amounts of weedicides on fields.</div>
+                <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <a href="{{ url_for('weedicide_purchase_list') }}" class="card weedicide" style="--i:13">
+                <div class="stamp">NEW</div>
+                <div class="entry-no">REGISTER</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-list-ol"></i></div>
+                    <div class="card-title">Weedicide Register</div>
+                </div>
+                <div class="card-desc">View and filter the master list of all weedicide transactions.</div>
+                <div class="card-footer"><span>View register</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <!-- Sold Crop -->
+            <a href="{{ url_for('sold_crop_form') }}" class="card sold-crop" style="--i:14">
+                <div class="stamp">NEW</div>
+                <div class="entry-no">ENTRY 14</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-hand-holding-usd"></i></div>
+                    <div class="card-title">Sold Crop</div>
+                </div>
+                <div class="card-desc">Record crop sales with quantity in quintals and rate per quintal.</div>
+                <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <!-- Labour Payment -->
+            <a href="{{ url_for('labour_payment_form') }}" class="card labour" style="--i:15">
+                <div class="stamp">NEW</div>
+                <div class="entry-no">ENTRY 15</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-hand-holding-heart"></i></div>
+                    <div class="card-title">Labour Payment</div>
+                </div>
+                <div class="card-desc">Record labour payments with amount and reason for work done.</div>
+                <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <!-- Expenses -->
+            <a href="{{ url_for('expenses_form') }}" class="card expenses" style="--i:16">
+                <div class="stamp">NEW</div>
+                <div class="entry-no">ENTRY 16</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-coin"></i></div>
+                    <div class="card-title">Expenses</div>
+                </div>
+                <div class="card-desc">Record your expenses with amount and reason.</div>
+                <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <!-- Sugarcane Logistics -->
+            <a href="{{ url_for('sugarcane_form') }}" class="card" style="--i:17">
+                <div class="entry-no">ENTRY 17</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-file-invoice"></i></div>
+                    <div class="card-title">Sugarcane Entry</div>
+                </div>
+                <div class="card-desc">Log standard sugarcane harvests, weights, and mill dispatches.</div>
+                <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <a href="{{ url_for('sugarcane_transport_form') }}" class="card" style="--i:18">
+                <div class="entry-no">ENTRY 18</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-truck"></i></div>
+                    <div class="card-title">Sugarcane Transport</div>
+                </div>
+                <div class="card-desc">Record logistics, fleet tracking, and transport charges.</div>
+                <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+        </div>
+
+        <!-- Tally board -->
+        <div class="stats-wrapper">
+            <div class="section-header" style="margin-top: 0; margin-bottom: 22px;">
+                <h2 class="section-title"><span class="tab-index">III</span> Today's Tally</h2>
+            </div>
+            <div class="stats-container">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-calendar-day"></i></div>
+                    <div class="stat-info">
+                        <span class="stat-value">{{ datetime.now().strftime('%d %b %Y') }}</span>
+                        <span class="stat-label">System date</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-stopwatch"></i></div>
+                    <div class="stat-info">
+                        <span class="stat-value">{{ datetime.now().strftime('%H:%M') }}</span>
+                        <span class="stat-label">Local time</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-server"></i></div>
+                    <div class="stat-info">
+                        <span class="stat-value" style="color: var(--green);">&#9679; Secure</span>
+                        <span class="stat-label">Database status</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-users"></i></div>
+                    <div class="stat-info">
+                        <span class="stat-value">{{ farmers|length if farmers else '—' }}</span>
+                        <span class="stat-label">Active farmers</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <i class="fas fa-seedling"></i>
+            <span>&copy; {{ now().year }} Agriculture Management Operations. All rights reserved.</span>
+        </footer>
+    </div>
+</body>
+</html>

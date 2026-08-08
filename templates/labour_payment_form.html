@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Labour Payment Entry</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #15803d;
+            --primary-light: #22c55e;
+            --primary-dark: #166534;
+            --primary-gradient: linear-gradient(135deg, #15803d, #22c55e);
+            --bg-gradient: linear-gradient(135deg, #f0fdf4 0%, #e2e8f0 100%);
+            --card-bg: rgba(255, 255, 255, 0.92);
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --shadow-sm: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+            --shadow-hover: 0 20px 40px -10px rgba(21, 128, 61, 0.15);
+            --radius-md: 12px;
+            --radius-lg: 20px;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            min-height: 100vh;
+            padding: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 700px;
+            width: 100%;
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            border-radius: var(--radius-lg);
+            padding: 45px;
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            animation: slideUp 0.6s ease-out;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .form-header {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            margin-bottom: 35px;
+            padding-bottom: 25px;
+            border-bottom: 2px solid rgba(0, 0, 0, 0.04);
+        }
+
+        .form-header .icon-wrapper {
+            width: 56px;
+            height: 56px;
+            background: var(--primary-gradient);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 24px;
+            box-shadow: 0 8px 20px rgba(21, 128, 61, 0.25);
+            flex-shrink: 0;
+        }
+
+        .form-header h1 {
+            font-size: 26px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+        }
+
+        .form-header .subtitle {
+            font-size: 14px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .form-header .actions {
+            margin-left: auto;
+        }
+
+        .btn-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 18px;
+            background: #f1f5f9;
+            border: none;
+            border-radius: 999px;
+            font-weight: 600;
+            font-size: 13px;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: var(--transition);
+            text-decoration: none;
+        }
+
+        .btn-back:hover {
+            background: #e2e8f0;
+            color: var(--text-main);
+            transform: translateX(-4px);
+        }
+
+        /* ===== ALERT / FLASH MESSAGES ===== */
+        .alert-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+            max-width: 450px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            pointer-events: none;
+        }
+
+        .alert {
+            padding: 16px 20px;
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            font-weight: 500;
+            border-left: 5px solid;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12);
+            animation: slideInRight 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            pointer-events: auto;
+            backdrop-filter: blur(10px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .alert::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.5);
+            animation: progressBar var(--duration) linear forwards;
+        }
+
+        @keyframes progressBar {
+            from { width: 100%; }
+            to { width: 0%; }
+        }
+
+        @keyframes slideInRight {
+            from {
+                opacity: 0;
+                transform: translateX(100px) scale(0.9);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0) scale(1);
+            }
+        }
+
+        @keyframes slideOutRight {
+            from {
+                opacity: 1;
+                transform: translateX(0) scale(1);
+            }
+            to {
+                opacity: 0;
+                transform: translateX(100px) scale(0.9);
+            }
+        }
+
+        .alert.removing {
+            animation: slideOutRight 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        .alert-success {
+            background: rgba(240, 253, 244, 0.95);
+            border-color: var(--primary);
+            color: var(--primary-dark);
+        }
+
+        .alert-success .alert-icon {
+            color: var(--primary);
+        }
+
+        .alert-success::after {
+            background: var(--primary);
+        }
+
+        .alert-error {
+            background: rgba(254, 242, 242, 0.95);
+            border-color: #ef4444;
+            color: #991b1b;
+        }
+
+        .alert-error .alert-icon {
+            color: #ef4444;
+        }
+
+        .alert-error::after {
+            background: #ef4444;
+        }
+
+        .alert-icon {
+            font-size: 22px;
+            flex-shrink: 0;
+        }
+
+        .alert-content {
+            flex: 1;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .alert-content .alert-title {
+            font-weight: 700;
+            font-size: 15px;
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        .alert-close {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            color: inherit;
+            opacity: 0.5;
+            transition: var(--transition);
+            padding: 4px;
+            flex-shrink: 0;
+            pointer-events: auto;
+        }
+
+        .alert-close:hover {
+            opacity: 1;
+            transform: rotate(90deg);
+        }
+
+        /* ===== FORM STYLES ===== */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: var(--text-main);
+        }
+
+        .form-label .required {
+            color: #ef4444;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e2e8f0;
+            border-radius: var(--radius-md);
+            font-size: 15px;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            transition: var(--transition);
+            background: white;
+            color: var(--text-main);
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(21, 128, 61, 0.1);
+            transform: translateY(-1px);
+        }
+
+        .form-control:hover {
+            border-color: var(--primary-light);
+        }
+
+        .form-helper {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 4px;
+            font-weight: 400;
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 16px;
+            margin-top: 30px;
+            padding-top: 25px;
+            border-top: 2px solid rgba(0, 0, 0, 0.04);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 32px;
+            border: none;
+            border-radius: var(--radius-md);
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: var(--transition);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            justify-content: center;
+            flex: 1;
+        }
+
+        .btn-primary {
+            background: var(--primary-gradient);
+            color: white;
+            box-shadow: 0 4px 15px rgba(21, 128, 61, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(21, 128, 61, 0.35);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            background: #f1f5f9;
+            color: var(--text-muted);
+        }
+
+        .btn-secondary:hover {
+            background: #e2e8f0;
+            transform: translateY(-3px);
+        }
+
+        .btn-secondary:active {
+            transform: translateY(0);
+        }
+
+        .btn.loading {
+            opacity: 0.7;
+            pointer-events: none;
+        }
+
+        .btn.loading .spinner {
+            display: inline-block;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 600px) {
+            body { padding: 15px; }
+            .container { padding: 25px; }
+            .form-header { flex-wrap: wrap; }
+            .form-header .actions { margin-left: 0; width: 100%; }
+            .form-actions { flex-direction: column; }
+            .btn { flex: none; }
+            .alert-container { 
+                max-width: calc(100% - 30px);
+                top: 10px;
+                right: 15px;
+            }
+            .alert { padding: 14px 16px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Flash Messages Container -->
+    <div class="alert-container" id="alertContainer"></div>
+
+    <!-- Flash messages passed as JSON -->
+    <script id="flash-data" type="application/json">{{ get_flashed_messages(with_categories=true) | tojson }}</script>
+
+    <div class="container">
+        <!-- Header -->
+        <div class="form-header">
+            <div class="icon-wrapper">
+                <i class="fas fa-hand-holding-heart"></i>
+            </div>
+            <div>
+                <h1>Labour Payment Entry</h1>
+                <div class="subtitle">Record labour payments with reason</div>
+            </div>
+            <div class="actions">
+                <a href="{{ url_for('home') }}" class="btn-back">
+                    <i class="fas fa-home"></i> Dashboard
+                </a>
+            </div>
+        </div>
+
+        <!-- Form -->
+        <form method="POST" action="{{ url_for('insert_labour_payment') }}" id="labourPaymentForm">
+            <div class="form-group">
+                <label class="form-label">Date <span class="required">*</span></label>
+                <input type="date" name="i_date" class="form-control" required 
+                       value="{{ request.form.get('i_date', datetime.now().strftime('%Y-%m-%d')) }}">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Labour Name <span class="required">*</span></label>
+                <input type="text" name="i_name" class="form-control" required 
+                       placeholder="Enter labour name" value="{{ request.form.get('i_name', '') }}">
+                <div class="form-helper">Enter the full name of the labourer</div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Amount (₹) <span class="required">*</span></label>
+                <input type="number" name="amount" class="form-control" step="0.01" required 
+                       placeholder="0.00" id="amountInput" value="{{ request.form.get('amount', '') }}">
+                <div class="form-helper">Enter the payment amount in Indian Rupees</div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Reason <span class="required">*</span></label>
+                <input type="text" name="reasion" class="form-control" required 
+                       placeholder="Enter reason for payment (e.g., Ploughing, Harvesting)" 
+                       value="{{ request.form.get('reasion', '') }}">
+                <div class="form-helper">Describe the reason for this payment</div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="submitBtn">
+                    <i class="fas fa-save"></i> <span>Save Record</span>
+                </button>
+                <button type="reset" class="btn btn-secondary">
+                    <i class="fas fa-undo"></i> Reset
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        // ============================================
+        // GET FLASH MESSAGES FROM SERVER
+        // ============================================
+        var flashMessages = [];
+        (function() {
+            var el = document.getElementById('flash-data');
+            if (!el) return;
+            try {
+                var raw = JSON.parse(el.textContent || '[]');
+                for (var i = 0; i < raw.length; i++) {
+                    flashMessages.push({ category: raw[i][0], message: raw[i][1] });
+                }
+            } catch (e) {
+                console.error('Failed to parse flash messages', e);
+            }
+        })();
+
+        // ============================================
+        // SHOW FLASH MESSAGES ON PAGE LOAD
+        // ============================================
+        document.addEventListener('DOMContentLoaded', function() {
+            for (var i = 0; i < flashMessages.length; i++) {
+                var msg = flashMessages[i];
+                showAlert(msg.category, msg.message);
+            }
+        });
+
+        // ============================================
+        // SHOW ALERT FUNCTION
+        // ============================================
+        function showAlert(category, message) {
+            var container = document.getElementById('alertContainer');
+            var alertDiv = document.createElement('div');
+            
+            var duration = category === 'success' ? 3000 : 25000;
+            
+            var icon = 'info-circle';
+            var title = 'Info';
+            if (category === 'success') {
+                icon = 'check-circle';
+                title = 'Success';
+            } else if (category === 'error') {
+                icon = 'exclamation-circle';
+                title = 'Error';
+            }
+            
+            alertDiv.className = 'alert alert-' + category;
+            alertDiv.dataset.duration = duration;
+            alertDiv.innerHTML = 
+                '<span class="alert-icon">' +
+                    '<i class="fas fa-' + icon + '"></i>' +
+                '</span>' +
+                '<div class="alert-content">' +
+                    '<span class="alert-title">' + title + '</span>' +
+                    message +
+                '</div>' +
+                '<button class="alert-close" onclick="closeAlert(this)" title="Dismiss">' +
+                    '<i class="fas fa-times"></i>' +
+                '</button>';
+            
+            container.appendChild(alertDiv);
+            
+            alertDiv.style.setProperty('--duration', duration + 'ms');
+            
+            var timer = setTimeout(function() {
+                closeAlert(alertDiv);
+            }, duration);
+            
+            alertDiv._timer = timer;
+            alertDiv._remaining = duration;
+            alertDiv._startTime = Date.now();
+            
+            alertDiv.addEventListener('mouseenter', function() {
+                clearTimeout(this._timer);
+                var elapsed = Date.now() - this._startTime;
+                this._remaining = Math.max(0, parseInt(this.dataset.duration) - elapsed);
+            });
+            
+            alertDiv.addEventListener('mouseleave', function() {
+                this._startTime = Date.now();
+                var self = this;
+                this._timer = setTimeout(function() {
+                    closeAlert(self);
+                }, this._remaining);
+            });
+        }
+
+        // ============================================
+        // CLOSE ALERT FUNCTION
+        // ============================================
+        function closeAlert(element) {
+            if (element.tagName === 'BUTTON') {
+                element = element.closest('.alert');
+            }
+            
+            if (!element) return;
+            
+            if (element._timer) {
+                clearTimeout(element._timer);
+            }
+            
+            element.classList.add('removing');
+            
+            setTimeout(function() {
+                if (element.parentNode) {
+                    element.parentNode.removeChild(element);
+                }
+            }, 400);
+        }
+
+        // ============================================
+        // FORM VALIDATION
+        // ============================================
+        document.getElementById('labourPaymentForm').addEventListener('submit', function(e) {
+            var amount = parseFloat(document.getElementById('amountInput').value);
+            var submitBtn = document.getElementById('submitBtn');
+            
+            if (amount <= 0) {
+                e.preventDefault();
+                showAlert('error', 'Please enter a valid amount greater than 0');
+                document.getElementById('amountInput').focus();
+                document.getElementById('amountInput').style.borderColor = '#ef4444';
+                setTimeout(function() {
+                    document.getElementById('amountInput').style.borderColor = '';
+                }, 3000);
+                return;
+            }
+            
+            submitBtn.classList.add('loading');
+            submitBtn.innerHTML = '<i class="fas fa-spinner spinner"></i> Saving...';
+        });
+
+        // ============================================
+        // REMOVE ERROR STATE ON INPUT
+        // ============================================
+        var formControls = document.querySelectorAll('.form-control');
+        for (var i = 0; i < formControls.length; i++) {
+            formControls[i].addEventListener('input', function() {
+                this.style.borderColor = '';
+            });
+        }
+    </script>
+</body>
+</html>

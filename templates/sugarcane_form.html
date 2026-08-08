@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}Sugarcane Entry - Agriculture System{% endblock %}
+{% block header %}Sugarcane Harvest Entry{% endblock %}
+{% block subheader %}Record sugarcane harvest and transport details{% endblock %}
+
+{% block content %}
+<form action="/insert/sugarcane_n" method="POST">
+    <div class="form-row">
+        <div class="form-group">
+            <label for="s_date">Harvest Date:</label>
+            <input type="date" id="s_date" name="s_date" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="slipno">Slip Number:</label>
+            <input type="text" id="slipno" name="slipno" required placeholder="Enter slip number">
+        </div>
+    </div>
+    
+    <div class="form-row">
+        <div class="form-group">
+            <label for="vehicle">Vehicle Details:</label>
+            <input type="text" id="vehicle" name="vehicle" required placeholder="Enter vehicle number/details">
+        </div>
+        
+        <div class="form-group">
+            <label for="contractor">Contractor Name:</label>
+            <input type="text" id="contractor" name="contractor" required placeholder="Enter contractor name">
+        </div>
+    </div>
+    
+    <div class="form-group">
+        <label for="net_wet">Net Weight (quintal):</label>
+        <input type="number" id="net_wet" name="net_wet" step="0.01" min="0" required placeholder="Enter net weight">
+    </div>
+    
+    <div class="form-row">
+        <div class="form-group">
+            <label for="rate">Rate (per quintal):</label>
+            <input type="number" id="rate" name="rate" step="0.01" min="0" required placeholder="Enter rate per kg">
+        </div>
+        
+        <div class="form-group">
+            <label for="name_batayidar">Batayidar Name:</label>
+            <select id="name_batayidar" name="name_batayidar" required>
+                {% for n in names %}
+                <option value="{{ n }}">{{ n }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+    
+    <div class="form-row">
+        <div class="form-group">
+            <label for="transport_charge">Transport Charge:</label>
+            <input type="number" id="transport_charge" name="transport_charge" step="0.01" min="0" required placeholder="Enter transport charge">
+        </div>
+        
+        <div class="form-group">
+            <label for="harvesting_charge">Harvesting Charge:</label>
+            <input type="number" id="harvesting_charge" name="harvesting_charge" step="0.01" min="0" required placeholder="Enter harvesting charge">
+        </div>
+    </div>
+    
+    <div class="form-group">
+        <label for="reasion">Remarks/Reason:</label>
+        <input type="text" id="reasion" name="reasion" placeholder="Enter any remarks or reason">
+    </div>
+    
+    <button type="submit" class="submit-btn">
+        <span>Save Sugarcane Entry</span>
+    </button>
+</form>
+
+<a href="/" class="back-btn">← Back to Main Menu</a>
+{% endblock %}

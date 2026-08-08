@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Labour Payment Report</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700;9..144,900&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --paper: #EBE3CC;
+            --paper-dark: #E1D7B9;
+            --card: #FBF8EE;
+            --ink: #26301E;
+            --ink-soft: #5B6350;
+            --ink-faint: #8C9078;
+            --green: #3F6B33;
+            --green-deep: #294A20;
+            --teal: #00897B;
+            --rule: #C7BC94;
+            --shadow-card: 0 10px 24px -8px rgba(38, 48, 30, 0.18), 0 2px 6px rgba(38, 48, 30, 0.06);
+            --radius-md: 10px;
+            --radius-lg: 20px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            color: var(--ink);
+            line-height: 1.6;
+            min-height: 100vh;
+            padding: 30px 24px 40px;
+            background-color: var(--paper);
+            background-image:
+                repeating-linear-gradient(0deg, rgba(38,48,30,0.04) 0px, rgba(38,48,30,0.04) 1px, transparent 1px, transparent 38px);
+        }
+
+        .container {
+            max-width: 1200px;
+            width: 100%;
+            margin: 0 auto;
+            background: var(--card);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius-lg);
+            padding: 40px 45px;
+            box-shadow: var(--shadow-card);
+            animation: fadeInUp 0.6s ease-out;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ===== HEADER ===== */
+        .report-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            padding-bottom: 25px;
+            border-bottom: 2px solid var(--ink);
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .report-header-left {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }
+
+        .report-header-left .icon-wrapper {
+            width: 56px;
+            height: 56px;
+            background: var(--teal);
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 24px;
+            box-shadow: 0 8px 20px rgba(0, 137, 123, 0.25);
+            flex-shrink: 0;
+        }
+
+        .report-header h1 {
+            font-family: 'Fraunces', serif;
+            font-size: 30px;
+            font-weight: 700;
+            color: var(--ink);
+            letter-spacing: -0.5px;
+        }
+
+        .report-header .subtitle {
+            font-size: 14px;
+            color: var(--ink-soft);
+            font-weight: 500;
+        }
+
+        .report-header-actions {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 22px;
+            border: none;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            text-decoration: none;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .btn-primary {
+            background: var(--teal);
+            color: white;
+            box-shadow: 0 4px 15px rgba(0, 137, 123, 0.25);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 137, 123, 0.3);
+        }
+
+        .btn-secondary {
+            background: #f1f5f9;
+            color: var(--ink-soft);
+        }
+
+        .btn-secondary:hover {
+            background: #e2e8f0;
+            transform: translateY(-2px);
+        }
+
+        .btn-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 18px;
+            background: #f1f5f9;
+            border: none;
+            border-radius: 999px;
+            font-weight: 600;
+            font-size: 13px;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            text-decoration: none;
+        }
+
+        .btn-back:hover {
+            background: #e2e8f0;
+            color: var(--text-main);
+            transform: translateX(-4px);
+        }
+
+        /* ===== FILTERS ===== */
+        .filters-section {
+            background: var(--paper);
+            border-radius: var(--radius-md);
+            padding: 20px 24px;
+            margin-bottom: 30px;
+            border: 1px solid var(--rule);
+        }
+
+        .filters-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            align-items: end;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .filter-group label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--ink-soft);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .filter-group input,
+        .filter-group select {
+            padding: 10px 14px;
+            border: 1px solid var(--rule);
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: 'Inter', sans-serif;
+            background: white;
+            transition: all 0.3s ease;
+            color: var(--ink);
+            width: 100%;
+        }
+
+        .filter-group input:focus,
+        .filter-group select:focus {
+            outline: none;
+            border-color: var(--teal);
+            box-shadow: 0 0 0 3px rgba(0, 137, 123, 0.1);
+        }
+
+        .filter-group select {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2364748b' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            padding-right: 40px;
+            cursor: pointer;
+        }
+
+        .filter-actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            padding-top: 4px;
+        }
+
+        .btn-filter {
+            padding: 10px 24px;
+            background: var(--teal);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .btn-filter:hover {
+            background: #00796B;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 137, 123, 0.2);
+        }
+
+        .btn-clear {
+            padding: 10px 18px;
+            background: #f1f5f9;
+            color: var(--ink-soft);
+            border: 1px solid var(--rule);
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .btn-clear:hover {
+            background: #e2e8f0;
+        }
+
+        /* ===== SUMMARY CARDS ===== */
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-bottom: 30px;
+        }
+
+        .summary-card {
+            background: var(--paper);
+            border-radius: var(--radius-md);
+            padding: 18px 22px;
+            border: 1px solid var(--rule);
+            text-align: center;
+        }
+
+        .summary-card .number {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--teal);
+            line-height: 1.2;
+        }
+
+        .summary-card .label {
+            font-size: 12px;
+            color: var(--ink-soft);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+            margin-top: 4px;
+        }
+
+        /* ===== TABLE ===== */
+        .table-wrapper {
+            overflow-x: auto;
+            border: 1px solid var(--rule);
+            border-radius: var(--radius-md);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        thead {
+            background: var(--paper);
+            border-bottom: 2px solid var(--rule);
+        }
+
+        th {
+            padding: 14px 16px;
+            text-align: left;
+            font-weight: 700;
+            color: var(--ink);
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        td {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--rule-soft);
+            vertical-align: middle;
+        }
+
+        tr:hover td {
+            background: rgba(0, 137, 123, 0.03);
+        }
+
+        tr.total-row td {
+            font-weight: 700;
+            background: var(--paper);
+            border-top: 2px solid var(--teal);
+            border-bottom: none;
+        }
+
+        .text-right { text-align: right; }
+        .text-center { text-align: center; }
+        .font-mono { font-family: 'IBM Plex Mono', monospace; }
+        .text-teal { color: var(--teal); }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            background: #f1f5f9;
+            color: var(--ink-soft);
+        }
+
+        .badge-teal {
+            background: rgba(0, 137, 123, 0.12);
+            color: var(--teal);
+        }
+
+        /* Labour Name Link */
+        .labour-link {
+            color: var(--teal);
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        .labour-link:hover {
+            color: var(--green-deep);
+            text-decoration: underline;
+        }
+
+        /* ===== EMPTY STATE ===== */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+        }
+
+        .empty-state i {
+            font-size: 56px;
+            color: var(--rule);
+            margin-bottom: 16px;
+        }
+
+        .empty-state h3 {
+            font-size: 20px;
+            color: var(--ink-soft);
+            margin-bottom: 8px;
+        }
+
+        .empty-state p {
+            color: var(--ink-faint);
+        }
+
+        /* ===== FOOTER ===== */
+        .report-footer {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid var(--rule);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            color: var(--ink-faint);
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .report-footer .total-records {
+            font-family: 'IBM Plex Mono', monospace;
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            body { padding: 15px; }
+            .container { padding: 20px; }
+            .report-header { flex-direction: column; align-items: stretch; }
+            .report-header-left { flex-wrap: wrap; }
+            .report-header-actions { flex-wrap: wrap; }
+            .filters-grid { grid-template-columns: 1fr; }
+            .filter-actions { flex-direction: column; width: 100%; }
+            .filter-actions .btn-filter,
+            .filter-actions .btn-clear { width: 100%; justify-content: center; }
+            .summary-cards { grid-template-columns: 1fr 1fr; }
+            .report-footer { flex-direction: column; text-align: center; }
+        }
+
+        @media (max-width: 480px) {
+            .summary-cards { grid-template-columns: 1fr; }
+            .container { padding: 15px; }
+        }
+
+        /* ===== PRINT STYLES ===== */
+        @media print {
+            .btn, .btn-back, .btn-filter, .btn-clear, .report-header-actions { display: none !important; }
+            .container { box-shadow: none !important; border: 1px solid #ccc; }
+            body { background: white; padding: 20px; }
+            .filter-actions { display: none; }
+            .labour-link { color: var(--ink) !important; text-decoration: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Report Header -->
+        <div class="report-header">
+            <div class="report-header-left">
+                <div class="icon-wrapper">
+                    <i class="fas fa-hand-holding-heart"></i>
+                </div>
+                <div>
+                    <h1>Labour Payment Report</h1>
+                    <div class="subtitle">Complete record of all labour payments from labour_payment table</div>
+                </div>
+            </div>
+            <div class="report-header-actions">
+                <a href="{{ url_for('home') }}" class="btn-back">
+                    <i class="fas fa-home"></i> Dashboard
+                </a>
+                <a href="{{ url_for('labour_payment_form') }}" class="btn btn-primary">
+                    <i class="fas fa-plus"></i> New Payment
+                </a>
+                <button class="btn btn-secondary" onclick="window.print()">
+                    <i class="fas fa-print"></i> Print
+                </button>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="filters-section">
+            <form method="GET" action="{{ url_for('labour_payment_report') }}">
+                <div class="filters-grid">
+                    <div class="filter-group">
+                        <label><i class="far fa-calendar-alt"></i> From Date</label>
+                        <input type="date" name="from_date" value="{{ request.args.get('from_date', '') }}">
+                    </div>
+                    <div class="filter-group">
+                        <label><i class="far fa-calendar-alt"></i> To Date</label>
+                        <input type="date" name="to_date" value="{{ request.args.get('to_date', '') }}">
+                    </div>
+                    <div class="filter-group">
+                        <label><i class="fas fa-user"></i> Labour Name</label>
+                        <select name="labour_name">
+                            <option value="">All Labourers</option>
+                            {% for name in labour_names %}
+                                <option value="{{ name }}" {% if request.args.get('labour_name') == name %}selected{% endif %}>
+                                    {{ name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label><i class="fas fa-tag"></i> Reason</label>
+                        <select name="reason">
+                            <option value="">All Reasons</option>
+                            {% for r in reasons %}
+                                <option value="{{ r }}" {% if request.args.get('reason') == r %}selected{% endif %}>
+                                    {{ r }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="filter-group" style="grid-column: span 1;">
+                        <label>&nbsp;</label>
+                        <div class="filter-actions">
+                            <button type="submit" class="btn-filter">
+                                <i class="fas fa-search"></i> Apply Filters
+                            </button>
+                            <a href="{{ url_for('labour_payment_report') }}" class="btn-clear">
+                                <i class="fas fa-times"></i> Clear
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="summary-cards">
+            <div class="summary-card">
+                <div class="number">{{ total_payments|default(0) }}</div>
+                <div class="label">Total Payments</div>
+            </div>
+            <div class="summary-card">
+                <div class="number">₹ {{ total_amount|default(0)|round(2) }}</div>
+                <div class="label">Total Amount</div>
+            </div>
+            <div class="summary-card">
+                <div class="number">{{ unique_labour|default(0) }}</div>
+                <div class="label">Unique Labourers</div>
+            </div>
+            <div class="summary-card">
+                <div class="number">{{ avg_amount|default(0)|round(2) }}</div>
+                <div class="label">Average Payment</div>
+            </div>
+        </div>
+
+        <!-- Table -->
+        {% if payments %}
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Date</th>
+                            <th>Labour Name</th>
+                            <th>Amount (₹)</th>
+                            <th>Reason</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% set ns = namespace(total=0) %}
+                        {% for payment in payments %}
+                            {% set ns.total = ns.total + (payment[3] or 0) %}
+                            <tr>
+                                <td>{{ payment[0] }}</td>
+                                <td>{{ payment[1].strftime('%d-%m-%Y') if payment[1] else '-' }}</td>
+                                <td>
+                                    <a href="{{ url_for('labour_payment_report') }}?labour_name={{ payment[2] }}" 
+                                       class="labour-link">
+                                        <i class="fas fa-user" style="font-size: 11px; margin-right: 4px;"></i>
+                                        {{ payment[2] }}
+                                    </a>
+                                </td>
+                                <td class="text-right font-mono">₹ {{ "%.2f"|format(payment[3] or 0) }}</td>
+                                <td>
+                                    <a href="{{ url_for('labour_payment_report') }}?reason={{ payment[4] }}" 
+                                       class="labour-link" style="font-weight: 400; color: var(--ink-soft);">
+                                        <i class="fas fa-tag" style="font-size: 11px; margin-right: 4px;"></i>
+                                        {{ payment[4] }}
+                                    </a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        <tr class="total-row">
+                            <td colspan="3" class="text-right">Grand Total</td>
+                            <td class="text-right font-mono text-teal">₹ {{ "%.2f"|format(ns.total) }}</td>
+                            <td></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <i class="fas fa-hand-holding-heart"></i>
+                <h3>No labour payments found</h3>
+                <p>Start by adding your first labour payment record.</p>
+                <br>
+                <a href="{{ url_for('labour_payment_form') }}" class="btn btn-primary">
+                    <i class="fas fa-plus"></i> Add Labour Payment
+                </a>
+            </div>
+        {% endif %}
+
+        <!-- Footer -->
+        <div class="report-footer">
+            <span class="total-records">
+                <i class="fas fa-file-alt"></i> {{ payments|length if payments else 0 }} records found
+            </span>
+            <span>
+                <i class="far fa-clock"></i> Generated on {{ datetime.now().strftime('%d-%m-%Y %H:%M') }}
+            </span>
+        </div>
+    </div>
+</body>
+</html>

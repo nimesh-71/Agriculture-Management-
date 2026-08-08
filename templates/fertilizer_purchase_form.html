@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Fertilizer Purchase - Agriculture System{% endblock %}
+{% block header %}Fertilizer Purchase Entry{% endblock %}
+{% block subheader %}Record fertilizer purchase details{% endblock %}
+
+{% block content %}
+<form action="/insert/fertilizer_purchase" method="POST">
+    <div class="form-row">
+        <div class="form-group">
+            <label for="i_date">Purchase Date:</label>
+            <input type="date" id="i_date" name="i_date" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="permit_no">Permit Number:</label>
+            <input type="text" id="permit_no" name="permit_no" required placeholder="Enter permit number">
+        </div>
+    </div>
+    
+    <div class="form-group">
+        <label for="product_name">Product Name:</label>
+        <input type="text" id="product_name" name="product_name" required placeholder="Enter fertilizer name">
+    </div>
+    
+    <div class="form-row">
+        <div class="form-group">
+            <label for="qty">Quantity:</label>
+            <input type="number" id="qty" name="qty" step="0.01" min="0" required placeholder="Enter quantity">
+        </div>
+        
+        <div class="form-group">
+            <label for="price">Rate (per unit):</label>
+            <input type="number" id="price" name="price" step="0.01" min="0" required placeholder="Enter rate">
+        </div>
+    </div>
+    
+    <button type="submit" class="submit-btn">
+        <span>Save Fertilizer Purchase</span>
+    </button>
+</form>
+
+<a href="/" class="back-btn">← Back to Main Menu</a>
+{% endblock %}

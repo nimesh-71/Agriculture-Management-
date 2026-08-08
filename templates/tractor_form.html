@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Tractor Usage - Agriculture System{% endblock %}
+{% block header %}Tractor Operation Entry{% endblock %}
+{% block subheader %}Record tractor operations with timing{% endblock %}
+
+{% block content %}
+<form action="/insert/tractor" method="POST">
+    <div class="form-row">
+        <div class="form-group">
+            <label for="sdate">Operation Date:</label>
+            <input type="date" id="sdate" name="sdate" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="name_batayidar">Batayidar Name:</label>
+            <select id="name_batayidar" name="name_batayidar" required>
+                {% for n in names %}
+                <option value="{{ n }}">{{ n }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+    
+    <div class="form-group">
+        <label for="crop">Crop:</label>
+        <select id="crop" name="crop" required>
+            {% for c in crops %}
+            <option value="{{ c }}">{{ c }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    
+    <div class="form-row">
+        <div class="form-group">
+            <label for="start_time">Start Time:</label>
+            <input type="time" id="start_time" name="start_time" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="stop_time">Stop Time:</label>
+            <input type="time" id="stop_time" name="stop_time" required>
+        </div>
+    </div>
+    
+    <div class="form-row">
+        <div class="form-group">
+            <label for="rate">Rate (per hour):</label>
+            <input type="number" id="rate" name="rate" step="0.01" min="0" required placeholder="Enter rate per hour">
+        </div>
+        
+        <div class="form-group">
+            <label for="reason">Operation Reason:</label>
+            <input type="text" id="reason" name="reason" required placeholder="Enter operation reason">
+        </div>
+    </div>
+    
+    <button type="submit" class="submit-btn">
+        <span>Save Tractor Operation</span>
+    </button>
+</form>
+
+<a href="/" class="back-btn">← Back to Main Menu</a>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}Crop Production - Agriculture System{% endblock %}
+{% block header %}Crop Production Entry{% endblock %}
+{% block subheader %}Record crop production data{% endblock %}
+
+{% block content %}
+<form action="/insert/crop_production" method="POST">
+    <div class="form-group">
+        <label for="name_batayidar">Batayidar Name:</label>
+        <select id="name_batayidar" name="name_batayidar" required>
+            {% for n in names %}
+            <option value="{{ n }}">{{ n }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    
+    <div class="form-group">
+        <label for="crop">Crop Type:</label>
+        <select id="crop" name="crop" required>
+            {% for c in crops %}
+            <option value="{{ c }}">{{ c }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    
+    <div class="form-group">
+        <label for="qty_kg">Quantity (Kg):</label>
+        <input type="number" id="qty_kg" name="qty_kg" step="0.01" min="0" required placeholder="Enter quantity in kilograms">
+    </div>
+    
+    <button type="submit" class="submit-btn">
+        <span>Save Crop Production Data</span>
+    </button>
+</form>
+
+<a href="/" class="back-btn">← Back to Main Menu</a>
+{% endblock %}

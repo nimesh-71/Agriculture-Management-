@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block title %}Thresher Usage - Agriculture System{% endblock %}
+{% block header %}🌾 Thresher Operation Entry{% endblock %}
+{% block subheader %}Record thresher operations with timing and rates{% endblock %}
+
+{% block content %}
+<form action="/insert/threshar" method="POST">
+    <div class="form-row">
+        <div class="form-group">
+            <label for="sdate">📅 Operation Date:</label>
+            <input type="date" id="sdate" name="sdate" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="name_batayidar">👤 Batayidar Name:</label>
+            <select id="name_batayidar" name="name_batayidar" required>
+                <option value="" disabled selected>— Select Batayidar —</option>
+                {% for n in names %}
+                <option value="{{ n }}">{{ n }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+    
+    <div class="form-group">
+        <label for="crop">🌱 Crop:</label>
+        <select id="crop" name="crop" required>
+            <option value="" disabled selected>— Select Crop —</option>
+            {% for c in crops %}
+            <option value="{{ c }}">{{ c }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    
+    <div class="form-row">
+        <div class="form-group">
+            <label for="start_time">⏰ Start Time:</label>
+            <input type="time" id="start_time" name="start_time" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="stop_time">⏹️ Stop Time:</label>
+            <input type="time" id="stop_time" name="stop_time" required>
+        </div>
+    </div>
+    
+    <div class="form-row">
+        <div class="form-group">
+            <label for="rate">💰 Rate (per hour/unit):</label>
+            <input type="number" id="rate" name="rate" step="0.01" min="0" required placeholder="Enter threshing rate">
+        </div>
+        
+        <div class="form-group">
+            <label for="reason">📝 Operation Reason:</label>
+            <input type="text" id="reason" name="reason" required placeholder="Enter operation reason/remarks">
+        </div>
+    </div>
+    
+    <button type="submit" class="submit-btn">
+        <span>💾 Save Thresher Operation</span>
+    </button>
+</form>
+
+<a href="/" class="back-btn">← Back to Main Menu</a>
+
+<script>
+    (function() {
+        // Set today's date as default
+        const dateField = document.getElementById('sdate');
+        if (dateField && !dateField.value) {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            dateField.value = `${yyyy}-${mm}-${dd}`;
+        }
+
+        // Time validation
+        const startTime = document.getElementById('start_time');
+        const stopTime = document.getElementById('stop_time');
+        
+        function validateTime() {
+            if (startTime.value && stopTime.value && stopTime.value <= startTime.value) {
+                stopTime.setCustomValidity("Stop time must be after start time");
+                return false;
+            } else {
+                stopTime.setCustomValidity("");
+                return true;
+            }
+        }
+        
+        startTime.addEventListener('change', validateTime);
+        stopTime.addEventListener('change', validateTime);
+        
+        // Form submission validation
+        const form = document.querySelector('form');
+        form.addEventListener('submit', function(e) {
+            if (!validateTime()) {
+                e.preventDefault();
+                alert('⚠️ Stop time must be later than start time!');
+            }
+        });
+    })();
+</script>
+{% endblock %}

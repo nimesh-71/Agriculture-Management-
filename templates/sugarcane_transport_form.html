@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}Sugarcane Transport - Agriculture System{% endblock %}
+{% block header %}Sugarcane Transport Entry{% endblock %}
+{% block subheader %}Track sugarcane transportation details{% endblock %}
+
+{% block content %}
+<form action="/insert/sugarcane_transport" method="POST">
+    <div class="form-row">
+        <div class="form-group">
+            <label for="i_date">Transport Date:</label>
+            <input type="date" id="i_date" name="i_date" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="slip_no">Slip Number:</label>
+            <input type="text" id="slip_no" name="slip_no" required placeholder="Enter slip number">
+        </div>
+    </div>
+    
+    <div class="form-row">
+        <div class="form-group">
+            <!-- CHANGED: Transporter Name to Farmer Name -->
+            <label for="i_name">Farmer Name:</label>
+            <input type="text" id="i_name" name="i_name" required placeholder="Enter farmer name">
+        </div>
+        
+        <div class="form-group">
+            <label for="wet">Weight (Quintal):</label>
+            <input type="number" id="wet" name="wet" step="0.01" min="0" required placeholder="Enter weight">
+        </div>
+    </div>
+    
+    <div class="form-group">
+        <label for="transport_charge">Transport Charge:</label>
+        <input type="number" id="transport_charge" name="transport_charge" step="0.01" min="0" required placeholder="Enter transport charge">
+    </div>
+    
+    <button type="submit" class="submit-btn">
+        <span>Save Transport Entry</span>
+    </button>
+</form>
+
+<a href="/" class="back-btn">← Back to Main Menu</a>
+{% endblock %}

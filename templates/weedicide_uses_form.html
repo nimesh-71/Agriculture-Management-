@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weedicide Uses Entry</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            padding: 30px;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 25px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #e8f5e9;
+        }
+        
+        .header h1 {
+            color: #2E7D32;
+            font-size: 28px;
+        }
+        
+        .header p {
+            color: #666;
+            font-size: 14px;
+            margin-top: 5px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #333;
+            font-size: 14px;
+        }
+        
+        .form-group label .required {
+            color: #f44336;
+        }
+        
+        .form-group label .info-text {
+            font-weight: normal;
+            color: #999;
+            font-size: 12px;
+        }
+        
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 10px 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+            background: white;
+        }
+        
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #4CAF50;
+        }
+        
+        .form-group input::placeholder {
+            color: #aaa;
+        }
+        
+        .form-row {
+            display: flex;
+            gap: 15px;
+        }
+        
+        .form-row .form-group {
+            flex: 1;
+        }
+        
+        .weedicide-entry {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border: 2px solid #e8f5e9;
+            position: relative;
+        }
+        
+        .weedicide-entry .entry-number {
+            position: absolute;
+            top: -12px;
+            left: 15px;
+            background: #4CAF50;
+            color: white;
+            padding: 2px 14px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .weedicide-entry .remove-btn {
+            position: absolute;
+            top: -12px;
+            right: 15px;
+            background: #f44336;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 28px;
+            height: 28px;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .weedicide-entry .remove-btn:hover {
+            background: #d32f2f;
+        }
+        
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        
+        .btn-primary {
+            background: #4CAF50;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #388E3C;
+        }
+        
+        .btn-success {
+            background: #2196F3;
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background: #1976D2;
+        }
+        
+        .btn-warning {
+            background: #ff9800;
+            color: white;
+        }
+        
+        .btn-warning:hover {
+            background: #e68900;
+        }
+        
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .btn-group .btn {
+            flex: 1;
+            min-width: 120px;
+        }
+        
+        .alert {
+            padding: 12px 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .alert.error {
+            background: #ffebee;
+            color: #c62828;
+            border-left: 4px solid #f44336;
+        }
+        
+        .alert.success {
+            background: #e8f5e9;
+            color: #2E7D32;
+            border-left: 4px solid #4CAF50;
+        }
+        
+        .back-link {
+            display: inline-block;
+            margin-top: 15px;
+            color: #4CAF50;
+            text-decoration: none;
+            font-weight: 500;
+        }
+        
+        .back-link:hover {
+            text-decoration: underline;
+        }
+        
+        .amount-display {
+            background: #e8f5e9;
+            padding: 10px 15px;
+            border-radius: 8px;
+            border: 2px solid #4CAF50;
+            font-weight: bold;
+            color: #2E7D32;
+            text-align: center;
+            min-height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        
+        .section-title {
+            color: #2E7D32;
+            font-size: 18px;
+            margin: 20px 0 15px 0;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #e8f5e9;
+        }
+        
+        .add-btn-wrapper {
+            text-align: center;
+            margin: 15px 0;
+        }
+        
+        .sub-info {
+            color: #666;
+            font-size: 13px;
+            margin-bottom: 15px;
+        }
+        
+        .price-auto {
+            color: #2196F3;
+            font-size: 11px;
+            font-weight: normal;
+        }
+        
+        .value-with-unit {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            justify-content: center;
+        }
+        
+        .value-with-unit .unit-label {
+            font-size: 12px;
+            color: #666;
+            font-weight: normal;
+            background: #e8f5e9;
+            padding: 2px 10px;
+            border-radius: 12px;
+        }
+        
+        @media (max-width: 600px) {
+            .form-row {
+                flex-direction: column;
+                gap: 0;
+            }
+            .btn-group {
+                flex-direction: column;
+            }
+            .btn-group .btn {
+                width: 100%;
+            }
+            .container {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧪 Weedicide Uses Entry</h1>
+            <p>Record weedicide application details for farmers</p>
+        </div>
+        
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert {{ category }}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        
+        <form id="weedicideForm" method="POST" action="/insert/weedicide_uses">
+            <!-- Common fields -->
+            <div class="form-group">
+                <label for="p_date">Date: <span class="required">*</span></label>
+                <input type="date" id="p_date" name="p_date" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="name_batayidar">Farmer Name: <span class="required">*</span></label>
+                <select id="name_batayidar" name="name_batayidar" required>
+                    <option value="">-- Select Farmer --</option>
+                    {% for name in names %}
+                    <option value="{{ name }}">{{ name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="crop">Crop: <span class="required">*</span></label>
+                <select id="crop" name="crop" required>
+                    <option value="">-- Select Crop --</option>
+                    {% for crop in crops %}
+                    <option value="{{ crop }}">{{ crop }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <hr style="margin: 20px 0; border-color: #e8f5e9;">
+            
+            <h3 class="section-title">Weedicide Details</h3>
+            <p class="sub-info">All fields are required.</p>
+            
+            <div id="weedicideEntries">
+                <!-- Entry 1 -->
+                <div class="weedicide-entry" id="entry-1">
+                    <span class="entry-number">#1</span>
+                    <button type="button" class="remove-btn" onclick="removeEntry(1)" style="display:none;">×</button>
+                    
+                    <div class="form-group">
+                        <label for="medicine_name_1">Weedicide Name: <span class="required">*</span></label>
+                        <select id="medicine_name_1" name="medicine_name_1" required onchange="fetchPurchaseDetails(1)">
+                            <option value="">-- Select Weedicide --</option>
+                            {% for med in weedicide_names %}
+                            <option value="{{ med }}">{{ med }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="qty_1">Qty (Bottles/Pieces): <span class="required">*</span></label>
+                            <input type="number" id="qty_1" name="qty_1" step="0.01" placeholder="Enter quantity" required oninput="calculateAll(1)">
+                        </div>
+                        <div class="form-group">
+                            <label for="unit_qty_1">Unit Qty (Used): <span class="required">*</span></label>
+                            <input type="number" id="unit_qty_1" name="unit_qty_1" step="0.01" placeholder="Enter used qty" required oninput="calculateAll(1)">
+                        </div>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="unit_1">Unit: <span class="required">*</span></label>
+                            <select id="unit_1" name="unit_1" required onchange="updateUnitDisplay(1)">
+                                <option value="ml">ml</option>
+                                <option value="L">L</option>
+                                <option value="g">g</option>
+                                <option value="kg">kg</option>
+                                <option value="mg">mg</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="purchase_price_1">Purchase Price: <span class="info-text">(auto-filled)</span></label>
+                            <input type="number" id="purchase_price_1" name="purchase_price_1" step="0.01" placeholder="Auto-fetched" readonly style="background: #f5f5f5;">
+                        </div>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="purchase_unit_qty_1">Purchase Unit Qty: <span class="info-text">(auto-filled)</span></label>
+                            <div class="amount-display" id="purchase_unit_qty_display_1" style="background: #e3f2fd; border-color: #2196F3;">
+                                <span class="value-with-unit">
+                                    <span id="purchase_unit_qty_value_1">0</span>
+                                    <span class="unit-label" id="purchase_unit_label_1">ml</span>
+                                </span>
+                            </div>
+                            <input type="hidden" id="purchase_unit_qty_1" name="purchase_unit_qty_1" value="0">
+                        </div>
+                        <div class="form-group">
+                            <label>Price per Unit: <span class="info-text">(auto-calculated)</span></label>
+                            <div class="amount-display" id="price_per_unit_display_1">Rs. 0.0000</div>
+                            <input type="hidden" id="price_per_unit_1" name="price_per_unit_1" value="0">
+                        </div>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Total Qty Used: <span class="info-text">(Qty × Unit Qty)</span></label>
+                            <div class="amount-display" id="total_qty_display_1">0.00 <span id="unit_label_1" style="font-size: 12px; color: #666; margin-left: 5px;">ml</span></div>
+                            <input type="hidden" id="total_qty_1" name="total_qty_1" value="0">
+                        </div>
+                        <div class="form-group">
+                            <label>Amount: <span class="info-text">(Total Qty × Price per Unit)</span></label>
+                            <div class="amount-display" id="amount_display_1" style="background: #ffebee; border-color: #f44336;">Rs. 0.00</div>
+                            <input type="hidden" id="amount_1" name="amount_1" value="0">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="add-btn-wrapper">
+                <button type="button" class="btn btn-success" onclick="addWeedicideEntry()">➕ Add More</button>
+            </div>
+            
+            <div class="btn-group">
+                <button type="submit" class="btn btn-primary">💾 Save All Records</button>
+                <button type="reset" class="btn btn-warning" onclick="resetForm()">🔄 Reset Form</button>
+            </div>
+        </form>
+        
+        <a href="/" class="back-link">← Back to Home</a>
+    </div>
+    
+    <script>
+        // Set current date on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+            const day = String(today.getDate()).padStart(2, '0');
+            const dateString = `${year}-${month}-${day}`;
+            document.getElementById('p_date').value = dateString;
+        });
+        
+        let entryCount = 1;
+        
+        // Update unit display
+        function updateUnitDisplay(entryNumber) {
+            const unit = document.getElementById(`unit_${entryNumber}`).value;
+            const unitLabel = document.getElementById(`unit_label_${entryNumber}`);
+            const purchaseUnitLabel = document.getElementById(`purchase_unit_label_${entryNumber}`);
+            
+            if (unitLabel) {
+                unitLabel.textContent = unit;
+            }
+            if (purchaseUnitLabel) {
+                purchaseUnitLabel.textContent = unit;
+            }
+            
+            calculateAll(entryNumber);
+        }
+        
+        // Fetch purchase details from server when weedicide is selected
+        function fetchPurchaseDetails(entryNumber) {
+            const medicineName = document.getElementById(`medicine_name_${entryNumber}`).value;
+            const purchasePriceField = document.getElementById(`purchase_price_${entryNumber}`);
+            const purchaseUnitQtyDisplay = document.getElementById(`purchase_unit_qty_display_${entryNumber}`);
+            const purchaseUnitQtyHidden = document.getElementById(`purchase_unit_qty_${entryNumber}`);
+            const purchaseUnitQtyValue = document.getElementById(`purchase_unit_qty_value_${entryNumber}`);
+            const purchaseUnitLabel = document.getElementById(`purchase_unit_label_${entryNumber}`);
+            
+            if (medicineName) {
+                purchasePriceField.placeholder = 'Loading...';
+                purchaseUnitQtyDisplay.innerHTML = 'Loading...';
+                
+                fetch(`/get_weedicide_purchase_details?medicine_name=${encodeURIComponent(medicineName)}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.price && data.unit_qty) {
+                            purchasePriceField.value = data.price;
+                            purchasePriceField.placeholder = 'Auto-filled';
+                            
+                            // Update purchase unit qty display with unit
+                            purchaseUnitQtyValue.textContent = data.unit_qty;
+                            if (data.unit) {
+                                purchaseUnitLabel.textContent = data.unit;
+                                // Also update the unit dropdown
+                                document.getElementById(`unit_${entryNumber}`).value = data.unit;
+                            }
+                            purchaseUnitQtyDisplay.innerHTML = `
+                                <span class="value-with-unit">
+                                    <span id="purchase_unit_qty_value_${entryNumber}">${data.unit_qty}</span>
+                                    <span class="unit-label" id="purchase_unit_label_${entryNumber}">${data.unit || 'ml'}</span>
+                                </span>
+                            `;
+                            purchaseUnitQtyHidden.value = data.unit_qty;
+                            
+                            // Update unit labels
+                            updateUnitDisplay(entryNumber);
+                            
+                            calculateAll(entryNumber);
+                        } else {
+                            purchasePriceField.value = '';
+                            purchasePriceField.placeholder = 'Not found';
+                            purchaseUnitQtyDisplay.innerHTML = 'Not found';
+                            purchaseUnitQtyHidden.value = '';
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error fetching details:', error);
+                        purchasePriceField.value = '';
+                        purchasePriceField.placeholder = 'Error loading';
+                        purchaseUnitQtyDisplay.innerHTML = 'Error';
+                        purchaseUnitQtyHidden.value = '';
+                    });
+            } else {
+                purchasePriceField.value = '';
+                purchasePriceField.placeholder = 'Select weedicide first';
+                purchaseUnitQtyDisplay.innerHTML = 'Select weedicide first';
+                purchaseUnitQtyHidden.value = '';
+                calculateAll(entryNumber);
+            }
+        }
+        
+        function calculateAll(entryNumber) {
+            const qty = parseFloat(document.getElementById(`qty_${entryNumber}`).value) || 0;
+            const unitQty = parseFloat(document.getElementById(`unit_qty_${entryNumber}`).value) || 0;
+            const purchasePrice = parseFloat(document.getElementById(`purchase_price_${entryNumber}`).value) || 0;
+            const purchaseUnitQty = parseFloat(document.getElementById(`purchase_unit_qty_${entryNumber}`).value) || 1;
+            const unit = document.getElementById(`unit_${entryNumber}`).value || 'ml';
+            
+            const amountDisplay = document.getElementById(`amount_display_${entryNumber}`);
+            const amountHidden = document.getElementById(`amount_${entryNumber}`);
+            const totalQtyDisplay = document.getElementById(`total_qty_display_${entryNumber}`);
+            const totalQtyHidden = document.getElementById(`total_qty_${entryNumber}`);
+            const pricePerUnitDisplay = document.getElementById(`price_per_unit_display_${entryNumber}`);
+            const pricePerUnitHidden = document.getElementById(`price_per_unit_${entryNumber}`);
+            const unitLabel = document.getElementById(`unit_label_${entryNumber}`);
+            
+            // Update unit label
+            if (unitLabel) {
+                unitLabel.textContent = unit;
+            }
+            
+            // Calculate Total Quantity Used = Qty × Unit Qty (used)
+            const totalQty = qty * unitQty;
+            totalQtyDisplay.innerHTML = `${totalQty.toFixed(2)} <span style="font-size: 12px; color: #666; margin-left: 5px;">${unit}</span>`;
+            totalQtyHidden.value = totalQty.toFixed(2);
+            
+            // Calculate Price per Unit = Purchase Price / Purchase Unit Qty
+            let pricePerUnit = 0;
+            if (purchasePrice > 0 && purchaseUnitQty > 0) {
+                pricePerUnit = purchasePrice / purchaseUnitQty;
+                pricePerUnitDisplay.textContent = `Rs. ${pricePerUnit.toFixed(4)}`;
+                pricePerUnitHidden.value = pricePerUnit.toFixed(4);
+            } else {
+                pricePerUnitDisplay.textContent = 'Rs. 0.0000';
+                pricePerUnitHidden.value = '0';
+            }
+            
+            // Calculate Amount = Total Qty Used × Price per Unit
+            const amount = totalQty * pricePerUnit;
+            amountDisplay.textContent = `Rs. ${amount.toFixed(2)}`;
+            amountHidden.value = amount.toFixed(2);
+        }
+        
+        function addWeedicideEntry() {
+            entryCount++;
+            const container = document.getElementById('weedicideEntries');
+            
+            // Get weedicide options from the first entry
+            const firstSelect = document.getElementById('medicine_name_1');
+            const options = firstSelect.innerHTML;
+            
+            const newEntry = document.createElement('div');
+            newEntry.className = 'weedicide-entry';
+            newEntry.id = `entry-${entryCount}`;
+            
+            newEntry.innerHTML = `
+                <span class="entry-number">#${entryCount}</span>
+                <button type="button" class="remove-btn" onclick="removeEntry(${entryCount})">×</button>
+                <div class="form-group">
+                    <label for="medicine_name_${entryCount}">Weedicide Name: <span class="required">*</span></label>
+                    <select id="medicine_name_${entryCount}" name="medicine_name_${entryCount}" required onchange="fetchPurchaseDetails(${entryCount})">
+                        ${options}
+                    </select>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="qty_${entryCount}">Qty (Bottles/Pieces): <span class="required">*</span></label>
+                        <input type="number" id="qty_${entryCount}" name="qty_${entryCount}" step="0.01" placeholder="Enter quantity" required oninput="calculateAll(${entryCount})">
+                    </div>
+                    <div class="form-group">
+                        <label for="unit_qty_${entryCount}">Unit Qty (Used): <span class="required">*</span></label>
+                        <input type="number" id="unit_qty_${entryCount}" name="unit_qty_${entryCount}" step="0.01" placeholder="Enter used qty" required oninput="calculateAll(${entryCount})">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="unit_${entryCount}">Unit: <span class="required">*</span></label>
+                        <select id="unit_${entryCount}" name="unit_${entryCount}" required onchange="updateUnitDisplay(${entryCount})">
+                            <option value="ml">ml</option>
+                            <option value="L">L</option>
+                            <option value="g">g</option>
+                            <option value="kg">kg</option>
+                            <option value="mg">mg</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="purchase_price_${entryCount}">Purchase Price: <span class="info-text">(auto-filled)</span></label>
+                        <input type="number" id="purchase_price_${entryCount}" name="purchase_price_${entryCount}" step="0.01" placeholder="Auto-fetched" readonly style="background: #f5f5f5;">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="purchase_unit_qty_${entryCount}">Purchase Unit Qty: <span class="info-text">(auto-filled)</span></label>
+                        <div class="amount-display" id="purchase_unit_qty_display_${entryCount}" style="background: #e3f2fd; border-color: #2196F3;">
+                            <span class="value-with-unit">
+                                <span id="purchase_unit_qty_value_${entryCount}">0</span>
+                                <span class="unit-label" id="purchase_unit_label_${entryCount}">ml</span>
+                            </span>
+                        </div>
+                        <input type="hidden" id="purchase_unit_qty_${entryCount}" name="purchase_unit_qty_${entryCount}" value="0">
+                    </div>
+                    <div class="form-group">
+                        <label>Price per Unit: <span class="info-text">(auto-calculated)</span></label>
+                        <div class="amount-display" id="price_per_unit_display_${entryCount}">Rs. 0.0000</div>
+                        <input type="hidden" id="price_per_unit_${entryCount}" name="price_per_unit_${entryCount}" value="0">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Total Qty Used: <span class="info-text">(Qty × Unit Qty)</span></label>
+                        <div class="amount-display" id="total_qty_display_${entryCount}">0.00 <span id="unit_label_${entryCount}" style="font-size: 12px; color: #666; margin-left: 5px;">ml</span></div>
+                        <input type="hidden" id="total_qty_${entryCount}" name="total_qty_${entryCount}" value="0">
+                    </div>
+                    <div class="form-group">
+                        <label>Amount: <span class="info-text">(Total Qty × Price per Unit)</span></label>
+                        <div class="amount-display" id="amount_display_${entryCount}" style="background: #ffebee; border-color: #f44336;">Rs. 0.00</div>
+                        <input type="hidden" id="amount_${entryCount}" name="amount_${entryCount}" value="0">
+                    </div>
+                </div>
+            `;
+            
+            container.appendChild(newEntry);
+        }
+        
+        function removeEntry(entryNumber) {
+            if (entryCount <= 1) {
+                alert('You must have at least one weedicide entry!');
+                return;
+            }
+            
+            const entry = document.getElementById(`entry-${entryNumber}`);
+            if (entry) {
+                entry.remove();
+                renumberEntries();
+            }
+        }
+        
+        function renumberEntries() {
+            const entries = document.querySelectorAll('.weedicide-entry');
+            entries.forEach((entry, index) => {
+                const num = index + 1;
+                entry.id = `entry-${num}`;
+                
+                const numberSpan = entry.querySelector('.entry-number');
+                if (numberSpan) {
+                    numberSpan.textContent = `#${num}`;
+                }
+                
+                const removeBtn = entry.querySelector('.remove-btn');
+                if (removeBtn) {
+                    removeBtn.setAttribute('onclick', `removeEntry(${num})`);
+                    if (entries.length <= 1) {
+                        removeBtn.style.display = 'none';
+                    } else {
+                        removeBtn.style.display = 'flex';
+                    }
+                }
+                
+                const inputs = entry.querySelectorAll('input, select');
+                inputs.forEach(input => {
+                    const name = input.getAttribute('name');
+                    if (name) {
+                        const newName = name.replace(/\d+$/, num);
+                        input.setAttribute('name', newName);
+                    }
+                    const id = input.getAttribute('id');
+                    if (id) {
+                        const newId = id.replace(/\d+$/, num);
+                        input.setAttribute('id', newId);
+                        if (input.getAttribute('oninput')) {
+                            input.setAttribute('oninput', `calculateAll(${num})`);
+                        }
+                        if (input.getAttribute('onchange')) {
+                            input.setAttribute('onchange', `fetchPurchaseDetails(${num})`);
+                        }
+                    }
+                });
+                
+                // Update displays
+                const amountDisplay = entry.querySelector('.amount-display');
+                if (amountDisplay) {
+                    amountDisplay.id = `amount_display_${num}`;
+                }
+                const totalQtyDisplay = entry.querySelector('#total_qty_display_' + (index + 1));
+                if (totalQtyDisplay) {
+                    totalQtyDisplay.id = `total_qty_display_${num}`;
+                }
+                const pricePerUnitDisplay = entry.querySelector('#price_per_unit_display_' + (index + 1));
+                if (pricePerUnitDisplay) {
+                    pricePerUnitDisplay.id = `price_per_unit_display_${num}`;
+                }
+                const purchaseUnitQtyDisplay = entry.querySelector('#purchase_unit_qty_display_' + (index + 1));
+                if (purchaseUnitQtyDisplay) {
+                    purchaseUnitQtyDisplay.id = `purchase_unit_qty_display_${num}`;
+                }
+            });
+            entryCount = entries.length;
+        }
+        
+        function resetForm() {
+            document.getElementById('weedicideForm').reset();
+            // Reset date to current date
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+            const day = String(today.getDate()).padStart(2, '0');
+            document.getElementById('p_date').value = `${year}-${month}-${day}`;
+            
+            document.querySelectorAll('.amount-display').forEach(el => {
+                el.innerHTML = 'Rs. 0.00';
+            });
+            document.querySelectorAll('[id^="amount_"]').forEach(el => {
+                if (el.type === 'hidden') {
+                    el.value = '0';
+                }
+            });
+            document.querySelectorAll('[id^="total_qty_display_"]').forEach(el => {
+                const unit = el.closest('.weedicide-entry').querySelector('[id^="unit_"]')?.value || 'ml';
+                el.innerHTML = `0.00 <span style="font-size: 12px; color: #666; margin-left: 5px;">${unit}</span>`;
+            });
+            document.querySelectorAll('[id^="total_qty_"]').forEach(el => {
+                if (el.type === 'hidden') {
+                    el.value = '0';
+                }
+            });
+            // Reset price fields
+            document.querySelectorAll('[id^="purchase_price_"]').forEach(el => {
+                el.value = '';
+                el.placeholder = 'Select weedicide first';
+            });
+            document.querySelectorAll('[id^="purchase_unit_qty_display_"]').forEach(el => {
+                const unit = el.closest('.weedicide-entry').querySelector('[id^="unit_"]')?.value || 'ml';
+                el.innerHTML = `
+                    <span class="value-with-unit">
+                        <span id="purchase_unit_qty_value_${el.id.split('_').pop()}">0</span>
+                        <span class="unit-label" id="purchase_unit_label_${el.id.split('_').pop()}">${unit}</span>
+                    </span>
+                `;
+            });
+            document.querySelectorAll('[id^="purchase_unit_qty_"]').forEach(el => {
+                if (el.type === 'hidden') {
+                    el.value = '0';
+                }
+            });
+            document.querySelectorAll('[id^="price_per_unit_display_"]').forEach(el => {
+                el.textContent = 'Rs. 0.0000';
+            });
+            document.querySelectorAll('[id^="price_per_unit_"]').forEach(el => {
+                if (el.type === 'hidden') {
+                    el.value = '0';
+                }
+            });
+            // Reset unit labels
+            document.querySelectorAll('[id^="unit_label_"]').forEach(el => {
+                const unit = el.closest('.weedicide-entry').querySelector('[id^="unit_"]')?.value || 'ml';
+                el.textContent = unit;
+            });
+            document.querySelectorAll('[id^="purchase_unit_label_"]').forEach(el => {
+                const unit = el.closest('.weedicide-entry').querySelector('[id^="unit_"]')?.value || 'ml';
+                el.textContent = unit;
+            });
+        }
+        
+        // Initialize
+        // Hide remove button for first entry initially
+        const firstRemoveBtn = document.querySelector('.remove-btn');
+        if (firstRemoveBtn) {
+            firstRemoveBtn.style.display = 'none';
+        }
+        
+        // Auto-calculate for first entry
+        document.getElementById('qty_1')?.addEventListener('input', function() {
+            calculateAll(1);
+        });
+        document.getElementById('unit_qty_1')?.addEventListener('input', function() {
+            calculateAll(1);
+        });
+        document.getElementById('purchase_price_1')?.addEventListener('input', function() {
+            calculateAll(1);
+        });
+        document.getElementById('purchase_unit_qty_1')?.addEventListener('input', function() {
+            calculateAll(1);
+        });
+    </script>
+</body>
+</html>
