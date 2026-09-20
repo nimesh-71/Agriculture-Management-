@@ -2,76 +2,387 @@
 
 {% block title %}Sugarcane Entry - Agriculture System{% endblock %}
 {% block header %}Sugarcane Harvest Entry{% endblock %}
-{% block subheader %}Record sugarcane harvest and transport details{% endblock %}
+{% block subheader %}Record sugarcane harvest and transport details with receipt upload{% endblock %}
 
 {% block content %}
-<form action="/insert/sugarcane_n" method="POST">
+<style>
+    .form-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 15px;
+        margin-bottom: 15px;
+    }
+    .form-group {
+        margin-bottom: 15px;
+    }
+    .form-group label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 5px;
+        font-size: 13px;
+        color: #26301E;
+    }
+    .form-group label .required {
+        color: #ef4444;
+    }
+    .form-group label .optional {
+        color: #999;
+        font-weight: 400;
+        font-size: 11px;
+    }
+    .form-group input,
+    .form-group select {
+        width: 100%;
+        padding: 8px 12px;
+        border: 2px solid #d9d0ae;
+        border-radius: 6px;
+        font-size: 13px;
+        font-family: 'Inter', sans-serif;
+        transition: all 0.3s ease;
+        background: white;
+        color: #26301E;
+    }
+    .form-group input:focus,
+    .form-group select:focus {
+        outline: none;
+        border-color: #7c3aed;
+        box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1);
+    }
+    .form-group input[type="file"] {
+        padding: 6px 8px;
+        font-size: 12px;
+    }
+
+    .file-info {
+        font-size: 11px;
+        color: #8C9078;
+        margin-top: 4px;
+    }
+
+    .receipt-preview {
+        margin-top: 8px;
+        padding: 8px 12px;
+        background: #fff3e0;
+        border-radius: 6px;
+        border: 1px solid #ffcc80;
+        display: none;
+        font-size: 13px;
+        align-items: center;
+        gap: 10px;
+    }
+    .receipt-preview.show {
+        display: flex;
+    }
+    .receipt-preview .file-name {
+        font-weight: 600;
+        color: #e65100;
+    }
+    .receipt-preview .file-size {
+        color: #8C9078;
+        font-size: 11px;
+    }
+    .receipt-preview .remove-file {
+        background: none;
+        border: none;
+        color: #ef4444;
+        cursor: pointer;
+        font-size: 16px;
+        margin-left: auto;
+        padding: 0 4px;
+    }
+    .receipt-preview .remove-file:hover {
+        color: #dc2626;
+    }
+
+    .submit-btn {
+        background: #7c3aed;
+        color: white;
+        border: none;
+        padding: 12px 30px;
+        border-radius: 8px;
+        font-size: 16px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        width: 100%;
+        margin-top: 10px;
+        font-family: 'Inter', sans-serif;
+    }
+    .submit-btn:hover {
+        background: #6d28d9;
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(124, 58, 237, 0.3);
+    }
+
+    .back-btn {
+        display: inline-block;
+        margin-top: 15px;
+        color: #7c3aed;
+        text-decoration: none;
+        font-weight: 500;
+    }
+    .back-btn:hover {
+        text-decoration: underline;
+    }
+
+    .actions-bar {
+        display: flex;
+        gap: 10px;
+        margin-top: 15px;
+        flex-wrap: wrap;
+    }
+    .actions-bar .btn {
+        padding: 8px 18px;
+        border: none;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 13px;
+        cursor: pointer;
+        font-family: 'Inter', sans-serif;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        transition: 0.3s;
+    }
+    .actions-bar .btn-secondary {
+        background: #f1f5f9;
+        color: #5B6350;
+    }
+    .actions-bar .btn-secondary:hover {
+        background: #e2e8f0;
+    }
+
+    .alert-container {
+        position: fixed;
+        top: 12px;
+        right: 12px;
+        z-index: 9999;
+        max-width: 350px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .alert {
+        padding: 10px 14px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 500;
+        font-size: 13px;
+        border-left: 4px solid;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+        animation: slideIn 0.4s ease-out;
+        backdrop-filter: blur(8px);
+    }
+    .alert-success {
+        background: rgba(240, 253, 244, 0.95);
+        border-color: #3F6B33;
+        color: #294A20;
+    }
+    .alert-error {
+        background: rgba(254, 242, 242, 0.95);
+        border-color: #ef4444;
+        color: #991b1b;
+    }
+    .alert .close {
+        background: none;
+        border: none;
+        font-size: 16px;
+        cursor: pointer;
+        color: inherit;
+        opacity: 0.5;
+        padding: 0 4px;
+    }
+    .alert .close:hover {
+        opacity: 1;
+    }
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateX(50px);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    }
+
+    .section-title {
+        font-size: 16px;
+        font-weight: 700;
+        color: #26301E;
+        margin: 20px 0 12px 0;
+        padding-bottom: 8px;
+        border-bottom: 2px solid #EBE3CC;
+    }
+
+    @media (max-width: 768px) {
+        .form-row {
+            grid-template-columns: 1fr;
+            gap: 0;
+        }
+        .submit-btn {
+            padding: 10px 20px;
+            font-size: 14px;
+        }
+    }
+</style>
+
+<!-- Flash Messages -->
+<div class="alert-container" id="alertContainer">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">
+                    <i class="fas fa-{% if category == 'success' %}check-circle{% else %}exclamation-circle{% endif %}"></i>
+                    {{ message }}
+                    <button class="close" onclick="this.parentElement.remove()">&times;</button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+</div>
+
+<form action="/insert/sugarcane_n" method="POST" enctype="multipart/form-data">
+    <!-- Date & Slip -->
     <div class="form-row">
         <div class="form-group">
-            <label for="s_date">Harvest Date:</label>
+            <label for="s_date">Harvest Date <span class="required">*</span></label>
             <input type="date" id="s_date" name="s_date" required>
         </div>
-        
         <div class="form-group">
-            <label for="slipno">Slip Number:</label>
+            <label for="slipno">Slip Number <span class="required">*</span></label>
             <input type="text" id="slipno" name="slipno" required placeholder="Enter slip number">
         </div>
     </div>
-    
+
+    <!-- Vehicle & Contractor -->
     <div class="form-row">
         <div class="form-group">
-            <label for="vehicle">Vehicle Details:</label>
+            <label for="vehicle">Vehicle Details <span class="required">*</span></label>
             <input type="text" id="vehicle" name="vehicle" required placeholder="Enter vehicle number/details">
         </div>
-        
         <div class="form-group">
-            <label for="contractor">Contractor Name:</label>
+            <label for="contractor">Contractor Name <span class="required">*</span></label>
             <input type="text" id="contractor" name="contractor" required placeholder="Enter contractor name">
         </div>
     </div>
-    
-    <div class="form-group">
-        <label for="net_wet">Net Weight (quintal):</label>
-        <input type="number" id="net_wet" name="net_wet" step="0.01" min="0" required placeholder="Enter net weight">
-    </div>
-    
+
+    <!-- Net Weight & Rate -->
     <div class="form-row">
         <div class="form-group">
-            <label for="rate">Rate (per quintal):</label>
-            <input type="number" id="rate" name="rate" step="0.01" min="0" required placeholder="Enter rate per kg">
+            <label for="net_wet">Net Weight (quintal) <span class="required">*</span></label>
+            <input type="number" id="net_wet" name="net_wet" step="0.01" min="0" required placeholder="Enter net weight">
         </div>
-        
         <div class="form-group">
-            <label for="name_batayidar">Batayidar Name:</label>
-            <select id="name_batayidar" name="name_batayidar" required>
-                {% for n in names %}
-                <option value="{{ n }}">{{ n }}</option>
-                {% endfor %}
-            </select>
+            <label for="rate">Rate (per quintal) <span class="required">*</span></label>
+            <input type="number" id="rate" name="rate" step="0.01" min="0" required placeholder="Enter rate">
         </div>
     </div>
-    
+
+    <!-- Transport & Harvesting Charges -->
     <div class="form-row">
         <div class="form-group">
-            <label for="transport_charge">Transport Charge:</label>
+            <label for="transport_charge">Transport Charge <span class="required">*</span></label>
             <input type="number" id="transport_charge" name="transport_charge" step="0.01" min="0" required placeholder="Enter transport charge">
         </div>
-        
         <div class="form-group">
-            <label for="harvesting_charge">Harvesting Charge:</label>
+            <label for="harvesting_charge">Harvesting Charge <span class="required">*</span></label>
             <input type="number" id="harvesting_charge" name="harvesting_charge" step="0.01" min="0" required placeholder="Enter harvesting charge">
         </div>
     </div>
-    
+
+    <!-- Batayidar Name -->
     <div class="form-group">
-        <label for="reasion">Remarks/Reason:</label>
+        <label for="name_batayidar">Batayidar Name <span class="required">*</span></label>
+        <select id="name_batayidar" name="name_batayidar" required>
+            <option value="">-- Select Batayidar --</option>
+            {% for n in names %}
+            <option value="{{ n }}">{{ n }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <!-- Reason/Remarks -->
+    <div class="form-group">
+        <label for="reasion">Remarks/Reason <span class="optional">(optional)</span></label>
         <input type="text" id="reasion" name="reasion" placeholder="Enter any remarks or reason">
     </div>
-    
+
+    <!-- Receipt/Bill Upload -->
+    <div class="form-group" style="margin-top: 10px;">
+        <label for="receipt_file">Receipt / Bill <span class="optional">(optional)</span></label>
+        <input type="file" id="receipt_file" name="receipt_file" accept=".pdf,.jpg,.jpeg,.png" onchange="previewReceipt(this)">
+        <div class="file-info">
+            <i class="fas fa-info-circle"></i> Supported formats: PDF, JPG, JPEG, PNG (Max size: 5MB)
+        </div>
+        <div class="receipt-preview" id="receipt_preview">
+            <i class="fas fa-file-pdf" style="color:#e65100;"></i>
+            <span class="file-name" id="file_name"></span>
+            <span class="file-size" id="file_size"></span>
+            <button type="button" class="remove-file" onclick="removeReceipt()">&times;</button>
+        </div>
+    </div>
+
     <button type="submit" class="submit-btn">
-        <span>Save Sugarcane Entry</span>
+        <i class="fas fa-save" style="margin-right: 8px;"></i> Save Sugarcane Entry
     </button>
 </form>
 
-<a href="/" class="back-btn">← Back to Main Menu</a>
+<!-- Action Buttons -->
+<div class="actions-bar">
+    <a href="{{ url_for('sugarcane_list') }}" class="btn btn-secondary">
+        <i class="fas fa-list"></i> View All Entries
+    </a>
+    <a href="/" class="btn btn-secondary">
+        <i class="fas fa-home"></i> Back to Main Menu
+    </a>
+</div>
+
+<script>
+    // Auto-dismiss flash messages
+    document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('.alert').forEach(function(el) {
+            setTimeout(function() {
+                el.style.opacity = '0';
+                setTimeout(function() { el.remove(); }, 400);
+            }, 4000);
+        });
+
+        // Set current date
+        var today = new Date();
+        var year = today.getFullYear();
+        var month = String(today.getMonth() + 1).padStart(2, '0');
+        var day = String(today.getDate()).padStart(2, '0');
+        var dateInput = document.getElementById('s_date');
+        if (dateInput) {
+            dateInput.value = year + '-' + month + '-' + day;
+        }
+    });
+
+    function previewReceipt(input) {
+        var preview = document.getElementById('receipt_preview');
+        var fileName = document.getElementById('file_name');
+        var fileSize = document.getElementById('file_size');
+
+        if (input.files && input.files[0]) {
+            var file = input.files[0];
+            var sizeKB = (file.size / 1024).toFixed(2);
+            var sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+            var sizeText = file.size > 1024 * 1024 ? sizeMB + ' MB' : sizeKB + ' KB';
+            fileName.textContent = file.name;
+            fileSize.textContent = '(' + sizeText + ')';
+            preview.classList.add('show');
+        } else {
+            preview.classList.remove('show');
+        }
+    }
+
+    function removeReceipt() {
+        document.getElementById('receipt_file').value = '';
+        document.getElementById('receipt_preview').classList.remove('show');
+    }
+</script>
 {% endblock %}

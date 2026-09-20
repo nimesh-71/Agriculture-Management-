@@ -4,496 +4,502 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Medicine Uses Entry</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700;9..144,900&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --paper: #EBE3CC; --paper-dark: #E1D7B9; --card: #FBF8EE;
+            --ink: #26301E; --ink-soft: #5B6350; --ink-faint: #8C9078;
+            --green: #3F6B33; --green-deep: #294A20;
+            --gold: #B9860F; --gold-light: #D9A63A;
+            --purple: #7c3aed;
+            --rule: #C7BC94; --rule-soft: #D9D0AE;
+            --shadow-card: 0 10px 24px -8px rgba(38, 48, 30, 0.18), 0 2px 6px rgba(38, 48, 30, 0.06);
+            --radius-sm: 6px; --radius-md: 10px; --radius-lg: 20px;
         }
-        
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: 'Inter', sans-serif;
+            color: var(--ink);
+            line-height: 1.6;
             min-height: 100vh;
-            padding: 20px;
-        }
-        
-        .container {
-            max-width: 800px;
-            margin: 0 auto;
-            background: white;
-            border-radius: 15px;
-            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
-            padding: 30px;
-        }
-        
-        .header {
-            text-align: center;
-            margin-bottom: 25px;
-            padding-bottom: 20px;
-            border-bottom: 2px solid #e8f5e9;
-        }
-        
-        .header h1 {
-            color: #2E7D32;
-            font-size: 28px;
-        }
-        
-        .header p {
-            color: #666;
-            font-size: 14px;
-            margin-top: 5px;
-        }
-        
-        .form-group {
-            margin-bottom: 15px;
-        }
-        
-        .form-group label {
-            display: block;
-            margin-bottom: 5px;
-            font-weight: 600;
-            color: #333;
-            font-size: 14px;
-        }
-        
-        .form-group label .required {
-            color: #f44336;
-        }
-        
-        .form-group label .info-text {
-            font-weight: normal;
-            color: #999;
-            font-size: 12px;
-        }
-        
-        .form-group input,
-        .form-group select {
-            width: 100%;
-            padding: 10px 15px;
-            border: 2px solid #ddd;
-            border-radius: 8px;
-            font-size: 14px;
-            transition: border-color 0.3s;
-            background: white;
-        }
-        
-        .form-group input:focus,
-        .form-group select:focus {
-            outline: none;
-            border-color: #4CAF50;
-        }
-        
-        .form-group input::placeholder {
-            color: #aaa;
-        }
-        
-        .form-row {
-            display: flex;
-            gap: 15px;
-        }
-        
-        .form-row .form-group {
-            flex: 1;
-        }
-        
-        .medicine-entry {
-            background: #f8f9fa;
-            padding: 20px;
-            border-radius: 10px;
-            margin-bottom: 15px;
-            border: 2px solid #e8f5e9;
-            position: relative;
-        }
-        
-        .medicine-entry .entry-number {
-            position: absolute;
-            top: -12px;
-            left: 15px;
-            background: #4CAF50;
-            color: white;
-            padding: 2px 14px;
-            border-radius: 12px;
-            font-size: 12px;
-            font-weight: bold;
-        }
-        
-        .medicine-entry .remove-btn {
-            position: absolute;
-            top: -12px;
-            right: 15px;
-            background: #f44336;
-            color: white;
-            border: none;
-            border-radius: 50%;
-            width: 28px;
-            height: 28px;
-            font-size: 16px;
-            cursor: pointer;
-            font-weight: bold;
-            transition: background 0.3s;
+            padding: 40px 24px 64px;
+            background-color: var(--paper);
+            background-image: repeating-linear-gradient(0deg, rgba(38,48,30,0.05) 0px, rgba(38,48,30,0.05) 1px, transparent 1px, transparent 38px);
             display: flex;
             align-items: center;
             justify-content: center;
         }
-        
-        .medicine-entry .remove-btn:hover {
-            background: #d32f2f;
+        .container {
+            max-width: 1400px;
+            width: 100%;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            gap: 30px;
+            background: var(--card);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius-lg);
+            padding: 40px 45px;
+            box-shadow: var(--shadow-card);
+            animation: fadeInUp 0.6s ease-out;
         }
-        
-        .btn {
-            padding: 12px 24px;
-            border: none;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background 0.3s;
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
         }
-        
-        .btn-primary {
-            background: #4CAF50;
-            color: white;
+        .form-column { min-width: 0; }
+        .stock-column {
+            background: var(--paper);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius-md);
+            padding: 20px 22px;
+            height: fit-content;
+            max-height: calc(100vh - 200px);
+            overflow-y: auto;
+            position: sticky;
+            top: 20px;
         }
-        
-        .btn-primary:hover {
-            background: #388E3C;
-        }
-        
-        .btn-success {
-            background: #2196F3;
-            color: white;
-        }
-        
-        .btn-success:hover {
-            background: #1976D2;
-        }
-        
-        .btn-warning {
-            background: #ff9800;
-            color: white;
-        }
-        
-        .btn-warning:hover {
-            background: #e68900;
-        }
-        
-        .btn-group {
+        .stock-column::-webkit-scrollbar { width: 6px; }
+        .stock-column::-webkit-scrollbar-track { background: var(--paper-dark); border-radius: 3px; }
+        .stock-column::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 3px; }
+        .stock-column::-webkit-scrollbar-thumb:hover { background: var(--green); }
+        .stock-header {
             display: flex;
+            align-items: center;
             gap: 10px;
-            margin-top: 20px;
-            flex-wrap: wrap;
+            padding-bottom: 14px;
+            border-bottom: 2px solid var(--rule);
+            margin-bottom: 16px;
         }
-        
-        .btn-group .btn {
-            flex: 1;
-            min-width: 120px;
+        .stock-header h3 { font-family: 'Fraunces', serif; font-size: 18px; font-weight: 700; color: var(--ink); }
+        .stock-header .badge-count {
+            background: var(--green); color: white;
+            padding: 2px 12px; border-radius: 999px;
+            font-size: 12px; font-weight: 600;
+            margin-left: auto;
         }
-        
-        .alert {
-            padding: 12px 15px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-        }
-        
-        .alert.error {
-            background: #ffebee;
-            color: #c62828;
-            border-left: 4px solid #f44336;
-        }
-        
-        .alert.success {
-            background: #e8f5e9;
-            color: #2E7D32;
-            border-left: 4px solid #4CAF50;
-        }
-        
-        .back-link {
-            display: inline-block;
-            margin-top: 15px;
-            color: #4CAF50;
-            text-decoration: none;
-            font-weight: 500;
-        }
-        
-        .back-link:hover {
-            text-decoration: underline;
-        }
-        
-        .total-display {
+        .stock-item {
             display: flex;
             justify-content: space-between;
-            padding: 15px 20px;
-            background: #e8f5e9;
-            border-radius: 8px;
-            margin: 10px 0 20px 0;
-            border: 2px solid #4CAF50;
-            flex-wrap: wrap;
-            gap: 10px;
+            align-items: center;
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--rule-soft);
+            transition: all 0.2s ease;
+            border-radius: 6px;
         }
-        
-        .total-display strong {
-            color: #2E7D32;
-            font-size: 16px;
+        .stock-item:hover { background: rgba(63, 107, 51, 0.04); }
+        .stock-item:last-child { border-bottom: none; }
+        .stock-item .product-name { font-weight: 600; font-size: 14px; color: var(--ink); }
+        .stock-item .product-qty {
+            font-family: 'IBM Plex Mono', monospace;
+            font-weight: 700;
+            font-size: 14px;
+            color: var(--green-deep);
         }
-        
-        .amount-display {
-            background: #e8f5e9;
-            padding: 10px 15px;
-            border-radius: 8px;
-            border: 2px solid #4CAF50;
-            font-weight: bold;
-            color: #2E7D32;
-            text-align: center;
-            min-height: 40px;
+        .stock-item .product-qty.low { color: #ef4444; }
+        .stock-empty { text-align: center; padding: 30px 10px; color: var(--ink-faint); }
+        .stock-empty i { font-size: 36px; margin-bottom: 10px; display: block; }
+        .stock-empty a { color: var(--purple); text-decoration: underline; }
+        .form-header {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            margin-bottom: 35px;
+            padding-bottom: 25px;
+            border-bottom: 2px solid var(--ink);
+        }
+        .form-header .icon-wrapper {
+            width: 56px; height: 56px;
+            background: var(--green);
+            border-radius: 14px;
             display: flex;
             align-items: center;
             justify-content: center;
-            flex-wrap: wrap;
+            color: white;
+            font-size: 24px;
+            box-shadow: 0 8px 20px rgba(63, 107, 51, 0.25);
+            flex-shrink: 0;
         }
-        
-        .section-title {
-            color: #2E7D32;
-            font-size: 18px;
-            margin: 20px 0 15px 0;
-            padding-bottom: 8px;
-            border-bottom: 2px solid #e8f5e9;
+        .form-header h1 { font-family: 'Fraunces', serif; font-size: 28px; font-weight: 700; color: var(--ink); letter-spacing: -0.5px; }
+        .form-header .subtitle { font-size: 14px; color: var(--ink-soft); font-weight: 500; }
+        .header-actions { margin-left: auto; }
+        .btn-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 18px;
+            background: #f1f5f9;
+            border: none;
+            border-radius: 999px;
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            font-family: 'Inter', sans-serif;
+            color: var(--ink-soft);
         }
-        
-        .add-btn-wrapper {
+        .btn-back:hover { background: #e2e8f0; transform: translateX(-4px); }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 24px;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: 'Inter', sans-serif;
+        }
+        .btn-primary { background: var(--purple); color: white; box-shadow: 0 4px 15px rgba(124, 58, 237, 0.3); }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(124, 58, 237, 0.35); }
+        .btn-success { background: var(--green); color: white; box-shadow: 0 4px 15px rgba(63, 107, 51, 0.3); }
+        .btn-success:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(63, 107, 51, 0.35); }
+        .btn-warning { background: #f59e0b; color: white; }
+        .btn-warning:hover { background: #d97706; transform: translateY(-2px); }
+        .btn-secondary { background: #f1f5f9; color: var(--ink-soft); }
+        .btn-secondary:hover { background: #e2e8f0; transform: translateY(-2px); }
+        .btn-group { display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
+        .btn-group .btn { flex: 1; min-width: 120px; justify-content: center; }
+        .alert { padding: 12px 15px; border-radius: var(--radius-sm); margin-bottom: 20px; border-left: 5px solid; }
+        .alert.error { background: #ffebee; color: #c62828; border-color: #ef4444; }
+        .alert.success { background: #e8f5e9; color: var(--green-deep); border-color: var(--green); }
+        .alert.warning { background: #fff3e0; color: #e65100; border-color: #f59e0b; }
+        .back-link { display: inline-block; margin-top: 15px; color: var(--purple); text-decoration: none; font-weight: 500; }
+        .back-link:hover { text-decoration: underline; }
+        .form-group { margin-bottom: 18px; }
+        .form-group label { display: block; font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 6px; }
+        .form-group label .required { color: #ef4444; margin-left: 2px; }
+        .form-group label .info-text { font-weight: normal; color: var(--ink-faint); font-size: 12px; }
+        .form-control {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid var(--rule);
+            border-radius: var(--radius-sm);
+            font-size: 15px;
+            font-family: 'Inter', sans-serif;
+            transition: all 0.3s ease;
+            background: white;
+            color: var(--ink);
+        }
+        .form-control:focus { outline: none; border-color: var(--purple); box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.08); }
+        .form-control:hover { border-color: var(--purple); }
+        .form-control::placeholder { color: var(--ink-faint); opacity: 0.7; }
+        .form-control:read-only { background: #f5f5f5; cursor: not-allowed; }
+        select.form-control {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%235B6350' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            padding-right: 40px;
+            cursor: pointer;
+        }
+        select.form-control:focus {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%237c3aed' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+        }
+        .medicine-entry {
+            background: var(--paper);
+            padding: 20px;
+            border-radius: var(--radius-sm);
+            margin-bottom: 15px;
+            border: 2px solid var(--rule);
+            position: relative;
+            transition: all 0.3s ease;
+        }
+        .medicine-entry:hover { border-color: var(--purple); }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .medicine-entry .form-group { margin-bottom: 10px; }
+        .medicine-entry .form-group label { font-size: 13px; font-weight: 600; color: var(--ink-soft); margin-bottom: 4px; }
+        .amount-display {
+            background: #ffebee;
+            padding: 10px;
+            border-radius: var(--radius-sm);
+            border: 2px solid #ef4444;
             text-align: center;
-            margin: 15px 0;
+            font-weight: bold;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 15px;
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
-        
-        .sub-info {
-            color: #666;
-            font-size: 13px;
-            margin-bottom: 15px;
+        .common-fields {
+            background: var(--paper);
+            padding: 20px 24px;
+            border-radius: var(--radius-sm);
+            margin-bottom: 25px;
+            border: 1px solid var(--rule);
         }
-        
-        .price-auto {
-            color: #2196F3;
-            font-size: 11px;
-            font-weight: normal;
+        .common-fields .form-group { margin-bottom: 16px; }
+        .common-fields .form-group:last-child { margin-bottom: 0; }
+        hr { margin: 20px 0; border-color: var(--rule-soft); }
+        .section-title { color: var(--green-deep); font-size: 18px; font-family: 'Fraunces', serif; margin: 20px 0 15px 0; padding-bottom: 8px; border-bottom: 2px solid var(--rule-soft); }
+        .sub-info { color: var(--ink-soft); font-size: 13px; margin-bottom: 15px; }
+        .remove-btn {
+            background: #ef4444;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 4px 12px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-top: 10px;
+            transition: all 0.3s ease;
         }
-        
-        .highlight-box {
-            background: #fff3e0;
-            border-left: 4px solid #ff9800;
-            padding: 10px 15px;
-            margin-bottom: 15px;
-            border-radius: 5px;
-            font-size: 13px;
-            color: #666;
+        .remove-btn:hover { background: #dc2626; }
+        .init-btn {
+            background: none;
+            border: none;
+            color: var(--purple);
+            cursor: pointer;
+            font-size: 14px;
+            padding: 4px 8px;
+            border-radius: 6px;
+            transition: all 0.3s ease;
         }
-        
-        .highlight-box strong {
-            color: #e65100;
+        .init-btn:hover {
+            background: rgba(124, 58, 237, 0.1);
+            transform: scale(1.1);
         }
-        
-        @media (max-width: 600px) {
-            .form-row {
-                flex-direction: column;
-                gap: 0;
-            }
-            .btn-group {
-                flex-direction: column;
-            }
-            .btn-group .btn {
-                width: 100%;
-            }
-            .container {
-                padding: 15px;
-            }
-            .total-display {
-                flex-direction: column;
-                align-items: center;
-            }
+        .add-btn-wrapper { text-align: center; margin: 15px 0; }
+        @media (max-width: 1024px) {
+            .container { grid-template-columns: 1fr; padding: 30px; }
+            .stock-column { position: static; max-height: 400px; order: -1; }
+        }
+        @media (max-width: 768px) {
+            body { padding: 20px 14px 40px; }
+            .container { padding: 20px; }
+            .form-header { flex-wrap: wrap; }
+            .form-header .header-actions { margin-left: 0; width: 100%; }
+            .form-header h1 { font-size: 22px; }
+            .form-row { grid-template-columns: 1fr; gap: 0; }
+            .btn-group { flex-direction: column; }
+            .btn-group .btn { width: 100%; }
+            .stock-column { max-height: 300px; padding: 16px; }
+        }
+        @media (max-width: 480px) {
+            .container { padding: 15px; }
+            .form-header .icon-wrapper { width: 44px; height: 44px; font-size: 18px; }
+            .form-header h1 { font-size: 18px; }
+            .form-control { font-size: 14px; padding: 10px 14px; }
+            .btn { padding: 12px 20px; font-size: 14px; }
+            .stock-item .product-name { font-size: 13px; }
+            .stock-item .product-qty { font-size: 13px; }
         }
     </style>
 </head>
 <body>
     <div class="container">
-        <div class="header">
-            <h1>🧪 Medicine Uses Entry</h1>
-            <p>Record medicine application details for farmers</p>
-        </div>
-        
-        <div class="highlight-box">
-            <strong>📝 How Amount is Calculated:</strong>
-            Amount = <strong>Total Qty Used</strong> × <strong>(Purchase Price ÷ Purchase Unit Qty)</strong>
-            <br>
-            Example: 25 ml × (150 ÷ 250) = Rs. 15.00
-        </div>
-        
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div class="alert {{ category }}">
-                        {{ message }}
-                    </div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
-        
-        <form id="medicineForm" method="POST" action="/insert/medicine_uses">
-            <!-- Common fields -->
-            <div class="form-group">
-                <label for="p_date">Date: <span class="required">*</span></label>
-                <input type="date" id="p_date" name="p_date" required>
+        <!-- LEFT COLUMN - FORM -->
+        <div class="form-column">
+            <div class="form-header">
+                <div class="icon-wrapper"><i class="fas fa-pills"></i></div>
+                <div>
+                    <h1>Medicine Uses Entry</h1>
+                    <div class="subtitle">Record medicine application details for farmers</div>
+                </div>
+                <div class="header-actions">
+                    <a href="{{ url_for('home') }}" class="btn-back"><i class="fas fa-home"></i> Dashboard</a>
+                </div>
             </div>
-            
-            <div class="form-group">
-                <label for="name_batayidar">Farmer Name: <span class="required">*</span></label>
-                <select id="name_batayidar" name="name_batayidar" required>
-                    <option value="">-- Select Farmer --</option>
-                    {% for name in names %}
-                    <option value="{{ name }}">{{ name }}</option>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert {{ category }}">{{ message }}</div>
                     {% endfor %}
-                </select>
-            </div>
-            
-            <div class="form-group">
-                <label for="crop">Crop: <span class="required">*</span></label>
-                <select id="crop" name="crop" required>
-                    <option value="">-- Select Crop --</option>
-                    {% for crop in crops %}
-                    <option value="{{ crop }}">{{ crop }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            
-            <hr style="margin: 20px 0; border-color: #e8f5e9;">
-            
-            <h3 class="section-title">Medicine Details</h3>
-            <p class="sub-info">All fields are required.</p>
-            
-            <div id="medicineEntries">
-                <!-- Entry 1 -->
-                <div class="medicine-entry" id="entry-1">
-                    <span class="entry-number">#1</span>
-                    <button type="button" class="remove-btn" onclick="removeEntry(1)" style="display:none;">×</button>
-                    
+                {% endif %}
+            {% endwith %}
+
+            <form id="medicineForm" method="POST" action="{{ url_for('insert_medicine_uses') }}">
+                <div class="common-fields">
                     <div class="form-group">
-                        <label for="medicine_name_1">Medicine Name: <span class="required">*</span></label>
-                        <select id="medicine_name_1" name="medicine_name_1" required onchange="fetchPurchaseDetails(1)">
-                            <option value="">-- Select Medicine --</option>
-                            {% for med in medicine_names %}
-                            <option value="{{ med }}">{{ med }}</option>
+                        <label for="p_date">Date: <span class="required">*</span></label>
+                        <input type="date" id="p_date" name="p_date" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="name_batayidar">Farmer Name: <span class="required">*</span></label>
+                        <select id="name_batayidar" name="name_batayidar" class="form-control" required>
+                            <option value="">-- Select Farmer --</option>
+                            {% for name in names %}
+                            <option value="{{ name }}">{{ name }}</option>
                             {% endfor %}
                         </select>
                     </div>
-                    
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="qty_1">Qty (Bottles/Pieces): <span class="required">*</span></label>
-                            <input type="number" id="qty_1" name="qty_1" step="0.01" placeholder="Enter quantity" required oninput="calculateAll(1)">
-                        </div>
-                        <div class="form-group">
-                            <label for="unit_qty_1">Unit Qty (Used): <span class="required">*</span></label>
-                            <input type="number" id="unit_qty_1" name="unit_qty_1" step="0.01" placeholder="Enter used qty" required oninput="calculateAll(1)">
-                        </div>
-                    </div>
-                    
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="unit_1">Unit: <span class="required">*</span></label>
-                            <select id="unit_1" name="unit_1" required onchange="calculateAll(1)">
-                                <option value="ml">ml</option>
-                                <option value="L">L</option>
-                                <option value="g">g</option>
-                                <option value="kg">kg</option>
-                                <option value="mg">mg</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label for="purchase_price_1">Purchase Price: <span class="info-text">(auto-filled)</span></label>
-                            <input type="number" id="purchase_price_1" name="purchase_price_1" step="0.01" placeholder="Auto-fetched" readonly style="background: #f5f5f5;">
-                        </div>
-                    </div>
-                    
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="purchase_unit_qty_1">Purchase Unit Qty: <span class="info-text">(auto-filled)</span></label>
-                            <input type="number" id="purchase_unit_qty_1" name="purchase_unit_qty_1" step="0.01" placeholder="Auto-fetched" readonly style="background: #f5f5f5;">
-                        </div>
-                        <div class="form-group">
-                            <label>Price per Unit: <span class="info-text">(auto-calculated)</span></label>
-                            <div class="amount-display" id="price_per_unit_display_1">Rs. 0.0000</div>
-                            <input type="hidden" id="price_per_unit_1" name="price_per_unit_1" value="0">
-                        </div>
-                    </div>
-                    
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label>Total Qty Used: <span class="info-text">(Qty × Unit Qty)</span></label>
-                            <div class="amount-display" id="total_qty_display_1">0.00 <span id="unit_label_1" style="font-size: 12px; color: #666; margin-left: 5px;">ml</span></div>
-                            <input type="hidden" id="total_qty_1" name="total_qty_1" value="0">
-                        </div>
-                        <div class="form-group">
-                            <label>Amount: <span class="info-text">(Total Qty × Price per Unit)</span></label>
-                            <div class="amount-display" id="amount_display_1" style="background: #ffebee; border-color: #f44336;">Rs. 0.00</div>
-                            <input type="hidden" id="amount_1" name="amount_1" value="0">
-                        </div>
+                    <div class="form-group">
+                        <label for="crop">Crop: <span class="required">*</span></label>
+                        <select id="crop" name="crop" class="form-control" required>
+                            <option value="">-- Select Crop --</option>
+                            {% for crop in crops %}
+                            <option value="{{ crop }}">{{ crop }}</option>
+                            {% endfor %}
+                        </select>
                     </div>
                 </div>
+
+                <hr>
+                <h3 class="section-title"><i class="fas fa-capsules"></i> Medicine Details</h3>
+                <p class="sub-info">Select medicine to auto-fill purchase details.</p>
+
+                <div id="medicineEntries">
+                    <div class="medicine-entry">
+                        <div class="form-group">
+                            <label for="medicine_name_1">Medicine Name: <span class="required">*</span></label>
+                            <select id="medicine_name_1" name="medicine_name_1" class="form-control" required>
+                                <option value="">-- Select Medicine --</option>
+                                {% for med in medicine_names %}
+                                <option value="{{ med }}">{{ med }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="qty_1">Qty (Bottles): <span class="required">*</span></label>
+                                <input type="number" id="qty_1" name="qty_1" class="form-control" step="0.01" placeholder="Enter quantity" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="unit_qty_1">Unit Qty (Used): <span class="required">*</span></label>
+                                <input type="number" id="unit_qty_1" name="unit_qty_1" class="form-control" step="0.01" placeholder="Enter used qty" required>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="unit_1">Unit: <span class="required">*</span></label>
+                                <select id="unit_1" name="unit_1" class="form-control" required>
+                                    <option value="ml">ml</option>
+                                    <option value="L">L</option>
+                                    <option value="g">g</option>
+                                    <option value="kg">kg</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="purchase_price_1">Purchase Price: <span class="info-text">(auto-filled)</span></label>
+                                <input type="number" id="purchase_price_1" name="purchase_price_1" class="form-control" step="0.01" placeholder="Auto-fetched" readonly>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="purchase_unit_qty_1">Purchase Unit Qty: <span class="info-text">(auto-filled)</span></label>
+                                <input type="number" id="purchase_unit_qty_1" name="purchase_unit_qty_1" class="form-control" step="0.01" placeholder="Auto-fetched" readonly>
+                            </div>
+                            <div class="form-group">
+                                <label>Amount: </label>
+                                <div class="amount-display" id="amount_display_1">Rs. 0.00</div>
+                                <input type="hidden" id="amount_1" name="amount_1" value="0">
+                            </div>
+                        </div>
+                        <button type="button" class="remove-btn" onclick="removeEntry(1)" style="display:none;">Remove</button>
+                    </div>
+                </div>
+
+                <div class="add-btn-wrapper">
+                    <button type="button" class="btn btn-success" onclick="addMedicineEntry()">
+                        <i class="fas fa-plus-circle"></i> Add More
+                    </button>
+                </div>
+
+                <div class="btn-group">
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save All Records</button>
+                    <button type="reset" class="btn btn-warning"><i class="fas fa-undo"></i> Reset</button>
+                </div>
+            </form>
+
+            <a href="{{ url_for('home') }}" class="back-link"><i class="fas fa-arrow-left"></i> Back to Home</a>
+        </div>
+
+        <!-- RIGHT COLUMN - STOCK -->
+        <div class="stock-column">
+            <div class="stock-header">
+                <h3><i class="fas fa-warehouse" style="color: var(--green);"></i> Medicine Stock</h3>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <form method="POST" action="{{ url_for('initialize_medicine_stock_route') }}" style="display:inline;">
+                        <button type="submit" class="init-btn" title="Initialize stock from purchases" onclick="return confirm('Rebuild stock from all purchases?')">
+                            <i class="fas fa-sync"></i>
+                        </button>
+                    </form>
+                    <span class="badge-count">{{ medicine_stock|length if medicine_stock else 0 }}</span>
+                </div>
             </div>
-            
-            <div class="add-btn-wrapper">
-                <button type="button" class="btn btn-success" onclick="addMedicineEntry()">➕ Add More</button>
-            </div>
-            
-            <!-- Total Summary -->
-            <div class="total-display">
-                <strong>💰 Total Amount: <span id="totalAmount">Rs. 0.00</span></strong>
-                <strong>📦 Total Quantity: <span id="totalQuantity">0.00</span> <span id="totalUnitLabel" style="font-size: 14px; color: #666;">ml</span></strong>
-            </div>
-            
-            <div class="btn-group">
-                <button type="submit" class="btn btn-primary">💾 Save All Records</button>
-                <button type="reset" class="btn btn-warning" onclick="resetForm()">🔄 Reset Form</button>
-            </div>
-        </form>
-        
-        <a href="/" class="back-link">← Back to Home</a>
+
+            {% if medicine_stock %}
+                <div class="stock-list">
+                    {% for item in medicine_stock %}
+                        <div class="stock-item">
+                            <span class="product-name">{{ item.medicine_name }}</span>
+                            <span class="product-qty {% if item.current_quantity < 10 %}low{% endif %}">
+                                {{ "%.2f"|format(item.current_quantity) }} {{ item.unit|default('ml') }}
+                                {% if item.current_quantity < 10 %}
+                                    <i class="fas fa-exclamation-triangle" style="color:#ef4444;font-size:12px;margin-left:4px;" title="Low stock!"></i>
+                                {% endif %}
+                            </span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="stock-empty">
+                    <i class="fas fa-box-open"></i>
+                    <p>No medicine stock available</p>
+                    <p style="font-size:13px;margin-top:6px;">
+                        <a href="{{ url_for('medicine_purchase_form') }}">Add medicine purchases</a> or click 
+                        <strong>Initialize</strong> button above.
+                    </p>
+                </div>
+            {% endif %}
+        </div>
     </div>
-    
+
     <script>
-        // Set current date on page load
+        var entryCount = 1;
+
         document.addEventListener('DOMContentLoaded', function() {
-            const today = new Date();
-            const year = today.getFullYear();
-            const month = String(today.getMonth() + 1).padStart(2, '0');
-            const day = String(today.getDate()).padStart(2, '0');
-            const dateString = `${year}-${month}-${day}`;
-            document.getElementById('p_date').value = dateString;
+            var today = new Date();
+            var year = today.getFullYear();
+            var month = String(today.getMonth() + 1).padStart(2, '0');
+            var day = String(today.getDate()).padStart(2, '0');
+            document.getElementById('p_date').value = year + '-' + month + '-' + day;
+
+            var firstSelect = document.getElementById('medicine_name_1');
+            if (firstSelect) {
+                firstSelect.addEventListener('change', function() {
+                    fetchPurchaseDetails(1);
+                });
+            }
+
+            ['qty_1', 'unit_qty_1', 'purchase_price_1', 'purchase_unit_qty_1'].forEach(function(id) {
+                var el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('input', function() {
+                        calculateAmount(1);
+                    });
+                }
+            });
         });
-        
-        let entryCount = 1;
-        
-        // Fetch purchase details from server when medicine is selected
+
         function fetchPurchaseDetails(entryNumber) {
-            const medicineName = document.getElementById(`medicine_name_${entryNumber}`).value;
-            const purchasePriceField = document.getElementById(`purchase_price_${entryNumber}`);
-            const purchaseUnitQtyField = document.getElementById(`purchase_unit_qty_${entryNumber}`);
-            
+            var medicineName = document.getElementById('medicine_name_' + entryNumber).value;
+            var purchasePriceField = document.getElementById('purchase_price_' + entryNumber);
+            var purchaseUnitQtyField = document.getElementById('purchase_unit_qty_' + entryNumber);
+
             if (medicineName) {
                 purchasePriceField.placeholder = 'Loading...';
                 purchaseUnitQtyField.placeholder = 'Loading...';
-                
-                fetch(`/get_medicine_purchase_details?medicine_name=${encodeURIComponent(medicineName)}`)
-                    .then(response => response.json())
-                    .then(data => {
+
+                fetch('/get_medicine_purchase_details?medicine_name=' + encodeURIComponent(medicineName))
+                    .then(function(response) { return response.json(); })
+                    .then(function(data) {
                         if (data.price && data.unit_qty) {
                             purchasePriceField.value = data.price;
                             purchasePriceField.placeholder = 'Auto-filled';
                             purchaseUnitQtyField.value = data.unit_qty;
                             purchaseUnitQtyField.placeholder = 'Auto-filled';
-                            // Auto-fill unit
                             if (data.unit) {
-                                document.getElementById(`unit_${entryNumber}`).value = data.unit;
+                                document.getElementById('unit_' + entryNumber).value = data.unit;
                             }
-                            calculateAll(entryNumber);
+                            calculateAmount(entryNumber);
                         } else {
                             purchasePriceField.value = '';
                             purchasePriceField.placeholder = 'Not found';
@@ -501,7 +507,7 @@
                             purchaseUnitQtyField.placeholder = 'Not found';
                         }
                     })
-                    .catch(error => {
+                    .catch(function(error) {
                         console.error('Error fetching details:', error);
                         purchasePriceField.value = '';
                         purchasePriceField.placeholder = 'Error loading';
@@ -513,306 +519,167 @@
                 purchasePriceField.placeholder = 'Select medicine first';
                 purchaseUnitQtyField.value = '';
                 purchaseUnitQtyField.placeholder = 'Select medicine first';
-                calculateAll(entryNumber);
+                calculateAmount(entryNumber);
             }
         }
-        
-        function calculateAll(entryNumber) {
-            const qty = parseFloat(document.getElementById(`qty_${entryNumber}`).value) || 0;
-            const unitQty = parseFloat(document.getElementById(`unit_qty_${entryNumber}`).value) || 0;
-            const purchasePrice = parseFloat(document.getElementById(`purchase_price_${entryNumber}`).value) || 0;
-            const purchaseUnitQty = parseFloat(document.getElementById(`purchase_unit_qty_${entryNumber}`).value) || 1;
-            const unit = document.getElementById(`unit_${entryNumber}`).value || 'ml';
-            
-            const amountDisplay = document.getElementById(`amount_display_${entryNumber}`);
-            const amountHidden = document.getElementById(`amount_${entryNumber}`);
-            const totalQtyDisplay = document.getElementById(`total_qty_display_${entryNumber}`);
-            const totalQtyHidden = document.getElementById(`total_qty_${entryNumber}`);
-            const pricePerUnitDisplay = document.getElementById(`price_per_unit_display_${entryNumber}`);
-            const pricePerUnitHidden = document.getElementById(`price_per_unit_${entryNumber}`);
-            const unitLabel = document.getElementById(`unit_label_${entryNumber}`);
-            
-            // Update unit label
-            if (unitLabel) {
-                unitLabel.textContent = unit;
-            }
-            
-            // Calculate Total Quantity Used = Qty × Unit Qty (used)
-            const totalQty = qty * unitQty;
-            totalQtyDisplay.innerHTML = `${totalQty.toFixed(2)} <span style="font-size: 12px; color: #666; margin-left: 5px;">${unit}</span>`;
-            totalQtyHidden.value = totalQty.toFixed(2);
-            
-            // Calculate Price per Unit = Purchase Price / Purchase Unit Qty
-            let pricePerUnit = 0;
+
+        function calculateAmount(entryNumber) {
+            var qty = parseFloat(document.getElementById('qty_' + entryNumber).value) || 0;
+            var unitQty = parseFloat(document.getElementById('unit_qty_' + entryNumber).value) || 0;
+            var purchasePrice = parseFloat(document.getElementById('purchase_price_' + entryNumber).value) || 0;
+            var purchaseUnitQty = parseFloat(document.getElementById('purchase_unit_qty_' + entryNumber).value) || 1;
+
+            var amountDisplay = document.getElementById('amount_display_' + entryNumber);
+            var amountHidden = document.getElementById('amount_' + entryNumber);
+
+            var totalQty = qty * unitQty;
+            var pricePerUnit = 0;
             if (purchasePrice > 0 && purchaseUnitQty > 0) {
                 pricePerUnit = purchasePrice / purchaseUnitQty;
-                pricePerUnitDisplay.textContent = `Rs. ${pricePerUnit.toFixed(4)}`;
-                pricePerUnitHidden.value = pricePerUnit.toFixed(4);
-            } else {
-                pricePerUnitDisplay.textContent = 'Rs. 0.0000';
-                pricePerUnitHidden.value = '0';
             }
-            
-            // Calculate Amount = Total Qty Used × Price per Unit
-            const amount = totalQty * pricePerUnit;
-            amountDisplay.textContent = `Rs. ${amount.toFixed(2)}`;
+            var amount = totalQty * pricePerUnit;
+            amountDisplay.textContent = 'Rs. ' + amount.toFixed(2);
             amountHidden.value = amount.toFixed(2);
-            
-            updateTotals();
         }
-        
+
         function addMedicineEntry() {
             entryCount++;
-            const container = document.getElementById('medicineEntries');
-            
-            // Get medicine options from the first entry
-            const firstSelect = document.getElementById('medicine_name_1');
-            const options = firstSelect.innerHTML;
-            
-            const newEntry = document.createElement('div');
+            var container = document.getElementById('medicineEntries');
+            var firstSelect = document.getElementById('medicine_name_1');
+            var options = firstSelect.innerHTML;
+
+            var newEntry = document.createElement('div');
             newEntry.className = 'medicine-entry';
-            newEntry.id = `entry-${entryCount}`;
-            
+
             newEntry.innerHTML = `
-                <span class="entry-number">#${entryCount}</span>
-                <button type="button" class="remove-btn" onclick="removeEntry(${entryCount})">×</button>
                 <div class="form-group">
                     <label for="medicine_name_${entryCount}">Medicine Name: <span class="required">*</span></label>
-                    <select id="medicine_name_${entryCount}" name="medicine_name_${entryCount}" required onchange="fetchPurchaseDetails(${entryCount})">
+                    <select id="medicine_name_${entryCount}" name="medicine_name_${entryCount}" class="form-control" required>
                         ${options}
                     </select>
                 </div>
                 <div class="form-row">
                     <div class="form-group">
-                        <label for="qty_${entryCount}">Qty (Bottles/Pieces): <span class="required">*</span></label>
-                        <input type="number" id="qty_${entryCount}" name="qty_${entryCount}" step="0.01" placeholder="Enter quantity" required oninput="calculateAll(${entryCount})">
+                        <label for="qty_${entryCount}">Qty (Bottles): <span class="required">*</span></label>
+                        <input type="number" id="qty_${entryCount}" name="qty_${entryCount}" class="form-control" step="0.01" placeholder="Enter quantity" required>
                     </div>
                     <div class="form-group">
                         <label for="unit_qty_${entryCount}">Unit Qty (Used): <span class="required">*</span></label>
-                        <input type="number" id="unit_qty_${entryCount}" name="unit_qty_${entryCount}" step="0.01" placeholder="Enter used qty" required oninput="calculateAll(${entryCount})">
+                        <input type="number" id="unit_qty_${entryCount}" name="unit_qty_${entryCount}" class="form-control" step="0.01" placeholder="Enter used qty" required>
                     </div>
                 </div>
                 <div class="form-row">
                     <div class="form-group">
                         <label for="unit_${entryCount}">Unit: <span class="required">*</span></label>
-                        <select id="unit_${entryCount}" name="unit_${entryCount}" required onchange="calculateAll(${entryCount})">
+                        <select id="unit_${entryCount}" name="unit_${entryCount}" class="form-control" required>
                             <option value="ml">ml</option>
                             <option value="L">L</option>
                             <option value="g">g</option>
                             <option value="kg">kg</option>
-                            <option value="mg">mg</option>
                         </select>
                     </div>
                     <div class="form-group">
                         <label for="purchase_price_${entryCount}">Purchase Price: <span class="info-text">(auto-filled)</span></label>
-                        <input type="number" id="purchase_price_${entryCount}" name="purchase_price_${entryCount}" step="0.01" placeholder="Auto-fetched" readonly style="background: #f5f5f5;">
+                        <input type="number" id="purchase_price_${entryCount}" name="purchase_price_${entryCount}" class="form-control" step="0.01" placeholder="Auto-fetched" readonly>
                     </div>
                 </div>
                 <div class="form-row">
                     <div class="form-group">
                         <label for="purchase_unit_qty_${entryCount}">Purchase Unit Qty: <span class="info-text">(auto-filled)</span></label>
-                        <input type="number" id="purchase_unit_qty_${entryCount}" name="purchase_unit_qty_${entryCount}" step="0.01" placeholder="Auto-fetched" readonly style="background: #f5f5f5;">
+                        <input type="number" id="purchase_unit_qty_${entryCount}" name="purchase_unit_qty_${entryCount}" class="form-control" step="0.01" placeholder="Auto-fetched" readonly>
                     </div>
                     <div class="form-group">
-                        <label>Price per Unit: <span class="info-text">(auto-calculated)</span></label>
-                        <div class="amount-display" id="price_per_unit_display_${entryCount}">Rs. 0.0000</div>
-                        <input type="hidden" id="price_per_unit_${entryCount}" name="price_per_unit_${entryCount}" value="0">
-                    </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label>Total Qty Used: <span class="info-text">(Qty × Unit Qty)</span></label>
-                        <div class="amount-display" id="total_qty_display_${entryCount}">0.00 <span id="unit_label_${entryCount}" style="font-size: 12px; color: #666; margin-left: 5px;">ml</span></div>
-                        <input type="hidden" id="total_qty_${entryCount}" name="total_qty_${entryCount}" value="0">
-                    </div>
-                    <div class="form-group">
-                        <label>Amount: <span class="info-text">(Total Qty × Price per Unit)</span></label>
-                        <div class="amount-display" id="amount_display_${entryCount}" style="background: #ffebee; border-color: #f44336;">Rs. 0.00</div>
+                        <label>Amount: </label>
+                        <div class="amount-display" id="amount_display_${entryCount}">Rs. 0.00</div>
                         <input type="hidden" id="amount_${entryCount}" name="amount_${entryCount}" value="0">
                     </div>
                 </div>
+                <button type="button" class="remove-btn" onclick="removeEntry(${entryCount})">Remove</button>
             `;
-            
+
             container.appendChild(newEntry);
-            updateTotals();
+
+            document.getElementById('medicine_name_' + entryCount).addEventListener('change', function() {
+                fetchPurchaseDetails(entryCount);
+            });
+
+            ['qty_' + entryCount, 'unit_qty_' + entryCount, 'purchase_price_' + entryCount, 'purchase_unit_qty_' + entryCount].forEach(function(id) {
+                var el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('input', function() {
+                        calculateAmount(entryCount);
+                    });
+                }
+            });
+
+            var removeBtns = document.querySelectorAll('.remove-btn');
+            removeBtns.forEach(function(btn) {
+                btn.style.display = 'inline-block';
+            });
+            if (document.querySelectorAll('.medicine-entry').length <= 1) {
+                document.querySelector('.remove-btn').style.display = 'none';
+            }
         }
-        
+
         function removeEntry(entryNumber) {
-            if (entryCount <= 1) {
+            var entries = document.querySelectorAll('.medicine-entry');
+            if (entries.length <= 1) {
                 alert('You must have at least one medicine entry!');
                 return;
             }
-            
-            const entry = document.getElementById(`entry-${entryNumber}`);
+            var entry = entries[entryNumber - 1];
             if (entry) {
                 entry.remove();
                 renumberEntries();
+                var removeBtns = document.querySelectorAll('.remove-btn');
+                if (removeBtns.length <= 1) {
+                    removeBtns.forEach(function(btn) {
+                        btn.style.display = 'none';
+                    });
+                }
             }
-            updateTotals();
         }
-        
+
         function renumberEntries() {
-            const entries = document.querySelectorAll('.medicine-entry');
-            entries.forEach((entry, index) => {
-                const num = index + 1;
-                entry.id = `entry-${num}`;
-                
-                const numberSpan = entry.querySelector('.entry-number');
-                if (numberSpan) {
-                    numberSpan.textContent = `#${num}`;
-                }
-                
-                const removeBtn = entry.querySelector('.remove-btn');
-                if (removeBtn) {
-                    removeBtn.setAttribute('onclick', `removeEntry(${num})`);
-                    if (entries.length <= 1) {
-                        removeBtn.style.display = 'none';
-                    } else {
-                        removeBtn.style.display = 'flex';
-                    }
-                }
-                
-                const inputs = entry.querySelectorAll('input, select');
-                inputs.forEach(input => {
-                    const name = input.getAttribute('name');
-                    if (name) {
-                        const newName = name.replace(/\d+$/, num);
-                        input.setAttribute('name', newName);
-                    }
-                    const id = input.getAttribute('id');
+            var entries = document.querySelectorAll('.medicine-entry');
+            entries.forEach(function(entry, index) {
+                var num = index + 1;
+                var selects = entry.querySelectorAll('select');
+                var inputs = entry.querySelectorAll('input');
+                selects.forEach(function(el) {
+                    var id = el.getAttribute('id');
                     if (id) {
-                        const newId = id.replace(/\d+$/, num);
-                        input.setAttribute('id', newId);
-                        if (input.getAttribute('oninput')) {
-                            input.setAttribute('oninput', `calculateAll(${num})`);
-                        }
-                        if (input.getAttribute('onchange')) {
-                            input.setAttribute('onchange', `fetchPurchaseDetails(${num})`);
+                        el.setAttribute('id', id.replace(/\d+$/, num));
+                        var name = el.getAttribute('name');
+                        if (name) {
+                            el.setAttribute('name', name.replace(/\d+$/, num));
                         }
                     }
                 });
-                
-                // Update displays
-                const amountDisplay = entry.querySelector('.amount-display');
+                inputs.forEach(function(el) {
+                    var id = el.getAttribute('id');
+                    if (id) {
+                        el.setAttribute('id', id.replace(/\d+$/, num));
+                        var name = el.getAttribute('name');
+                        if (name) {
+                            el.setAttribute('name', name.replace(/\d+$/, num));
+                        }
+                    }
+                });
+                var amountDisplay = entry.querySelector('[id^="amount_display_"]');
                 if (amountDisplay) {
-                    amountDisplay.id = `amount_display_${num}`;
+                    amountDisplay.id = 'amount_display_' + num;
                 }
-                const totalQtyDisplay = entry.querySelector('#total_qty_display_' + (index + 1));
-                if (totalQtyDisplay) {
-                    totalQtyDisplay.id = `total_qty_display_${num}`;
+                var amountHidden = entry.querySelector('[id^="amount_"]');
+                if (amountHidden) {
+                    amountHidden.id = 'amount_' + num;
                 }
-                const pricePerUnitDisplay = entry.querySelector('#price_per_unit_display_' + (index + 1));
-                if (pricePerUnitDisplay) {
-                    pricePerUnitDisplay.id = `price_per_unit_display_${num}`;
+                var removeBtn = entry.querySelector('.remove-btn');
+                if (removeBtn) {
+                    removeBtn.setAttribute('onclick', 'removeEntry(' + num + ')');
                 }
             });
-            entryCount = entries.length;
         }
-        
-        function updateTotals() {
-            const totalAmountSpan = document.getElementById('totalAmount');
-            const totalQuantitySpan = document.getElementById('totalQuantity');
-            const totalUnitLabel = document.getElementById('totalUnitLabel');
-            let totalAmount = 0;
-            let totalQuantity = 0;
-            let unit = 'ml';
-            
-            const entries = document.querySelectorAll('.medicine-entry');
-            entries.forEach((entry, index) => {
-                const num = index + 1;
-                const amountHidden = document.getElementById(`amount_${num}`);
-                const totalQtyHidden = document.getElementById(`total_qty_${num}`);
-                const unitSelect = document.getElementById(`unit_${num}`);
-                const amount = amountHidden ? parseFloat(amountHidden.value) || 0 : 0;
-                const qty = totalQtyHidden ? parseFloat(totalQtyHidden.value) || 0 : 0;
-                totalAmount += amount;
-                totalQuantity += qty;
-                if (unitSelect) {
-                    unit = unitSelect.value;
-                }
-            });
-            
-            totalAmountSpan.textContent = `Rs. ${totalAmount.toFixed(2)}`;
-            totalQuantitySpan.textContent = totalQuantity.toFixed(2);
-            if (totalUnitLabel) {
-                totalUnitLabel.textContent = unit;
-            }
-        }
-        
-        function resetForm() {
-            document.getElementById('medicineForm').reset();
-            // Reset date to current date
-            const today = new Date();
-            const year = today.getFullYear();
-            const month = String(today.getMonth() + 1).padStart(2, '0');
-            const day = String(today.getDate()).padStart(2, '0');
-            document.getElementById('p_date').value = `${year}-${month}-${day}`;
-            
-            document.querySelectorAll('.amount-display').forEach(el => {
-                el.innerHTML = 'Rs. 0.00';
-            });
-            document.querySelectorAll('[id^="amount_"]').forEach(el => {
-                if (el.type === 'hidden') {
-                    el.value = '0';
-                }
-            });
-            document.querySelectorAll('[id^="total_qty_display_"]').forEach(el => {
-                const unit = el.closest('.medicine-entry').querySelector('[id^="unit_"]')?.value || 'ml';
-                el.innerHTML = `0.00 <span style="font-size: 12px; color: #666; margin-left: 5px;">${unit}</span>`;
-            });
-            document.querySelectorAll('[id^="total_qty_"]').forEach(el => {
-                if (el.type === 'hidden') {
-                    el.value = '0';
-                }
-            });
-            // Reset price fields
-            document.querySelectorAll('[id^="purchase_price_"]').forEach(el => {
-                el.value = '';
-                el.placeholder = 'Select medicine first';
-            });
-            document.querySelectorAll('[id^="purchase_unit_qty_"]').forEach(el => {
-                el.value = '';
-                el.placeholder = 'Select medicine first';
-            });
-            document.querySelectorAll('[id^="price_per_unit_display_"]').forEach(el => {
-                el.textContent = 'Rs. 0.0000';
-            });
-            document.querySelectorAll('[id^="price_per_unit_"]').forEach(el => {
-                if (el.type === 'hidden') {
-                    el.value = '0';
-                }
-            });
-            // Reset unit labels
-            document.querySelectorAll('[id^="unit_label_"]').forEach(el => {
-                const unit = el.closest('.medicine-entry').querySelector('[id^="unit_"]')?.value || 'ml';
-                el.textContent = unit;
-            });
-            document.getElementById('totalUnitLabel').textContent = 'ml';
-            updateTotals();
-        }
-        
-        // Initialize
-        updateTotals();
-        
-        // Hide remove button for first entry initially
-        const firstRemoveBtn = document.querySelector('.remove-btn');
-        if (firstRemoveBtn) {
-            firstRemoveBtn.style.display = 'none';
-        }
-        
-        // Auto-calculate for first entry
-        document.getElementById('qty_1')?.addEventListener('input', function() {
-            calculateAll(1);
-        });
-        document.getElementById('unit_qty_1')?.addEventListener('input', function() {
-            calculateAll(1);
-        });
-        document.getElementById('purchase_price_1')?.addEventListener('input', function() {
-            calculateAll(1);
-        });
-        document.getElementById('purchase_unit_qty_1')?.addEventListener('input', function() {
-            calculateAll(1);
-        });
     </script>
 </body>
 </html>

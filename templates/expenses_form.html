@@ -4,23 +4,29 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Expenses Entry</title>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700;9..144,900&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         :root {
-            --primary: #15803d;
-            --primary-light: #22c55e;
-            --primary-dark: #166534;
-            --primary-gradient: linear-gradient(135deg, #15803d, #22c55e);
-            --bg-gradient: linear-gradient(135deg, #f0fdf4 0%, #e2e8f0 100%);
-            --card-bg: rgba(255, 255, 255, 0.92);
-            --text-main: #0f172a;
-            --text-muted: #64748b;
-            --shadow-sm: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-            --shadow-hover: 0 20px 40px -10px rgba(21, 128, 61, 0.15);
-            --radius-md: 12px;
+            --paper: #EBE3CC;
+            --paper-dark: #E1D7B9;
+            --card: #FBF8EE;
+            --ink: #26301E;
+            --ink-soft: #5B6350;
+            --ink-faint: #8C9078;
+            --green: #3F6B33;
+            --green-deep: #294A20;
+            --gold: #B9860F;
+            --gold-light: #D9A63A;
+            --orange: #E65100;
+            --rule: #C7BC94;
+            --rule-soft: #D9D0AE;
+            --shadow-sm: 0 2px 8px rgba(38, 48, 30, 0.08);
+            --shadow-card: 0 10px 24px -8px rgba(38, 48, 30, 0.18), 0 2px 6px rgba(38, 48, 30, 0.06);
+            --shadow-hover: 0 20px 40px -12px rgba(38, 48, 30, 0.26), 0 6px 14px rgba(38, 48, 30, 0.1);
+            --radius-sm: 6px;
+            --radius-md: 10px;
             --radius-lg: 20px;
-            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
         * {
@@ -30,69 +36,108 @@
         }
 
         body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            background: var(--bg-gradient);
-            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            color: var(--ink);
+            line-height: 1.6;
             min-height: 100vh;
-            padding: 30px;
+            padding: 40px 24px 64px;
+            background-color: var(--paper);
+            background-image:
+                repeating-linear-gradient(0deg, rgba(38,48,30,0.05) 0px, rgba(38,48,30,0.05) 1px, transparent 1px, transparent 38px),
+                radial-gradient(ellipse at top left, rgba(255,255,255,0.5), transparent 55%),
+                radial-gradient(ellipse at bottom right, rgba(38,48,30,0.05), transparent 60%);
             display: flex;
             align-items: center;
             justify-content: center;
         }
 
+        .motes {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+        .mote {
+            position: absolute;
+            width: 5px;
+            height: 5px;
+            background: var(--gold-light);
+            border-radius: 50%;
+            opacity: 0.18;
+            animation: moteDrift linear infinite;
+        }
+        .mote:nth-child(1) { left: 8%; top: 100%; width: 4px; height: 4px; animation-duration: 26s; animation-delay: 0s; }
+        .mote:nth-child(2) { left: 28%; top: 100%; width: 3px; height: 3px; animation-duration: 21s; animation-delay: 4s; }
+        .mote:nth-child(3) { left: 52%; top: 100%; width: 6px; height: 6px; animation-duration: 30s; animation-delay: 2s; }
+        .mote:nth-child(4) { left: 71%; top: 100%; width: 3px; height: 3px; animation-duration: 23s; animation-delay: 8s; }
+        .mote:nth-child(5) { left: 88%; top: 100%; width: 5px; height: 5px; animation-duration: 27s; animation-delay: 5s; }
+        @keyframes moteDrift {
+            0% { transform: translateY(0) translateX(0); opacity: 0; }
+            8% { opacity: 0.22; }
+            92% { opacity: 0.18; }
+            100% { transform: translateY(-110vh) translateX(30px); opacity: 0; }
+        }
+
         .container {
             max-width: 700px;
             width: 100%;
-            background: var(--card-bg);
-            backdrop-filter: blur(20px);
+            margin: 0 auto;
+            background: var(--card);
+            border: 1px solid var(--rule);
             border-radius: var(--radius-lg);
-            padding: 45px;
-            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.06);
-            border: 1px solid rgba(255, 255, 255, 0.7);
-            animation: slideUp 0.6s ease-out;
+            padding: 40px 45px;
+            box-shadow: var(--shadow-card);
+            position: relative;
+            z-index: 1;
+            animation: fadeInUp 0.6s ease-out;
         }
 
-        @keyframes slideUp {
-            from { opacity: 0; transform: translateY(30px); }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
             to { opacity: 1; transform: translateY(0); }
         }
 
+        /* ===== HEADER ===== */
         .form-header {
             display: flex;
             align-items: center;
             gap: 18px;
             margin-bottom: 35px;
             padding-bottom: 25px;
-            border-bottom: 2px solid rgba(0, 0, 0, 0.04);
+            border-bottom: 2px solid var(--ink);
         }
 
         .form-header .icon-wrapper {
             width: 56px;
             height: 56px;
-            background: var(--primary-gradient);
-            border-radius: 16px;
+            background: var(--orange);
+            border-radius: 14px;
             display: flex;
             align-items: center;
             justify-content: center;
             color: white;
             font-size: 24px;
-            box-shadow: 0 8px 20px rgba(21, 128, 61, 0.25);
+            box-shadow: 0 8px 20px rgba(230, 81, 0, 0.25);
             flex-shrink: 0;
         }
 
         .form-header h1 {
-            font-size: 26px;
-            font-weight: 800;
+            font-family: 'Fraunces', serif;
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--ink);
             letter-spacing: -0.5px;
         }
 
         .form-header .subtitle {
             font-size: 14px;
-            color: var(--text-muted);
+            color: var(--ink-soft);
             font-weight: 500;
+            font-family: 'IBM Plex Mono', monospace;
         }
 
-        .form-header .actions {
+        .header-actions {
             margin-left: auto;
         }
 
@@ -108,8 +153,9 @@
             font-size: 13px;
             color: var(--text-muted);
             cursor: pointer;
-            transition: var(--transition);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             text-decoration: none;
+            font-family: 'Inter', sans-serif;
         }
 
         .btn-back:hover {
@@ -191,16 +237,16 @@
 
         .alert-success {
             background: rgba(240, 253, 244, 0.95);
-            border-color: var(--primary);
-            color: var(--primary-dark);
+            border-color: var(--green);
+            color: var(--green-deep);
         }
 
         .alert-success .alert-icon {
-            color: var(--primary);
+            color: var(--green);
         }
 
         .alert-success::after {
-            background: var(--primary);
+            background: var(--green);
         }
 
         .alert-error {
@@ -242,7 +288,7 @@
             cursor: pointer;
             color: inherit;
             opacity: 0.5;
-            transition: var(--transition);
+            transition: all 0.3s ease;
             padding: 4px;
             flex-shrink: 0;
             pointer-events: auto;
@@ -253,51 +299,58 @@
             transform: rotate(90deg);
         }
 
-        /* ===== FORM STYLES ===== */
+        /* ===== FORM ===== */
         .form-group {
-            margin-bottom: 20px;
+            margin-bottom: 24px;
         }
 
-        .form-label {
+        .form-group label {
             display: block;
             font-size: 14px;
             font-weight: 600;
+            color: var(--ink);
             margin-bottom: 6px;
-            color: var(--text-main);
+            letter-spacing: 0.3px;
         }
 
-        .form-label .required {
+        .form-group label .required {
             color: #ef4444;
+            margin-left: 2px;
+        }
+
+        .form-group .form-helper {
+            font-size: 12px;
+            color: var(--ink-faint);
+            margin-top: 4px;
+            font-weight: 400;
         }
 
         .form-control {
             width: 100%;
             padding: 12px 16px;
-            border: 2px solid #e2e8f0;
-            border-radius: var(--radius-md);
+            border: 2px solid var(--rule);
+            border-radius: var(--radius-sm);
             font-size: 15px;
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            transition: var(--transition);
+            font-family: 'Inter', sans-serif;
+            transition: all 0.3s ease;
             background: white;
-            color: var(--text-main);
+            color: var(--ink);
         }
 
         .form-control:focus {
             outline: none;
-            border-color: var(--primary);
-            box-shadow: 0 0 0 4px rgba(21, 128, 61, 0.1);
+            border-color: var(--orange);
+            box-shadow: 0 0 0 4px rgba(230, 81, 0, 0.08);
             transform: translateY(-1px);
         }
 
         .form-control:hover {
-            border-color: var(--primary-light);
+            border-color: var(--orange);
         }
 
-        .form-helper {
-            font-size: 12px;
-            color: var(--text-muted);
-            margin-top: 4px;
-            font-weight: 400;
+        .form-control::placeholder {
+            color: var(--ink-faint);
+            opacity: 0.7;
         }
 
         .form-actions {
@@ -305,7 +358,7 @@
             gap: 16px;
             margin-top: 30px;
             padding-top: 25px;
-            border-top: 2px solid rgba(0, 0, 0, 0.04);
+            border-top: 2px solid var(--rule-soft);
         }
 
         .btn {
@@ -314,43 +367,35 @@
             gap: 10px;
             padding: 14px 32px;
             border: none;
-            border-radius: var(--radius-md);
+            border-radius: var(--radius-sm);
             font-size: 16px;
             font-weight: 700;
             cursor: pointer;
-            transition: var(--transition);
-            font-family: 'Plus Jakarta Sans', sans-serif;
+            transition: all 0.3s ease;
+            font-family: 'Inter', sans-serif;
             justify-content: center;
             flex: 1;
         }
 
         .btn-primary {
-            background: var(--primary-gradient);
+            background: var(--orange);
             color: white;
-            box-shadow: 0 4px 15px rgba(21, 128, 61, 0.3);
+            box-shadow: 0 4px 15px rgba(230, 81, 0, 0.3);
         }
 
         .btn-primary:hover {
             transform: translateY(-3px);
-            box-shadow: 0 8px 25px rgba(21, 128, 61, 0.35);
-        }
-
-        .btn-primary:active {
-            transform: translateY(0);
+            box-shadow: 0 8px 25px rgba(230, 81, 0, 0.35);
         }
 
         .btn-secondary {
             background: #f1f5f9;
-            color: var(--text-muted);
+            color: var(--ink-soft);
         }
 
         .btn-secondary:hover {
             background: #e2e8f0;
             transform: translateY(-3px);
-        }
-
-        .btn-secondary:active {
-            transform: translateY(0);
         }
 
         .btn.loading {
@@ -368,11 +413,13 @@
             to { transform: rotate(360deg); }
         }
 
-        @media (max-width: 600px) {
-            body { padding: 15px; }
-            .container { padding: 25px; }
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            body { padding: 20px 14px 40px; }
+            .container { padding: 25px 20px; }
             .form-header { flex-wrap: wrap; }
-            .form-header .actions { margin-left: 0; width: 100%; }
+            .form-header .header-actions { margin-left: 0; width: 100%; }
+            .form-header h1 { font-size: 22px; }
             .form-actions { flex-direction: column; }
             .btn { flex: none; }
             .alert-container { 
@@ -382,17 +429,61 @@
             }
             .alert { padding: 14px 16px; }
         }
+
+        @media (max-width: 480px) {
+            .container { padding: 18px 14px; }
+            .form-header .icon-wrapper { width: 44px; height: 44px; font-size: 18px; }
+            .form-header h1 { font-size: 18px; }
+            .form-control { font-size: 14px; padding: 10px 14px; }
+            .btn { padding: 12px 20px; font-size: 14px; }
+        }
+
+        /* ===== PRINT ===== */
+        @media print {
+            body { background: white; padding: 20px; }
+            .container { box-shadow: none !important; border: 1px solid #ccc; }
+            .motes { display: none; }
+            .btn, .header-actions { display: none !important; }
+        }
     </style>
 </head>
 <body>
-    <!-- Flash Messages Container -->
-    <div class="alert-container" id="alertContainer"></div>
+    <!-- Motes (floating particles) -->
+    <div class="motes">
+        <div class="mote"></div>
+        <div class="mote"></div>
+        <div class="mote"></div>
+        <div class="mote"></div>
+        <div class="mote"></div>
+    </div>
 
-    <!-- Flash messages passed as JSON -->
-    <script id="flash-data" type="application/json">{{ get_flashed_messages(with_categories=true) | tojson }}</script>
+    <!-- Flash Messages Container -->
+    <div class="alert-container" id="alertContainer">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}" 
+                         data-duration="{% if category == 'success' %}3000{% else %}25000{% endif %}">
+                        <span class="alert-icon">
+                            <i class="fas fa-{% if category == 'success' %}check-circle{% elif category == 'error' %}exclamation-circle{% else %}info-circle{% endif %}"></i>
+                        </span>
+                        <div class="alert-content">
+                            <span class="alert-title">
+                                {% if category == 'success' %}✓ Success{% elif category == 'error' %}✗ Error{% else %}ℹ Info{% endif %}
+                            </span>
+                            {{ message }}
+                        </div>
+                        <button class="alert-close" onclick="closeAlert(this)" title="Dismiss">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
 
     <div class="container">
-        <!-- Header -->
+        <!-- Form Header -->
         <div class="form-header">
             <div class="icon-wrapper">
                 <i class="fas fa-coin"></i>
@@ -401,7 +492,7 @@
                 <h1>Expenses Entry</h1>
                 <div class="subtitle">Record your expenses with reason</div>
             </div>
-            <div class="actions">
+            <div class="header-actions">
                 <a href="{{ url_for('home') }}" class="btn-back">
                     <i class="fas fa-home"></i> Dashboard
                 </a>
@@ -411,21 +502,21 @@
         <!-- Form -->
         <form method="POST" action="{{ url_for('insert_expenses') }}" id="expensesForm">
             <div class="form-group">
-                <label class="form-label">Date <span class="required">*</span></label>
-                <input type="date" name="idate" class="form-control" required 
+                <label for="idate">Date <span class="required">*</span></label>
+                <input type="date" name="idate" id="idate" class="form-control" required 
                        value="{{ request.form.get('idate', datetime.now().strftime('%Y-%m-%d')) }}">
             </div>
 
             <div class="form-group">
-                <label class="form-label">Amount (₹) <span class="required">*</span></label>
-                <input type="number" name="amount" class="form-control" step="1" required 
-                       placeholder="0" id="amountInput" value="{{ request.form.get('amount', '') }}">
+                <label for="amount">Amount (₹) <span class="required">*</span></label>
+                <input type="number" name="amount" id="amount" class="form-control" step="1" required 
+                       placeholder="0" value="{{ request.form.get('amount', '') }}">
                 <div class="form-helper">Enter the expense amount in Indian Rupees (whole number)</div>
             </div>
 
             <div class="form-group">
-                <label class="form-label">Reason <span class="required">*</span></label>
-                <input type="text" name="reasion" class="form-control" required 
+                <label for="reasion">Reason <span class="required">*</span></label>
+                <input type="text" name="reasion" id="reasion" class="form-control" required 
                        placeholder="Enter reason for expense (e.g., Office Supplies, Travel, Utilities)" 
                        value="{{ request.form.get('reasion', '') }}">
                 <div class="form-helper">Describe the reason for this expense</div>
@@ -444,108 +535,49 @@
 
     <script>
         // ============================================
-        // GET FLASH MESSAGES FROM SERVER
-        // ============================================
-        var flashMessages = [];
-        (function() {
-            var el = document.getElementById('flash-data');
-            if (!el) return;
-            try {
-                var raw = JSON.parse(el.textContent || '[]');
-                for (var i = 0; i < raw.length; i++) {
-                    flashMessages.push({ category: raw[i][0], message: raw[i][1] });
-                }
-            } catch (e) {
-                console.error('Failed to parse flash messages', e);
-            }
-        })();
-
-        // ============================================
-        // SHOW FLASH MESSAGES ON PAGE LOAD
+        // AUTO-DISMISS FLASH MESSAGES
+        // Success: 3 seconds, Error: 25 seconds
         // ============================================
         document.addEventListener('DOMContentLoaded', function() {
-            for (var i = 0; i < flashMessages.length; i++) {
-                var msg = flashMessages[i];
-                showAlert(msg.category, msg.message);
-            }
+            const alerts = document.querySelectorAll('.alert');
+
+            alerts.forEach(function(alert) {
+                const duration = parseInt(alert.dataset.duration) || 3000;
+                alert.style.setProperty('--duration', duration + 'ms');
+
+                let timer = setTimeout(function() {
+                    closeAlert(alert);
+                }, duration);
+
+                alert._timer = timer;
+                alert._remaining = duration;
+                alert._startTime = Date.now();
+
+                alert.addEventListener('mouseenter', function() {
+                    clearTimeout(this._timer);
+                    const elapsed = Date.now() - this._startTime;
+                    this._remaining = Math.max(0, parseInt(this.dataset.duration) - elapsed);
+                });
+
+                alert.addEventListener('mouseleave', function() {
+                    this._startTime = Date.now();
+                    const self = this;
+                    this._timer = setTimeout(function() {
+                        closeAlert(self);
+                    }, this._remaining);
+                });
+            });
         });
 
-        // ============================================
-        // SHOW ALERT FUNCTION
-        // ============================================
-        function showAlert(category, message) {
-            var container = document.getElementById('alertContainer');
-            var alertDiv = document.createElement('div');
-            
-            var duration = category === 'success' ? 3000 : 25000;
-            
-            var icon = 'info-circle';
-            var title = 'Info';
-            if (category === 'success') {
-                icon = 'check-circle';
-                title = 'Success';
-            } else if (category === 'error') {
-                icon = 'exclamation-circle';
-                title = 'Error';
-            }
-            
-            alertDiv.className = 'alert alert-' + category;
-            alertDiv.dataset.duration = duration;
-            alertDiv.innerHTML = 
-                '<span class="alert-icon">' +
-                    '<i class="fas fa-' + icon + '"></i>' +
-                '</span>' +
-                '<div class="alert-content">' +
-                    '<span class="alert-title">' + title + '</span>' +
-                    message +
-                '</div>' +
-                '<button class="alert-close" onclick="closeAlert(this)" title="Dismiss">' +
-                    '<i class="fas fa-times"></i>' +
-                '</button>';
-            
-            container.appendChild(alertDiv);
-            
-            alertDiv.style.setProperty('--duration', duration + 'ms');
-            
-            var timer = setTimeout(function() {
-                closeAlert(alertDiv);
-            }, duration);
-            
-            alertDiv._timer = timer;
-            alertDiv._remaining = duration;
-            alertDiv._startTime = Date.now();
-            
-            alertDiv.addEventListener('mouseenter', function() {
-                clearTimeout(this._timer);
-                var elapsed = Date.now() - this._startTime;
-                this._remaining = Math.max(0, parseInt(this.dataset.duration) - elapsed);
-            });
-            
-            alertDiv.addEventListener('mouseleave', function() {
-                this._startTime = Date.now();
-                var self = this;
-                this._timer = setTimeout(function() {
-                    closeAlert(self);
-                }, this._remaining);
-            });
-        }
-
-        // ============================================
-        // CLOSE ALERT FUNCTION
-        // ============================================
         function closeAlert(element) {
             if (element.tagName === 'BUTTON') {
                 element = element.closest('.alert');
             }
-            
             if (!element) return;
-            
             if (element._timer) {
                 clearTimeout(element._timer);
             }
-            
             element.classList.add('removing');
-            
             setTimeout(function() {
                 if (element.parentNode) {
                     element.parentNode.removeChild(element);
@@ -557,33 +589,97 @@
         // FORM VALIDATION
         // ============================================
         document.getElementById('expensesForm').addEventListener('submit', function(e) {
-            var amount = parseFloat(document.getElementById('amountInput').value);
-            var submitBtn = document.getElementById('submitBtn');
-            
+            const amount = parseFloat(document.getElementById('amount').value);
+            const submitBtn = document.getElementById('submitBtn');
+
             if (amount <= 0) {
                 e.preventDefault();
                 showAlert('error', 'Please enter a valid amount greater than 0');
-                document.getElementById('amountInput').focus();
-                document.getElementById('amountInput').style.borderColor = '#ef4444';
+                document.getElementById('amount').focus();
+                document.getElementById('amount').style.borderColor = '#ef4444';
                 setTimeout(function() {
-                    document.getElementById('amountInput').style.borderColor = '';
+                    document.getElementById('amount').style.borderColor = '';
                 }, 3000);
                 return;
             }
-            
+
             submitBtn.classList.add('loading');
             submitBtn.innerHTML = '<i class="fas fa-spinner spinner"></i> Saving...';
         });
 
         // ============================================
-        // REMOVE ERROR STATE ON INPUT
+        // MANUAL ALERT TRIGGER (for validation errors)
         // ============================================
-        var formControls = document.querySelectorAll('.form-control');
-        for (var i = 0; i < formControls.length; i++) {
-            formControls[i].addEventListener('input', function() {
-                this.style.borderColor = '';
+        function showAlert(category, message) {
+            const container = document.getElementById('alertContainer');
+            const alertDiv = document.createElement('div');
+            const duration = category === 'success' ? 3000 : 25000;
+
+            alertDiv.className = 'alert alert-' + category;
+            alertDiv.dataset.duration = duration;
+            alertDiv.innerHTML = `
+                <span class="alert-icon">
+                    <i class="fas fa-${category === 'success' ? 'check-circle' : 'exclamation-circle'}"></i>
+                </span>
+                <div class="alert-content">
+                    <span class="alert-title">${category === 'success' ? '✓ Success' : '✗ Error'}</span>
+                    ${message}
+                </div>
+                <button class="alert-close" onclick="closeAlert(this)" title="Dismiss">
+                    <i class="fas fa-times"></i>
+                </button>
+            `;
+
+            container.appendChild(alertDiv);
+            alertDiv.style.setProperty('--duration', duration + 'ms');
+
+            let timer = setTimeout(function() {
+                closeAlert(alertDiv);
+            }, duration);
+
+            alertDiv._timer = timer;
+            alertDiv._remaining = duration;
+            alertDiv._startTime = Date.now();
+
+            alertDiv.addEventListener('mouseenter', function() {
+                clearTimeout(this._timer);
+                const elapsed = Date.now() - this._startTime;
+                this._remaining = Math.max(0, parseInt(this.dataset.duration) - elapsed);
+            });
+
+            alertDiv.addEventListener('mouseleave', function() {
+                this._startTime = Date.now();
+                const self = this;
+                this._timer = setTimeout(function() {
+                    closeAlert(self);
+                }, this._remaining);
             });
         }
+
+        // ============================================
+        // REMOVE ERROR STATE ON INPUT
+        // ============================================
+        document.querySelectorAll('.form-control').forEach(function(field) {
+            field.addEventListener('input', function() {
+                this.style.borderColor = '';
+            });
+        });
+
+        // ============================================
+        // SET TODAY'S DATE
+        // ============================================
+        const dateInput = document.getElementById('idate');
+        if (dateInput && !dateInput.value) {
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+            const day = String(today.getDate()).padStart(2, '0');
+            dateInput.value = year + '-' + month + '-' + day;
+        }
+
+        // Console welcome
+        console.log('%c💰 Expenses Entry', 'font-size: 20px; font-weight: bold; color: #E65100;');
+        console.log('%c📋 Form loaded successfully', 'font-size: 14px; color: #5B6350;');
     </script>
 </body>
 </html>

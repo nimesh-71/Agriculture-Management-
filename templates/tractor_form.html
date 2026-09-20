@@ -1,64 +1,781 @@
-{% extends "base.html" %}
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ट्रैक्टर संचालन प्रविष्टि</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700;9..144,900&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --paper: #EBE3CC;
+            --paper-dark: #E1D7B9;
+            --card: #FBF8EE;
+            --ink: #26301E;
+            --ink-soft: #5B6350;
+            --ink-faint: #8C9078;
+            --green: #3F6B33;
+            --green-deep: #294A20;
+            --gold: #B9860F;
+            --gold-light: #D9A63A;
+            --rust: #9C4529;
+            --teal: #00897B;
+            --orange: #E65100;
+            --blue: #2563eb;
+            --purple: #7c3aed;
+            --rule: #C7BC94;
+            --rule-soft: #D9D0AE;
+            --shadow-sm: 0 2px 8px rgba(38, 48, 30, 0.08);
+            --shadow-card: 0 10px 24px -8px rgba(38, 48, 30, 0.18), 0 2px 6px rgba(38, 48, 30, 0.06);
+            --shadow-card-hover: 0 22px 40px -12px rgba(38, 48, 30, 0.26), 0 6px 14px rgba(38, 48, 30, 0.1);
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --radius-lg: 20px;
+        }
 
-{% block title %}Tractor Usage - Agriculture System{% endblock %}
-{% block header %}Tractor Operation Entry{% endblock %}
-{% block subheader %}Record tractor operations with timing{% endblock %}
+        * { margin: 0; padding: 0; box-sizing: border-box; }
 
-{% block content %}
-<form action="/insert/tractor" method="POST">
-    <div class="form-row">
-        <div class="form-group">
-            <label for="sdate">Operation Date:</label>
-            <input type="date" id="sdate" name="sdate" required>
-        </div>
-        
-        <div class="form-group">
-            <label for="name_batayidar">Batayidar Name:</label>
-            <select id="name_batayidar" name="name_batayidar" required>
-                {% for n in names %}
-                <option value="{{ n }}">{{ n }}</option>
-                {% endfor %}
-            </select>
-        </div>
-    </div>
-    
-    <div class="form-group">
-        <label for="crop">Crop:</label>
-        <select id="crop" name="crop" required>
-            {% for c in crops %}
-            <option value="{{ c }}">{{ c }}</option>
-            {% endfor %}
-        </select>
-    </div>
-    
-    <div class="form-row">
-        <div class="form-group">
-            <label for="start_time">Start Time:</label>
-            <input type="time" id="start_time" name="start_time" required>
-        </div>
-        
-        <div class="form-group">
-            <label for="stop_time">Stop Time:</label>
-            <input type="time" id="stop_time" name="stop_time" required>
-        </div>
-    </div>
-    
-    <div class="form-row">
-        <div class="form-group">
-            <label for="rate">Rate (per hour):</label>
-            <input type="number" id="rate" name="rate" step="0.01" min="0" required placeholder="Enter rate per hour">
-        </div>
-        
-        <div class="form-group">
-            <label for="reason">Operation Reason:</label>
-            <input type="text" id="reason" name="reason" required placeholder="Enter operation reason">
-        </div>
-    </div>
-    
-    <button type="submit" class="submit-btn">
-        <span>Save Tractor Operation</span>
-    </button>
-</form>
+        body {
+            font-family: 'Inter', sans-serif;
+            color: var(--ink);
+            line-height: 1.6;
+            min-height: 100vh;
+            padding: 40px 24px 64px;
+            position: relative;
+            background-color: var(--paper);
+            background-image:
+                repeating-linear-gradient(0deg, rgba(38,48,30,0.05) 0px, rgba(38,48,30,0.05) 1px, transparent 1px, transparent 38px),
+                radial-gradient(ellipse at top left, rgba(255,255,255,0.5), transparent 55%),
+                radial-gradient(ellipse at bottom right, rgba(38,48,30,0.05), transparent 60%);
+        }
 
-<a href="/" class="back-btn">← Back to Main Menu</a>
-{% endblock %}
+        .motes {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+        .mote {
+            position: absolute;
+            width: 5px;
+            height: 5px;
+            background: var(--gold-light);
+            border-radius: 50%;
+            opacity: 0.18;
+            animation: moteDrift linear infinite;
+        }
+        .mote:nth-child(1) { left: 8%; top: 100%; width: 4px; height: 4px; animation-duration: 26s; animation-delay: 0s; }
+        .mote:nth-child(2) { left: 28%; top: 100%; width: 3px; height: 3px; animation-duration: 21s; animation-delay: 4s; }
+        .mote:nth-child(3) { left: 52%; top: 100%; width: 6px; height: 6px; animation-duration: 30s; animation-delay: 2s; }
+        .mote:nth-child(4) { left: 71%; top: 100%; width: 3px; height: 3px; animation-duration: 23s; animation-delay: 8s; }
+        .mote:nth-child(5) { left: 88%; top: 100%; width: 5px; height: 5px; animation-duration: 27s; animation-delay: 5s; }
+        @keyframes moteDrift {
+            0% { transform: translateY(0) translateX(0); opacity: 0; }
+            8% { opacity: 0.22; }
+            92% { opacity: 0.18; }
+            100% { transform: translateY(-110vh) translateX(30px); opacity: 0; }
+        }
+
+        .container {
+            max-width: 1180px;
+            width: 100%;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ===== HEADER ===== */
+        .main-header {
+            background: var(--card);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-card);
+            padding: 32px 32px 28px;
+            position: relative;
+            overflow: hidden;
+            animation: fadeInUp 0.7s ease-out;
+            margin-bottom: 30px;
+        }
+
+        .main-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 14px;
+            background-image: linear-gradient(var(--rule) 50%, transparent 50%);
+            background-size: 100% 12px;
+            background-repeat: repeat-y;
+            opacity: 0.6;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .header-content {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            flex-wrap: wrap;
+        }
+
+        .header-icon {
+            width: 56px;
+            height: 56px;
+            background: var(--green);
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 24px;
+            flex-shrink: 0;
+            box-shadow: 0 8px 20px rgba(63, 107, 51, 0.25);
+        }
+
+        .header-title h1 {
+            font-family: 'Fraunces', serif;
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--ink);
+            letter-spacing: -0.5px;
+        }
+
+        .header-title .sub {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 14px;
+            color: var(--ink-soft);
+            font-weight: 500;
+        }
+
+        .header-actions {
+            margin-left: auto;
+        }
+
+        .btn-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 18px;
+            background: #f1f5f9;
+            border: none;
+            border-radius: 999px;
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            font-family: 'Inter', sans-serif;
+            color: var(--ink-soft);
+        }
+
+        .btn-back:hover {
+            background: #e2e8f0;
+            transform: translateX(-4px);
+        }
+
+        /* ===== FORM ===== */
+        .form-container {
+            background: var(--card);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-sm);
+            padding: 28px 30px;
+            margin-bottom: 30px;
+        }
+
+        .form-container .section-title {
+            font-family: 'Fraunces', serif;
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--ink);
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid var(--rule-soft);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .form-container .section-title i {
+            color: var(--green);
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 18px;
+            margin-bottom: 16px;
+        }
+
+        .form-group {
+            margin-bottom: 4px;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            font-size: 13px;
+            color: var(--ink);
+            margin-bottom: 5px;
+            letter-spacing: 0.3px;
+        }
+
+        .form-group label .required {
+            color: #ef4444;
+            margin-left: 2px;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 10px 14px;
+            border: 2px solid var(--rule);
+            border-radius: var(--radius-sm);
+            font-size: 14px;
+            font-family: 'Inter', sans-serif;
+            transition: all 0.3s ease;
+            background: white;
+            color: var(--ink);
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--purple);
+            box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.08);
+            transform: translateY(-1px);
+        }
+
+        .form-group input:hover,
+        .form-group select:hover {
+            border-color: var(--purple);
+        }
+
+        .form-group input::placeholder {
+            color: var(--ink-faint);
+            opacity: 0.7;
+        }
+
+        .form-group select {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%235B6350' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            padding-right: 40px;
+            cursor: pointer;
+        }
+
+        .form-group select:focus {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%237c3aed' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 14px;
+            margin-top: 18px;
+            padding-top: 18px;
+            border-top: 2px solid var(--rule-soft);
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 28px;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: 'Inter', sans-serif;
+            text-decoration: none;
+        }
+
+        .btn-primary {
+            background: var(--green);
+            color: white;
+            box-shadow: 0 4px 15px rgba(63, 107, 51, 0.3);
+        }
+
+        .btn-primary:hover {
+            background: var(--green-deep);
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(63, 107, 51, 0.35);
+        }
+
+        .btn-secondary {
+            background: #f1f5f9;
+            color: var(--ink-soft);
+        }
+
+        .btn-secondary:hover {
+            background: #e2e8f0;
+            transform: translateY(-3px);
+        }
+
+        /* ===== TABLE ===== */
+        .table-container {
+            background: var(--card);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-sm);
+            overflow: hidden;
+        }
+
+        .table-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 18px 24px 14px;
+            border-bottom: 2px solid var(--rule-soft);
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .table-header h3 {
+            font-family: 'Fraunces', serif;
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--ink);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .table-header h3 i {
+            color: var(--green);
+        }
+
+        .table-header .count {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 13px;
+            color: var(--ink-soft);
+            font-weight: 500;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+            padding: 0 4px 4px 4px;
+        }
+
+        .table-wrapper::-webkit-scrollbar {
+            height: 8px;
+            width: 8px;
+        }
+
+        .table-wrapper::-webkit-scrollbar-track {
+            background: var(--paper-dark);
+            border-radius: 4px;
+        }
+
+        .table-wrapper::-webkit-scrollbar-thumb {
+            background: var(--rule);
+            border-radius: 4px;
+        }
+
+        .table-wrapper::-webkit-scrollbar-thumb:hover {
+            background: var(--green);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            min-width: 800px;
+        }
+
+        table thead th {
+            background: var(--paper);
+            color: var(--ink);
+            padding: 10px 14px;
+            text-align: left;
+            font-weight: 700;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid var(--rule);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        table tbody td {
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--rule-soft);
+            vertical-align: middle;
+        }
+
+        table tbody tr:hover {
+            background: rgba(63, 107, 51, 0.04);
+        }
+
+        table tbody tr:nth-child(even) {
+            background: rgba(0, 0, 0, 0.02);
+        }
+
+        .badge-reason {
+            display: inline-block;
+            padding: 3px 12px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            background: var(--green);
+            color: white;
+        }
+
+        .amount-col {
+            font-weight: 700;
+            color: var(--green-deep);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--ink-soft);
+        }
+
+        .empty-state i {
+            font-size: 48px;
+            color: var(--ink-faint);
+            display: block;
+            margin-bottom: 12px;
+        }
+
+        .empty-state p {
+            font-size: 14px;
+        }
+
+        .total-summary {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 30px;
+            padding: 12px 24px;
+            background: var(--paper);
+            border-top: 2px solid var(--rule);
+            flex-wrap: wrap;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--ink);
+        }
+
+        .total-summary span {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .total-summary .amount {
+            color: var(--green-deep);
+            font-size: 16px;
+        }
+
+        /* ===== ALERTS ===== */
+        .alert-container {
+            margin-bottom: 20px;
+        }
+
+        .alert {
+            padding: 14px 18px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 500;
+            border-left: 5px solid;
+            animation: slideIn 0.4s ease-out;
+        }
+
+        .alert-success {
+            background: rgba(240, 253, 244, 0.95);
+            border-color: var(--green);
+            color: var(--green-deep);
+        }
+
+        .alert-error {
+            background: rgba(254, 242, 242, 0.95);
+            border-color: #ef4444;
+            color: #991b1b;
+        }
+
+        .alert .close {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            color: inherit;
+            opacity: 0.5;
+            margin-left: auto;
+            padding: 0 4px;
+        }
+
+        .alert .close:hover {
+            opacity: 1;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(30px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 1024px) {
+            .form-row {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            body { padding: 20px 14px 40px; }
+            .main-header { padding: 24px 20px; }
+            .header-title h1 { font-size: 22px; }
+            .header-actions { margin-left: 0; width: 100%; }
+            .form-container { padding: 20px; }
+            .form-row { grid-template-columns: 1fr; gap: 12px; }
+            .form-actions { flex-direction: column; }
+            .btn { justify-content: center; }
+            .total-summary { flex-direction: column; align-items: center; text-align: center; }
+            .table-header { flex-direction: column; align-items: flex-start; }
+        }
+
+        @media (max-width: 480px) {
+            .main-header { padding: 18px 14px; }
+            .header-icon { width: 44px; height: 44px; font-size: 18px; }
+            .header-title h1 { font-size: 18px; }
+            .form-container { padding: 14px; }
+            .form-group input,
+            .form-group select { padding: 8px 12px; font-size: 13px; }
+            .btn { padding: 10px 20px; font-size: 13px; }
+            .table-header { padding: 12px 16px; }
+            .total-summary { padding: 10px 16px; font-size: 12px; }
+            table { font-size: 12px; min-width: 650px; }
+            table thead th,
+            table tbody td { padding: 8px 10px; }
+        }
+
+        @media print {
+            .motes { display: none; }
+            .main-header { box-shadow: none !important; border: 1px solid #ccc; }
+            .form-container { box-shadow: none !important; border: 1px solid #ccc; }
+            .btn, .btn-back { display: none !important; }
+            .table-container { box-shadow: none !important; border: 1px solid #ccc; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Motes -->
+    <div class="motes">
+        <div class="mote"></div>
+        <div class="mote"></div>
+        <div class="mote"></div>
+        <div class="mote"></div>
+        <div class="mote"></div>
+    </div>
+
+    <div class="container">
+
+        <!-- Header -->
+        <header class="main-header">
+            <div class="header-content">
+                <div class="header-icon">
+                    <i class="fas fa-tractor"></i>
+                </div>
+                <div class="header-title">
+                    <h1>ट्रैक्टर संचालन</h1>
+                    <div class="sub">Tractor Operation Entry — Record timing, rates &amp; reasons</div>
+                </div>
+                <div class="header-actions">
+                    <a href="{{ url_for('home') }}" class="btn-back">
+                        <i class="fas fa-home"></i> Dashboard
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="alert-container">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">
+                            <i class="fas fa-{% if category == 'success' %}check-circle{% elif category == 'error' %}exclamation-circle{% else %}info-circle{% endif %}"></i>
+                            {{ message }}
+                            <button class="close" onclick="this.parentElement.remove()">&times;</button>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- Form -->
+        <div class="form-container">
+            <div class="section-title">
+                <i class="fas fa-plus-circle"></i> नई प्रविष्टि
+                <span style="font-size:13px;font-weight:400;color:var(--ink-soft);font-family:'IBM Plex Mono',monospace;margin-left:auto;">All fields marked * are required</span>
+            </div>
+
+            <form method="POST" action="{{ url_for('insert_tractor') }}">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="sdate">📅 तारीख <span class="required">*</span></label>
+                        <input type="date" class="form-control" id="sdate" name="sdate" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="name_batayidar">👤 बटाईदार का नाम <span class="required">*</span></label>
+                        <select class="form-control" id="name_batayidar" name="name_batayidar" required>
+                            <option value="">— नाम चुनें —</option>
+                            {% for name in names %}
+                            <option value="{{ name }}">{{ name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="crop">🌱 फसल <span class="required">*</span></label>
+                        <select class="form-control" id="crop" name="crop" required>
+                            <option value="">— फसल चुनें —</option>
+                            {% for crop in crops %}
+                            <option value="{{ crop }}">{{ crop }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="start_time">⏰ प्रारंभ समय <span class="required">*</span></label>
+                        <input type="time" class="form-control" id="start_time" name="start_time" value="08:00" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="stop_time">⏹️ समाप्ति समय <span class="required">*</span></label>
+                        <input type="time" class="form-control" id="stop_time" name="stop_time" value="17:00" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="rate">💰 दर (₹/घंटा) <span class="required">*</span></label>
+                        <input type="number" step="0.01" class="form-control" id="rate" name="rate" placeholder="उदा. 500" required min="0.01">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="reason">📝 कारण <span class="required">*</span></label>
+                        <select class="form-control" id="reason" name="reason" required>
+                            <option value="">— कारण चुनें —</option>
+                            {% for value, label in reason_options %}
+                            <option value="{{ value }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> सहेजें
+                    </button>
+                    <button type="reset" class="btn btn-secondary">
+                        <i class="fas fa-undo"></i> रीसेट करें
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Previous Entries -->
+        <div class="table-container">
+            <div class="table-header">
+                <h3><i class="fas fa-list"></i> पिछली प्रविष्टियाँ</h3>
+                <span class="count">{{ entries|length if entries else 0 }} records</span>
+            </div>
+
+            <div class="table-wrapper">
+                {% if entries and entries|length > 0 %}
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>तारीख</th>
+                            <th>बटाईदार</th>
+                            <th>फसल</th>
+                            <th>प्रारंभ</th>
+                            <th>समाप्ति</th>
+                            <th>दर</th>
+                            <th>राशि</th>
+                            <th>कारण</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for entry in entries %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td>{{ entry.sdate.strftime('%d-%m-%Y') if entry.sdate else '-' }}</td>
+                            <td><strong>{{ entry.name_batayidar }}</strong></td>
+                            <td>{{ entry.crop }}</td>
+                            <td>{{ entry.start_time.strftime('%H:%M') if entry.start_time else '-' }}</td>
+                            <td>{{ entry.stop_time.strftime('%H:%M') if entry.stop_time else '-' }}</td>
+                            <td>₹{{ "%.2f"|format(entry.rate) }}</td>
+                            <td class="amount-col">₹{{ "%.2f"|format(entry.amount) }}</td>
+                            <td><span class="badge-reason">{{ entry.reason }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="empty-state">
+                    <i class="fas fa-inbox"></i>
+                    <p>कोई प्रविष्टि नहीं मिली</p>
+                    <p style="font-size:13px;color:var(--ink-faint);">ऊपर दिए गए फॉर्म का उपयोग करके पहली प्रविष्टि जोड़ें।</p>
+                </div>
+                {% endif %}
+            </div>
+
+            {% if entries and entries|length > 0 %}
+            <div class="total-summary">
+                <span>📋 कुल प्रविष्टियाँ: <strong>{{ entries|length }}</strong></span>
+                <span>💰 कुल राशि: <strong class="amount">₹{{ "%.2f"|format(entries|sum(attribute='amount')) }}</strong></span>
+            </div>
+            {% endif %}
+        </div>
+
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Set today's date
+            const dateField = document.getElementById('sdate');
+            if (dateField) {
+                const today = new Date();
+                const yyyy = today.getFullYear();
+                const mm = String(today.getMonth() + 1).padStart(2, '0');
+                const dd = String(today.getDate()).padStart(2, '0');
+                dateField.value = `${yyyy}-${mm}-${dd}`;
+            }
+
+            // Auto-dismiss alerts after 4 seconds
+            document.querySelectorAll('.alert').forEach(function(alert) {
+                setTimeout(function() {
+                    alert.style.opacity = '0';
+                    alert.style.transition = 'opacity 0.4s ease';
+                    setTimeout(function() {
+                        if (alert.parentNode) alert.remove();
+                    }, 400);
+                }, 4000);
+            });
+
+            console.log('🚜 Tractor Operation Form Loaded');
+            console.log('📊 Total Records: {{ entries|length if entries else 0 }}');
+        });
+    </script>
+
+</body>
+</html>

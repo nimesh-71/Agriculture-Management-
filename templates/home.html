@@ -21,6 +21,8 @@
             --rust: #9C4529;
             --teal: #00897B;
             --orange: #E65100;
+            --blue: #2563eb;
+            --purple: #7c3aed;
             --rule: #C7BC94;
             --rule-soft: #D9D0AE;
             --shadow-sm: 0 2px 8px rgba(38, 48, 30, 0.08);
@@ -318,37 +320,61 @@
         .card:hover .card-footer { color: var(--green); }
         .card:hover .card-footer i { transform: translateX(3px); }
 
-        /* report cards — gold ink */
+        /* Report Cards - Gold Theme */
         .card.report .card-icon { background: rgba(185, 134, 15, 0.12); color: var(--gold); }
         .card.report:hover { border-color: var(--gold); }
         .card.report:hover .card-icon { background: var(--gold); color: var(--card); }
         .card.report:hover .card-footer { color: var(--gold); }
 
-        /* weedicide cards — rust ink */
+        /* Report Cards - Blue Theme */
+        .card.report.blue .card-icon { background: rgba(37, 99, 235, 0.12); color: var(--blue); }
+        .card.report.blue:hover { border-color: var(--blue); }
+        .card.report.blue:hover .card-icon { background: var(--blue); color: var(--card); }
+        .card.report.blue:hover .card-footer { color: var(--blue); }
+
+        /* Report Cards - Purple Theme */
+        .card.report.purple .card-icon { background: rgba(124, 58, 237, 0.12); color: var(--purple); }
+        .card.report.purple:hover { border-color: var(--purple); }
+        .card.report.purple:hover .card-icon { background: var(--purple); color: var(--card); }
+        .card.report.purple:hover .card-footer { color: var(--purple); }
+
+        /* Weedicide Cards - Rust Theme */
         .card.weedicide .card-icon { background: rgba(156, 69, 41, 0.1); color: var(--rust); }
         .card.weedicide:hover { border-color: var(--rust); }
         .card.weedicide:hover .card-icon { background: var(--rust); color: var(--card); }
         .card.weedicide:hover .card-footer { color: var(--rust); }
 
-        /* sold crop cards — gold/amber ink */
+        /* Sold Crop Cards - Gold/Amber Theme */
         .card.sold-crop .card-icon { background: rgba(185, 134, 15, 0.12); color: var(--gold); }
         .card.sold-crop:hover { border-color: var(--gold); }
         .card.sold-crop:hover .card-icon { background: var(--gold); color: var(--card); }
         .card.sold-crop:hover .card-footer { color: var(--gold); }
 
-        /* labour payment cards — teal ink */
+        /* Labour Payment Cards - Teal Theme */
         .card.labour .card-icon { background: rgba(0, 137, 123, 0.12); color: var(--teal); }
         .card.labour:hover { border-color: var(--teal); }
         .card.labour:hover .card-icon { background: var(--teal); color: var(--card); }
         .card.labour:hover .card-footer { color: var(--teal); }
 
-        /* expenses cards — orange ink */
+        /* Expenses Cards - Orange Theme */
         .card.expenses .card-icon { background: rgba(230, 81, 0, 0.12); color: var(--orange); }
         .card.expenses:hover { border-color: var(--orange); }
         .card.expenses:hover .card-icon { background: var(--orange); color: var(--card); }
         .card.expenses:hover .card-footer { color: var(--orange); }
 
-        /* rubber-stamp "NEW" badge */
+        /* Transport Cards - Purple Theme */
+        .card.transport .card-icon { background: rgba(124, 58, 237, 0.12); color: var(--purple); }
+        .card.transport:hover { border-color: var(--purple); }
+        .card.transport:hover .card-icon { background: var(--purple); color: var(--card); }
+        .card.transport:hover .card-footer { color: var(--purple); }
+
+        /* Sugarcane Cards - Orange Theme */
+        .card.sugarcane .card-icon { background: rgba(230, 81, 0, 0.12); color: var(--orange); }
+        .card.sugarcane:hover { border-color: var(--orange); }
+        .card.sugarcane:hover .card-icon { background: var(--orange); color: var(--card); }
+        .card.sugarcane:hover .card-footer { color: var(--orange); }
+
+        /* Rubber-stamp "NEW" badge */
         .stamp {
             position: absolute;
             top: 16px;
@@ -499,7 +525,7 @@
         <!-- Reports Section -->
         <div class="section-header">
             <h2 class="section-title"><span class="tab-index">I</span> Analytics &amp; Reports</h2>
-            <span class="count-badge">4</span>
+            <span class="count-badge">6</span>
         </div>
         <div class="grid">
             <a href="{{ url_for('crop_report') }}" class="card report" style="--i:1">
@@ -528,7 +554,6 @@
                 </div>
             </a>
 
-            <!-- Labour Payment Report -->
             <a href="{{ url_for('labour_payment_report') }}" class="card report" style="--i:3">
                 <div class="entry-no">FILE 03</div>
                 <div class="card-top">
@@ -542,7 +567,6 @@
                 </div>
             </a>
 
-            <!-- Expenses Report -->
             <a href="{{ url_for('expenses_report') }}" class="card report" style="--i:4">
                 <div class="entry-no">FILE 04</div>
                 <div class="card-top">
@@ -555,12 +579,38 @@
                     <i class="fas fa-arrow-right"></i>
                 </div>
             </a>
+
+            <a href="{{ url_for('daily_tractor_report') }}" class="card report blue" style="--i:5">
+                <div class="entry-no">FILE 05</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-tractor"></i></div>
+                    <div class="card-title">Daily Tractor Report</div>
+                </div>
+                <div class="card-desc">View tractor records, payments, and generate reports with filters.</div>
+                <div class="card-footer">
+                    <span>View report</span>
+                    <i class="fas fa-arrow-right"></i>
+                </div>
+            </a>
+
+            <a href="{{ url_for('sugarcane_transport_report') }}" class="card report purple" style="--i:6">
+                <div class="entry-no">FILE 06</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-truck"></i></div>
+                    <div class="card-title">Sugarcane Transport Report</div>
+                </div>
+                <div class="card-desc">Complete sugarcane transport records with wet weight and charges.</div>
+                <div class="card-footer">
+                    <span>View report</span>
+                    <i class="fas fa-arrow-right"></i>
+                </div>
+            </a>
         </div>
 
         <!-- Data Entry Section -->
         <div class="section-header">
             <h2 class="section-title"><span class="tab-index">II</span> Operations Hub</h2>
-            <span class="count-badge">18</span>
+            <span class="count-badge">19</span>
         </div>
         <div class="grid">
 
@@ -623,7 +673,7 @@
                     <div class="card-icon"><i class="fas fa-shopping-cart"></i></div>
                     <div class="card-title">Fertilizer Purchase</div>
                 </div>
-                <div class="card-desc">Track inward inventory of complex fertilizers and official permits.</div>
+                <div class="card-desc">Track inward inventory of complex fertilizers with bill upload.</div>
                 <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
             </a>
 
@@ -637,18 +687,29 @@
                 <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
             </a>
 
+            <!-- Fertilizer Purchase List -->
+            <a href="{{ url_for('fertilizer_purchase_list') }}" class="card" style="--i:8">
+                <div class="entry-no">REGISTER</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-clipboard-list"></i></div>
+                    <div class="card-title">Fertilizer Register</div>
+                </div>
+                <div class="card-desc">View and filter the master list of all fertilizer purchases with bills.</div>
+                <div class="card-footer"><span>View register</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
             <!-- Medicine Management -->
-            <a href="{{ url_for('medicine_purchase_form') }}" class="card" style="--i:8">
+            <a href="{{ url_for('medicine_purchase_form') }}" class="card" style="--i:9">
                 <div class="entry-no">ENTRY 08</div>
                 <div class="card-top">
                     <div class="card-icon"><i class="fas fa-store"></i></div>
                     <div class="card-title">Medicine Purchase</div>
                 </div>
-                <div class="card-desc">Log inward inventory for specialized agricultural medicines.</div>
+                <div class="card-desc">Log inward inventory for specialized agricultural medicines with bill upload.</div>
                 <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
             </a>
 
-            <a href="{{ url_for('medicine_uses_form') }}" class="card" style="--i:9">
+            <a href="{{ url_for('medicine_uses_form') }}" class="card" style="--i:10">
                 <div class="entry-no">ENTRY 09</div>
                 <div class="card-top">
                     <div class="card-icon"><i class="fas fa-prescription-bottle"></i></div>
@@ -658,31 +719,31 @@
                 <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
             </a>
 
-            <a href="{{ url_for('medicine_purchase_list') }}" class="card" style="--i:10">
+            <a href="{{ url_for('medicine_purchase_list') }}" class="card" style="--i:11">
                 <div class="entry-no">REGISTER</div>
                 <div class="card-top">
                     <div class="card-icon"><i class="fas fa-clipboard-list"></i></div>
                     <div class="card-title">Medicine Register</div>
                 </div>
-                <div class="card-desc">View and filter the master list of all medicine transactions.</div>
+                <div class="card-desc">View and filter the master list of all medicine transactions with bills.</div>
                 <div class="card-footer"><span>View register</span><i class="fas fa-arrow-right"></i></div>
             </a>
 
             <!-- Weedicide Management -->
-            <a href="{{ url_for('weedicide_purchase_form') }}" class="card weedicide" style="--i:11">
+            <a href="{{ url_for('weedicide_purchase_form') }}" class="card weedicide" style="--i:12">
                 <div class="stamp">NEW</div>
-                <div class="entry-no">ENTRY 11</div>
+                <div class="entry-no">ENTRY 10</div>
                 <div class="card-top">
                     <div class="card-icon"><i class="fas fa-box"></i></div>
                     <div class="card-title">Weedicide Purchase</div>
                 </div>
-                <div class="card-desc">Record inward inventory for aggressive weed control agents.</div>
+                <div class="card-desc">Record inward inventory for aggressive weed control agents with bill upload.</div>
                 <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
             </a>
 
-            <a href="{{ url_for('weedicide_uses_form') }}" class="card weedicide" style="--i:12">
+            <a href="{{ url_for('weedicide_uses_form') }}" class="card weedicide" style="--i:13">
                 <div class="stamp">NEW</div>
-                <div class="entry-no">ENTRY 12</div>
+                <div class="entry-no">ENTRY 11</div>
                 <div class="card-top">
                     <div class="card-icon"><i class="fas fa-bottle-droplet"></i></div>
                     <div class="card-title">Weedicide Usage</div>
@@ -691,21 +752,21 @@
                 <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
             </a>
 
-            <a href="{{ url_for('weedicide_purchase_list') }}" class="card weedicide" style="--i:13">
+            <a href="{{ url_for('weedicide_purchase_list') }}" class="card weedicide" style="--i:14">
                 <div class="stamp">NEW</div>
                 <div class="entry-no">REGISTER</div>
                 <div class="card-top">
                     <div class="card-icon"><i class="fas fa-list-ol"></i></div>
                     <div class="card-title">Weedicide Register</div>
                 </div>
-                <div class="card-desc">View and filter the master list of all weedicide transactions.</div>
+                <div class="card-desc">View and filter the master list of all weedicide transactions with bills.</div>
                 <div class="card-footer"><span>View register</span><i class="fas fa-arrow-right"></i></div>
             </a>
 
             <!-- Sold Crop -->
-            <a href="{{ url_for('sold_crop_form') }}" class="card sold-crop" style="--i:14">
+            <a href="{{ url_for('sold_crop_form') }}" class="card sold-crop" style="--i:15">
                 <div class="stamp">NEW</div>
-                <div class="entry-no">ENTRY 14</div>
+                <div class="entry-no">ENTRY 12</div>
                 <div class="card-top">
                     <div class="card-icon"><i class="fas fa-hand-holding-usd"></i></div>
                     <div class="card-title">Sold Crop</div>
@@ -715,9 +776,9 @@
             </a>
 
             <!-- Labour Payment -->
-            <a href="{{ url_for('labour_payment_form') }}" class="card labour" style="--i:15">
+            <a href="{{ url_for('labour_payment_form') }}" class="card labour" style="--i:16">
                 <div class="stamp">NEW</div>
-                <div class="entry-no">ENTRY 15</div>
+                <div class="entry-no">ENTRY 13</div>
                 <div class="card-top">
                     <div class="card-icon"><i class="fas fa-hand-holding-heart"></i></div>
                     <div class="card-title">Labour Payment</div>
@@ -727,9 +788,9 @@
             </a>
 
             <!-- Expenses -->
-            <a href="{{ url_for('expenses_form') }}" class="card expenses" style="--i:16">
+            <a href="{{ url_for('expenses_form') }}" class="card expenses" style="--i:17">
                 <div class="stamp">NEW</div>
-                <div class="entry-no">ENTRY 16</div>
+                <div class="entry-no">ENTRY 14</div>
                 <div class="card-top">
                     <div class="card-icon"><i class="fas fa-coin"></i></div>
                     <div class="card-title">Expenses</div>
@@ -738,25 +799,38 @@
                 <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
             </a>
 
-            <!-- Sugarcane Logistics -->
-            <a href="{{ url_for('sugarcane_form') }}" class="card" style="--i:17">
-                <div class="entry-no">ENTRY 17</div>
+            <!-- Sugarcane Management -->
+            <a href="{{ url_for('sugarcane_form') }}" class="card sugarcane" style="--i:18">
+                <div class="stamp">NEW</div>
+                <div class="entry-no">ENTRY 15</div>
                 <div class="card-top">
-                    <div class="card-icon"><i class="fas fa-file-invoice"></i></div>
+                    <div class="card-icon"><i class="fas fa-cane"></i></div>
                     <div class="card-title">Sugarcane Entry</div>
                 </div>
-                <div class="card-desc">Log standard sugarcane harvests, weights, and mill dispatches.</div>
+                <div class="card-desc">Log standard sugarcane harvests, weights, and mill dispatches with receipt upload.</div>
                 <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
             </a>
 
-            <a href="{{ url_for('sugarcane_transport_form') }}" class="card" style="--i:18">
-                <div class="entry-no">ENTRY 18</div>
+            <a href="{{ url_for('sugarcane_transport_form') }}" class="card transport" style="--i:19">
+                <div class="entry-no">ENTRY 16</div>
                 <div class="card-top">
                     <div class="card-icon"><i class="fas fa-truck"></i></div>
                     <div class="card-title">Sugarcane Transport</div>
                 </div>
                 <div class="card-desc">Record logistics, fleet tracking, and transport charges.</div>
                 <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <!-- Sugarcane List -->
+            <a href="{{ url_for('sugarcane_list') }}" class="card sugarcane" style="--i:20">
+                <div class="stamp">NEW</div>
+                <div class="entry-no">REGISTER</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-list-ol"></i></div>
+                    <div class="card-title">Sugarcane Register</div>
+                </div>
+                <div class="card-desc">View and filter the master list of all sugarcane entries with receipts.</div>
+                <div class="card-footer"><span>View register</span><i class="fas fa-arrow-right"></i></div>
             </a>
         </div>
 

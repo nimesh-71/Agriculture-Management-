@@ -20,13 +20,93 @@
             border-radius: 12px;
             box-shadow: 0 4px 20px rgba(0,0,0,0.08);
         }
-        h1 {
-            color: #2E7D32;
-            border-bottom: 3px solid #4CAF50;
-            padding-bottom: 15px;
-            margin-top: 0;
-            font-size: 28px;
+
+        /* ================= NEW HEADER ================= */
+        .page-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            padding-bottom: 18px;
+            border-bottom: 2px solid #e0e0e0;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
         }
+
+        .page-header .header-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .page-header .header-icon {
+            width: 56px;
+            height: 56px;
+            background: #4a7c4e;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: 0 4px 10px rgba(74, 124, 78, 0.25);
+        }
+
+        .page-header .header-icon svg {
+            width: 30px;
+            height: 30px;
+            fill: #ffffff;
+        }
+
+        .page-header .header-text .header-title {
+            font-size: 26px;
+            font-weight: 700;
+            color: #1a1a1a;
+            letter-spacing: -0.3px;
+            line-height: 1.1;
+            margin: 0;
+        }
+
+        .page-header .header-text .header-subtitle {
+            font-size: 13px;
+            color: #5a5a5a;
+            margin-top: 4px;
+            font-weight: 500;
+        }
+
+        /* Dashboard pill button on the right */
+        .btn-dashboard-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 22px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #1f2d24;
+            background: #e3ecf9;
+            border: 1px solid #d4e0f2;
+            border-radius: 999px;
+            text-decoration: none;
+            transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
+            white-space: nowrap;
+        }
+
+        .btn-dashboard-pill:hover {
+            background: #d4e0f2;
+            box-shadow: 0 3px 10px rgba(31, 45, 36, 0.08);
+        }
+
+        .btn-dashboard-pill:active {
+            transform: translateY(1px);
+        }
+
+        .btn-dashboard-pill svg {
+            width: 16px;
+            height: 16px;
+            fill: #1f2d24;
+        }
+
+        /* ============================================= */
+
         h2 {
             color: #2E7D32;
             margin-top: 30px;
@@ -107,11 +187,21 @@
             transform: translateY(-2px);
             box-shadow: 0 4px 12px rgba(244, 67, 54, 0.3);
         }
+        .btn-dashboard {
+            background: #607D8B;
+            color: white;
+        }
+        .btn-dashboard:hover {
+            background: #455A64;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(96, 125, 139, 0.3);
+        }
         .actions {
             display: flex;
             gap: 10px;
             flex-wrap: wrap;
             margin: 20px 0;
+            align-items: center;
         }
         .flash-messages {
             margin: 15px 0;
@@ -270,6 +360,13 @@
             .container {
                 padding: 15px;
             }
+            .page-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .btn-dashboard-pill {
+                align-self: flex-start;
+            }
             .actions {
                 flex-direction: column;
             }
@@ -291,8 +388,30 @@
 </head>
 <body>
     <div class="container">
-        <h1>🌾 Sugarcane Report</h1>
-        
+
+        <!-- ================= NEW HEADER ================= -->
+        <div class="page-header">
+            <div class="header-left">
+                <div class="header-icon">
+                    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M4 4h16v2H4V4zm0 4h16v2H4V8zm0 4h12v2H4v-2zm0 4h16v2H4v-2z"/>
+                    </svg>
+                </div>
+                <div class="header-text">
+                    <div class="header-title">Sugarcane Report</div>
+                    <div class="header-subtitle">View sugarcane transactions, expenses, and farmer final share</div>
+                </div>
+            </div>
+
+            <a href="{{ url_for('home') }}" class="btn-dashboard-pill">
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+                </svg>
+                Dashboard
+            </a>
+        </div>
+        <!-- ============================================== -->
+
         <!-- Flash Messages -->
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
@@ -329,7 +448,7 @@
         {% if selected_farmer %}
             <div class="report-section">
                 <h2>Report for: {{ selected_farmer }}</h2>
-                
+
                 <!-- Summary Cards -->
                 <div class="summary-grid">
                     <div class="summary-item">

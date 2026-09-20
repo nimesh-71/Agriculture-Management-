@@ -5,64 +5,348 @@
 {% block subheader %}Record thresher operations with timing and rates{% endblock %}
 
 {% block content %}
-<form action="/insert/threshar" method="POST">
-    <div class="form-row">
-        <div class="form-group">
-            <label for="sdate">📅 Operation Date:</label>
-            <input type="date" id="sdate" name="sdate" required>
+<style>
+    :root {
+        --paper: #EBE3CC;
+        --paper-dark: #E1D7B9;
+        --card: #FBF8EE;
+        --ink: #26301E;
+        --ink-soft: #5B6350;
+        --ink-faint: #8C9078;
+        --green: #3F6B33;
+        --green-deep: #294A20;
+        --gold: #B9860F;
+        --gold-light: #D9A63A;
+        --rust: #9C4529;
+        --teal: #00897B;
+        --orange: #E65100;
+        --blue: #2563eb;
+        --purple: #7c3aed;
+        --rule: #C7BC94;
+        --rule-soft: #D9D0AE;
+        --shadow-sm: 0 2px 8px rgba(38, 48, 30, 0.08);
+        --shadow-card: 0 10px 24px -8px rgba(38, 48, 30, 0.18), 0 2px 6px rgba(38, 48, 30, 0.06);
+        --shadow-card-hover: 0 22px 40px -12px rgba(38, 48, 30, 0.26), 0 6px 14px rgba(38, 48, 30, 0.1);
+        --radius-sm: 6px;
+        --radius-md: 10px;
+    }
+
+    .form-container {
+        background: var(--card);
+        border: 1px solid var(--rule);
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-card);
+        padding: 32px 32px 28px;
+        position: relative;
+        overflow: hidden;
+        animation: fadeInUp 0.7s ease-out;
+    }
+
+    .form-container::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 14px;
+        background-image: linear-gradient(var(--rule) 50%, transparent 50%);
+        background-size: 100% 12px;
+        background-repeat: repeat-y;
+        opacity: 0.6;
+    }
+
+    @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(16px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .form-header-custom {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 28px;
+        padding-bottom: 16px;
+        border-bottom: 2px solid var(--ink);
+    }
+
+    .form-header-custom .icon-wrapper {
+        width: 48px;
+        height: 48px;
+        background: var(--green);
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 20px;
+        flex-shrink: 0;
+        box-shadow: 0 4px 12px rgba(63, 107, 51, 0.2);
+    }
+
+    .form-header-custom h2 {
+        font-family: 'Fraunces', serif;
+        font-size: 24px;
+        font-weight: 600;
+        color: var(--ink);
+        margin: 0;
+    }
+
+    .form-header-custom .sub {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 13px;
+        color: var(--ink-soft);
+        font-weight: 500;
+    }
+
+    .form-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        margin-bottom: 16px;
+    }
+
+    .form-group {
+        margin-bottom: 6px;
+    }
+
+    .form-group label {
+        display: block;
+        font-weight: 600;
+        font-size: 13px;
+        color: var(--ink);
+        margin-bottom: 6px;
+        letter-spacing: 0.3px;
+    }
+
+    .form-group label .required {
+        color: #ef4444;
+        margin-left: 2px;
+    }
+
+    .form-group input,
+    .form-group select {
+        width: 100%;
+        padding: 10px 14px;
+        border: 2px solid var(--rule);
+        border-radius: var(--radius-sm);
+        font-size: 14px;
+        font-family: 'Inter', sans-serif;
+        transition: all 0.3s ease;
+        background: white;
+        color: var(--ink);
+    }
+
+    .form-group input:focus,
+    .form-group select:focus {
+        outline: none;
+        border-color: var(--purple);
+        box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.08);
+        transform: translateY(-1px);
+    }
+
+    .form-group input:hover,
+    .form-group select:hover {
+        border-color: var(--purple);
+    }
+
+    .form-group input::placeholder {
+        color: var(--ink-faint);
+        opacity: 0.7;
+    }
+
+    .form-group select {
+        appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%235B6350' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 14px center;
+        padding-right: 40px;
+        cursor: pointer;
+    }
+
+    .form-group select:focus {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%237c3aed' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    }
+
+    .submit-btn {
+        background: var(--green);
+        color: white;
+        border: none;
+        padding: 14px 32px;
+        border-radius: var(--radius-sm);
+        font-size: 16px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        width: 100%;
+        margin-top: 10px;
+        font-family: 'Inter', sans-serif;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+    }
+
+    .submit-btn:hover {
+        background: var(--green-deep);
+        transform: translateY(-3px);
+        box-shadow: 0 8px 25px rgba(63, 107, 51, 0.3);
+    }
+
+    .submit-btn:active {
+        transform: translateY(0px);
+    }
+
+    .back-btn {
+        display: inline-block;
+        margin-top: 18px;
+        padding: 8px 20px;
+        color: var(--ink-soft);
+        text-decoration: none;
+        font-weight: 500;
+        font-size: 14px;
+        transition: all 0.3s ease;
+        border: 1px solid var(--rule);
+        border-radius: var(--radius-sm);
+        background: white;
+    }
+
+    .back-btn:hover {
+        background: var(--paper);
+        transform: translateX(-4px);
+        border-color: var(--green);
+        color: var(--green);
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+        .form-container {
+            padding: 20px 18px 20px;
+        }
+        .form-row {
+            grid-template-columns: 1fr;
+            gap: 12px;
+        }
+        .form-header-custom {
+            flex-wrap: wrap;
+        }
+        .form-header-custom h2 {
+            font-size: 20px;
+        }
+        .submit-btn {
+            padding: 12px 20px;
+            font-size: 14px;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .form-container {
+            padding: 16px 14px;
+        }
+        .form-header-custom .icon-wrapper {
+            width: 40px;
+            height: 40px;
+            font-size: 16px;
+        }
+        .form-header-custom h2 {
+            font-size: 17px;
+        }
+        .form-group input,
+        .form-group select {
+            padding: 8px 12px;
+            font-size: 13px;
+        }
+    }
+
+    /* Print styles */
+    @media print {
+        .form-container {
+            box-shadow: none !important;
+            border: 1px solid #ccc;
+        }
+        .submit-btn,
+        .back-btn {
+            display: none !important;
+        }
+    }
+</style>
+
+<div class="form-container">
+    <!-- Form Header -->
+    <div class="form-header-custom">
+        <div class="icon-wrapper">
+            <i class="fas fa-cogs"></i>
         </div>
-        
+        <div>
+            <h2>Thresher Operation Entry</h2>
+            <div class="sub">Record thresher operations with timing and rates</div>
+        </div>
+    </div>
+
+    <form action="/insert/threshar" method="POST">
+        <!-- Date & Batayidar -->
+        <div class="form-row">
+            <div class="form-group">
+                <label for="sdate">📅 Operation Date <span class="required">*</span></label>
+                <input type="date" id="sdate" name="sdate" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="name_batayidar">👤 Batayidar Name <span class="required">*</span></label>
+                <select id="name_batayidar" name="name_batayidar" required>
+                    <option value="" disabled selected>— Select Batayidar —</option>
+                    {% for n in names %}
+                    <option value="{{ n }}">{{ n }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <!-- Crop -->
         <div class="form-group">
-            <label for="name_batayidar">👤 Batayidar Name:</label>
-            <select id="name_batayidar" name="name_batayidar" required>
-                <option value="" disabled selected>— Select Batayidar —</option>
-                {% for n in names %}
-                <option value="{{ n }}">{{ n }}</option>
+            <label for="crop">🌱 Crop <span class="required">*</span></label>
+            <select id="crop" name="crop" required>
+                <option value="" disabled selected>— Select Crop —</option>
+                {% for c in crops %}
+                <option value="{{ c }}">{{ c }}</option>
                 {% endfor %}
             </select>
         </div>
-    </div>
-    
-    <div class="form-group">
-        <label for="crop">🌱 Crop:</label>
-        <select id="crop" name="crop" required>
-            <option value="" disabled selected>— Select Crop —</option>
-            {% for c in crops %}
-            <option value="{{ c }}">{{ c }}</option>
-            {% endfor %}
-        </select>
-    </div>
-    
-    <div class="form-row">
-        <div class="form-group">
-            <label for="start_time">⏰ Start Time:</label>
-            <input type="time" id="start_time" name="start_time" required>
-        </div>
-        
-        <div class="form-group">
-            <label for="stop_time">⏹️ Stop Time:</label>
-            <input type="time" id="stop_time" name="stop_time" required>
-        </div>
-    </div>
-    
-    <div class="form-row">
-        <div class="form-group">
-            <label for="rate">💰 Rate (per hour/unit):</label>
-            <input type="number" id="rate" name="rate" step="0.01" min="0" required placeholder="Enter threshing rate">
-        </div>
-        
-        <div class="form-group">
-            <label for="reason">📝 Operation Reason:</label>
-            <input type="text" id="reason" name="reason" required placeholder="Enter operation reason/remarks">
-        </div>
-    </div>
-    
-    <button type="submit" class="submit-btn">
-        <span>💾 Save Thresher Operation</span>
-    </button>
-</form>
 
-<a href="/" class="back-btn">← Back to Main Menu</a>
+        <!-- Start & Stop Time -->
+        <div class="form-row">
+            <div class="form-group">
+                <label for="start_time">⏰ Start Time <span class="required">*</span></label>
+                <input type="time" id="start_time" name="start_time" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="stop_time">⏹️ Stop Time <span class="required">*</span></label>
+                <input type="time" id="stop_time" name="stop_time" required>
+            </div>
+        </div>
+
+        <!-- Rate & Reason -->
+        <div class="form-row">
+            <div class="form-group">
+                <label for="rate">💰 Rate (per hour/unit) <span class="required">*</span></label>
+                <input type="number" id="rate" name="rate" step="0.01" min="0" required placeholder="Enter threshing rate">
+            </div>
+            
+            <div class="form-group">
+                <label for="reason">📝 Operation Reason <span class="required">*</span></label>
+                <input type="text" id="reason" name="reason" required placeholder="Enter operation reason/remarks">
+            </div>
+        </div>
+
+        <button type="submit" class="submit-btn">
+            <i class="fas fa-save"></i> Save Thresher Operation
+        </button>
+    </form>
+
+    <a href="/" class="back-btn">
+        <i class="fas fa-arrow-left"></i> Back to Main Menu
+    </a>
+</div>
 
 <script>
     (function() {

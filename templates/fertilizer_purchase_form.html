@@ -1,44 +1,831 @@
-{% extends "base.html" %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fertilizer Purchase</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --paper: #EBE3CC;
+            --card: #FBF8EE;
+            --ink: #26301E;
+            --ink-soft: #5B6350;
+            --green: #3F6B33;
+            --purple: #7c3aed;
+            --rule: #C7BC94;
+            --radius: 8px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--paper);
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+        .container {
+            max-width: 900px;
+            width: 100%;
+            background: var(--card);
+            border: 1px solid var(--rule);
+            border-radius: 12px;
+            padding: 20px 24px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+        }
 
-{% block title %}Fertilizer Purchase - Agriculture System{% endblock %}
-{% block header %}Fertilizer Purchase Entry{% endblock %}
-{% block subheader %}Record fertilizer purchase details{% endblock %}
+        /* Header */
+        .header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid var(--ink);
+        }
+        .header .icon {
+            width: 36px;
+            height: 36px;
+            background: var(--green);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+        .header h1 { font-size: 18px; font-weight: 700; color: var(--ink); }
+        .header .sub { font-size: 11px; color: var(--ink-soft); font-weight: 500; }
+        .header .back {
+            margin-left: auto;
+            font-size: 12px;
+            color: var(--ink-soft);
+            text-decoration: none;
+            padding: 4px 12px;
+            background: #f1f5f9;
+            border-radius: 999px;
+            font-weight: 600;
+        }
+        .header .back:hover { background: #e2e8f0; }
 
-{% block content %}
-<form action="/insert/fertilizer_purchase" method="POST">
-    <div class="form-row">
-        <div class="form-group">
-            <label for="i_date">Purchase Date:</label>
-            <input type="date" id="i_date" name="i_date" required>
+        /* Common Fields */
+        .common-fields {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            background: var(--paper);
+            padding: 10px 14px;
+            border-radius: var(--radius);
+            border: 1px solid var(--rule);
+            margin-bottom: 14px;
+        }
+        .common-fields .field label {
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--ink-soft);
+            display: block;
+            margin-bottom: 2px;
+        }
+        .common-fields .field input,
+        .common-fields .field select {
+            width: 100%;
+            padding: 5px 8px;
+            border: 2px solid var(--rule);
+            border-radius: 6px;
+            font-size: 12px;
+            font-family: 'Inter', sans-serif;
+            background: #fff;
+            transition: 0.3s;
+        }
+        .common-fields .field input:focus,
+        .common-fields .field select:focus {
+            outline: none;
+            border-color: var(--purple);
+        }
+        .common-fields .field input[type="file"] {
+            padding: 4px 6px;
+            font-size: 11px;
+        }
+
+        .file-info {
+            font-size: 9px;
+            color: var(--ink-soft);
+            margin-top: 2px;
+        }
+
+        /* Product Rows */
+        .product-row {
+            background: var(--paper);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius);
+            padding: 10px 14px;
+            margin-bottom: 8px;
+            position: relative;
+        }
+        .product-row .row-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+            padding-bottom: 4px;
+            border-bottom: 1px dashed var(--rule);
+        }
+        .product-row .row-head .num {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--ink-soft);
+        }
+        .product-row .row-head .num span { color: var(--purple); }
+        .product-row .row-head .remove {
+            background: none;
+            border: none;
+            color: #ef4444;
+            cursor: pointer;
+            font-size: 13px;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+        .product-row .row-head .remove:hover { background: #fee2e2; }
+
+        .product-row .grid {
+            display: grid;
+            grid-template-columns: 1fr 0.7fr 0.7fr 0.8fr;
+            gap: 8px;
+        }
+        .product-row .grid .field label {
+            font-size: 9px;
+            font-weight: 600;
+            color: var(--ink-soft);
+            display: block;
+            margin-bottom: 2px;
+        }
+        .product-row .grid .field input,
+        .product-row .grid .field select {
+            width: 100%;
+            padding: 4px 6px;
+            border: 2px solid var(--rule);
+            border-radius: 4px;
+            font-size: 11px;
+            font-family: 'Inter', sans-serif;
+            background: #fff;
+            transition: 0.3s;
+        }
+        .product-row .grid .field input:focus,
+        .product-row .grid .field select:focus {
+            outline: none;
+            border-color: var(--purple);
+        }
+        .product-row .grid .field select { padding-right: 20px; }
+
+        .product-row .auto-display {
+            margin-top: 6px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .product-row .auto-display .item {
+            padding: 4px 10px;
+            background: #e8f5e9;
+            border-radius: 4px;
+            border: 1px solid var(--green);
+            font-weight: 700;
+            font-size: 13px;
+            color: var(--green);
+            text-align: center;
+            font-family: 'Inter', sans-serif;
+        }
+        .product-row .auto-display .item .label {
+            font-weight: 400;
+            font-size: 9px;
+            color: var(--ink-soft);
+            display: block;
+        }
+
+        .product-row .auto-display .item .bag-info {
+            font-size: 9px;
+            color: var(--ink-soft);
+            font-weight: 400;
+        }
+
+        .btn-add {
+            width: 100%;
+            padding: 6px;
+            background: #fff;
+            border: 2px dashed var(--rule);
+            border-radius: var(--radius);
+            font-weight: 600;
+            font-size: 12px;
+            color: var(--ink-soft);
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            margin-top: 4px;
+            transition: 0.3s;
+        }
+        .btn-add:hover { border-color: var(--purple); color: var(--purple); }
+
+        .total-bar {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 14px;
+            background: #e8f5e9;
+            border-radius: var(--radius);
+            margin: 10px 0;
+            border: 1px solid var(--green);
+            font-weight: 700;
+            font-size: 13px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 2px solid var(--rule-soft);
+        }
+        .actions .btn {
+            padding: 8px 20px;
+            border: none;
+            border-radius: var(--radius);
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            flex: 1;
+            transition: 0.3s;
+        }
+        .actions .btn-primary {
+            background: var(--purple);
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(124,58,237,0.3);
+        }
+        .actions .btn-primary:hover { transform: translateY(-2px); }
+        .actions .btn-secondary {
+            background: #f1f5f9;
+            color: var(--ink-soft);
+        }
+        .actions .btn-secondary:hover { background: #e2e8f0; }
+
+        /* Bill Preview */
+        .bill-preview {
+            margin-top: 6px;
+            padding: 6px 10px;
+            background: #fff3e0;
+            border-radius: 4px;
+            border: 1px solid #ffcc80;
+            display: none;
+            font-size: 12px;
+            align-items: center;
+            gap: 8px;
+        }
+        .bill-preview.show { display: flex; }
+        .bill-preview .file-name { font-weight: 600; color: #e65100; }
+        .bill-preview .file-size { color: var(--ink-soft); font-size: 10px; }
+        .bill-preview .remove-file {
+            background: none;
+            border: none;
+            color: #ef4444;
+            cursor: pointer;
+            font-size: 14px;
+            margin-left: auto;
+            padding: 0 4px;
+        }
+
+        /* Alerts */
+        .alert-container {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            z-index: 9999;
+            max-width: 350px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .alert {
+            padding: 10px 14px;
+            border-radius: var(--radius);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 500;
+            font-size: 12px;
+            border-left: 4px solid;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+            animation: slideIn 0.4s ease-out;
+            backdrop-filter: blur(8px);
+        }
+        .alert-success { background: rgba(240,253,244,0.95); border-color: var(--green); color: var(--green); }
+        .alert-error { background: rgba(254,242,242,0.95); border-color: #ef4444; color: #991b1b; }
+        .alert .close { background: none; border: none; font-size: 14px; cursor: pointer; color: inherit; opacity: 0.5; padding: 0 4px; }
+        .alert .close:hover { opacity: 1; }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(50px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .link-row {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 12px;
+            font-size: 13px;
+        }
+        .link-row a {
+            color: var(--purple);
+            text-decoration: none;
+            font-weight: 500;
+        }
+        .link-row a:hover { text-decoration: underline; }
+
+        /* Bag capacity indicator */
+        .bag-capacity-indicator {
+            display: inline-block;
+            font-size: 9px;
+            padding: 1px 8px;
+            border-radius: 999px;
+            background: #fff3e0;
+            color: #e65100;
+            font-weight: 600;
+            margin-left: 4px;
+        }
+
+        @media (max-width: 700px) {
+            .container { padding: 14px 16px; }
+            .common-fields { grid-template-columns: 1fr 1fr; }
+            .product-row .grid { grid-template-columns: 1fr 1fr; }
+            .product-row .auto-display { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 500px) {
+            body { padding: 10px; }
+            .container { padding: 10px; }
+            .common-fields { grid-template-columns: 1fr; }
+            .product-row .grid { grid-template-columns: 1fr; }
+            .actions { flex-direction: column; }
+            .header h1 { font-size: 16px; }
+            .total-bar { flex-direction: column; align-items: center; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Alerts -->
+    <div class="alert-container" id="alertContainer">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">
+                        <i class="fas fa-{% if category == 'success' %}check-circle{% else %}exclamation-circle{% endif %}"></i>
+                        {{ message }}
+                        <button class="close" onclick="this.parentElement.remove()">&times;</button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <div class="container">
+
+        <!-- Header -->
+        <div class="header">
+            <div class="icon"><i class="fas fa-tractor"></i></div>
+            <div>
+                <h1>Fertilizer Purchase</h1>
+                <div class="sub">Record fertilizer purchases with bill upload</div>
+            </div>
+            <a href="{{ url_for('home') }}" class="back"><i class="fas fa-home"></i> Home</a>
         </div>
-        
-        <div class="form-group">
-            <label for="permit_no">Permit Number:</label>
-            <input type="text" id="permit_no" name="permit_no" required placeholder="Enter permit number">
+
+        <form method="POST" action="{{ url_for('insert_fertilizer_purchase') }}" enctype="multipart/form-data" id="form">
+
+            <!-- Common Fields -->
+            <div class="common-fields">
+                <div class="field">
+                    <label>Date <span style="color:#ef4444;">*</span></label>
+                    <input type="date" name="i_date" id="i_date" value="{{ request.form.get('i_date', datetime.now().strftime('%Y-%m-%d')) }}" required>
+                </div>
+                <div class="field">
+                    <label>Permit No. <span style="color:#ef4444;">*</span></label>
+                    <input type="text" name="permit_no" id="permit_no" placeholder="Enter permit number" required value="{{ request.form.get('permit_no', '') }}">
+                </div>
+                <div class="field">
+                    <label>Bill/Photo <span style="font-weight:400;color:var(--ink-soft);">(optional)</span></label>
+                    <input type="file" name="bill_file" accept=".pdf,.jpg,.jpeg,.png" onchange="previewBill(this)">
+                    <div class="file-info"><i class="fas fa-info-circle"></i> PDF, JPG, JPEG, PNG (max 5MB)</div>
+                    <div class="bill-preview" id="bill_preview">
+                        <i class="fas fa-file-pdf" style="color:#e65100;"></i>
+                        <span class="file-name" id="file_name"></span>
+                        <span class="file-size" id="file_size"></span>
+                        <button type="button" class="remove-file" onclick="removeBill()">&times;</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Products -->
+            <div id="productRows">
+                <div class="product-row" data-row="1">
+                    <div class="row-head">
+                        <span class="num">Product #<span>1</span></span>
+                        <button type="button" class="remove" onclick="removeRow(this)"><i class="fas fa-times"></i></button>
+                    </div>
+                    <div class="grid">
+                        <div class="field">
+                            <label>Product <span style="color:#ef4444;">*</span></label>
+                            <input type="text" name="product_name_1" id="product_name_1" placeholder="e.g., UREA, DAP" required oninput="checkBagCapacity(1); calcAll(1)">
+                            <div class="bag-capacity-indicator" id="bag_capacity_indicator_1">50 KG/bag</div>
+                        </div>
+                        <div class="field">
+                            <label>Qty <span style="color:#ef4444;">*</span></label>
+                            <input type="number" name="qty_1" id="qty_1" step="0.01" placeholder="0.00" required oninput="calcAll(1)">
+                        </div>
+                        <div class="field">
+                            <label>Unit <span style="color:#ef4444;">*</span></label>
+                            <select name="unit_1" id="unit_1" required onchange="calcAll(1)">
+                                <option value="KG">KG</option>
+                                <option value="bag">Bag</option>
+                                <option value="L">L</option>
+                                <option value="ml">ml</option>
+                                <option value="g">g</option>
+                                <option value="ton">Ton</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Rate (₹) <span style="color:#ef4444;">*</span></label>
+                            <input type="number" name="rate_1" id="rate_1" step="0.01" placeholder="0.00" required oninput="calcAll(1)">
+                        </div>
+                    </div>
+                    <div class="auto-display">
+                        <div class="item">
+                            <span class="label">Total KG</span>
+                            <span id="total_kg_display_1">0.00</span>
+                            <input type="hidden" id="total_kg_1" name="total_kg_1" value="0">
+                            <span class="bag-info" id="bag_info_1"></span>
+                        </div>
+                        <div class="item">
+                            <span class="label">Amount (₹)</span>
+                            <span id="amount_display_1">0.00</span>
+                            <input type="hidden" id="amount_1" name="amount_1" value="0">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <button type="button" class="btn-add" onclick="addRow()">
+                <i class="fas fa-plus-circle"></i> Add Product
+            </button>
+
+            <!-- Total Summary -->
+            <div class="total-bar">
+                <span>💰 Total: <span id="totalAmt">₹ 0.00</span></span>
+                <span>📦 Total KG: <span id="totalKg">0.00</span></span>
+                <span>📋 Items: <span id="totalItems">0</span></span>
+            </div>
+
+            <div class="actions">
+                <button type="submit" class="btn btn-primary" id="submitBtn">
+                    <i class="fas fa-save"></i> Save
+                </button>
+                <button type="reset" class="btn btn-secondary" onclick="resetForm()">
+                    <i class="fas fa-undo"></i> Reset
+                </button>
+            </div>
+        </form>
+
+        <div class="link-row">
+            <a href="{{ url_for('fertilizer_purchase_list') }}"><i class="fas fa-list"></i> View All Purchases</a>
         </div>
     </div>
-    
-    <div class="form-group">
-        <label for="product_name">Product Name:</label>
-        <input type="text" id="product_name" name="product_name" required placeholder="Enter fertilizer name">
-    </div>
-    
-    <div class="form-row">
-        <div class="form-group">
-            <label for="qty">Quantity:</label>
-            <input type="number" id="qty" name="qty" step="0.01" min="0" required placeholder="Enter quantity">
-        </div>
-        
-        <div class="form-group">
-            <label for="price">Rate (per unit):</label>
-            <input type="number" id="price" name="price" step="0.01" min="0" required placeholder="Enter rate">
-        </div>
-    </div>
-    
-    <button type="submit" class="submit-btn">
-        <span>Save Fertilizer Purchase</span>
-    </button>
-</form>
 
-<a href="/" class="back-btn">← Back to Main Menu</a>
-{% endblock %}
+    <script>
+        var rowCount = 1;
+
+        // ============================================
+        // BAG CAPACITY DETECTION
+        // ============================================
+        function getBagCapacity(productName) {
+            if (!productName) return 50.0;
+            var lower = productName.toLowerCase();
+            if (lower.includes('urea') || lower.includes('uriya')) {
+                return 45.0;
+            }
+            return 50.0;
+        }
+
+        function checkBagCapacity(rowNum) {
+            var productName = document.getElementById('product_name_' + rowNum)?.value || '';
+            var capacity = getBagCapacity(productName);
+            var indicator = document.getElementById('bag_capacity_indicator_' + rowNum);
+            if (indicator) {
+                indicator.textContent = capacity + ' KG/bag';
+                if (capacity === 45.0) {
+                    indicator.style.background = '#fff3e0';
+                    indicator.style.color = '#e65100';
+                } else {
+                    indicator.style.background = '#e8f5e9';
+                    indicator.style.color = '#2e7d32';
+                }
+            }
+            return capacity;
+        }
+
+        // ============================================
+        // CORE CALCULATION FUNCTION
+        // ============================================
+        function calcAll(rowNum) {
+            var productName = document.getElementById('product_name_' + rowNum)?.value || '';
+            var qty = parseFloat(document.getElementById('qty_' + rowNum)?.value) || 0;
+            var rate = parseFloat(document.getElementById('rate_' + rowNum)?.value) || 0;
+            var unit = document.getElementById('unit_' + rowNum)?.value || 'KG';
+
+            // Get bag capacity
+            var bagCapacity = getBagCapacity(productName);
+            var totalKg = 0;
+
+            // Calculate Total KG based on unit
+            if (unit === 'bag') {
+                totalKg = qty * bagCapacity;
+            } else if (unit === 'g') {
+                totalKg = qty / 1000;
+            } else if (unit === 'mg') {
+                totalKg = qty / 1000000;
+            } else if (unit === 'ml') {
+                totalKg = qty / 1000;
+            } else if (unit === 'L') {
+                totalKg = qty;
+            } else if (unit === 'ton') {
+                totalKg = qty * 1000;
+            } else {
+                totalKg = qty; // KG or others
+            }
+
+            // Calculate Amount
+            var amount = qty * rate;
+
+            var totalKgDisplay = document.getElementById('total_kg_display_' + rowNum);
+            var amountDisplay = document.getElementById('amount_display_' + rowNum);
+            var totalKgHidden = document.getElementById('total_kg_' + rowNum);
+            var amountHidden = document.getElementById('amount_' + rowNum);
+            var bagInfo = document.getElementById('bag_info_' + rowNum);
+
+            if (totalKgDisplay) totalKgDisplay.textContent = totalKg.toFixed(2);
+            if (amountDisplay) amountDisplay.textContent = amount.toFixed(2);
+            if (totalKgHidden) totalKgHidden.value = totalKg.toFixed(2);
+            if (amountHidden) amountHidden.value = amount.toFixed(2);
+
+            // Show bag info if unit is bag
+            if (bagInfo) {
+                if (unit === 'bag') {
+                    bagInfo.textContent = '✓ ' + bagCapacity + ' KG/bag';
+                    bagInfo.style.color = '#2e7d32';
+                } else {
+                    bagInfo.textContent = '';
+                }
+            }
+
+            // Update bag capacity indicator
+            checkBagCapacity(rowNum);
+
+            updateTotals();
+        }
+
+        function addRow() {
+            rowCount++;
+            var container = document.getElementById('productRows');
+            var first = container.querySelector('.product-row');
+            var clone = first.cloneNode(true);
+            var num = rowCount;
+
+            clone.dataset.row = num;
+            clone.querySelector('.row-head .num span').textContent = num;
+
+            // Update all input names and IDs
+            clone.querySelectorAll('[name]').forEach(el => {
+                var oldName = el.name;
+                var newName = oldName.replace(/_\d+$/, '_' + num);
+                el.name = newName;
+                el.id = newName;
+                if (el.type !== 'hidden' && el.type !== 'file') {
+                    el.value = '';
+                    el.setAttribute('oninput', 'calcAll(' + num + '); checkBagCapacity(' + num + ')');
+                    el.setAttribute('onchange', 'calcAll(' + num + '); checkBagCapacity(' + num + ')');
+                }
+            });
+
+            // Update select elements
+            clone.querySelectorAll('select').forEach(el => {
+                var oldName = el.name;
+                var newName = oldName.replace(/_\d+$/, '_' + num);
+                el.name = newName;
+                el.id = newName;
+                el.selectedIndex = 0;
+                el.setAttribute('onchange', 'calcAll(' + num + '); checkBagCapacity(' + num + ')');
+            });
+
+            // Update display elements
+            var totalKgDisplay = clone.querySelector('[id^="total_kg_display_"]');
+            if (totalKgDisplay) {
+                totalKgDisplay.id = 'total_kg_display_' + num;
+                totalKgDisplay.textContent = '0.00';
+            }
+            var amountDisplay = clone.querySelector('[id^="amount_display_"]');
+            if (amountDisplay) {
+                amountDisplay.id = 'amount_display_' + num;
+                amountDisplay.textContent = '0.00';
+            }
+            var totalKgHidden = clone.querySelector('[id^="total_kg_"]');
+            if (totalKgHidden) {
+                totalKgHidden.id = 'total_kg_' + num;
+                totalKgHidden.value = '0';
+            }
+            var amountHidden = clone.querySelector('[id^="amount_"]');
+            if (amountHidden) {
+                amountHidden.id = 'amount_' + num;
+                amountHidden.value = '0';
+            }
+            var bagInfo = clone.querySelector('[id^="bag_info_"]');
+            if (bagInfo) {
+                bagInfo.id = 'bag_info_' + num;
+                bagInfo.textContent = '';
+            }
+            var bagCapacityIndicator = clone.querySelector('[id^="bag_capacity_indicator_"]');
+            if (bagCapacityIndicator) {
+                bagCapacityIndicator.id = 'bag_capacity_indicator_' + num;
+                bagCapacityIndicator.textContent = '50 KG/bag';
+            }
+
+            container.appendChild(clone);
+            updateCount();
+
+            // Auto-calculate for new row
+            checkBagCapacity(num);
+            calcAll(num);
+        }
+
+        function removeRow(btn) {
+            var rows = document.querySelectorAll('.product-row');
+            if (rows.length <= 1) {
+                var row = btn.closest('.product-row');
+                row.style.border = '2px solid #ef4444';
+                row.style.background = '#fef2f2';
+                setTimeout(() => {
+                    row.style.border = '';
+                    row.style.background = '';
+                }, 1500);
+                return;
+            }
+            btn.closest('.product-row').remove();
+            renumberRows();
+            updateTotals();
+        }
+
+        function renumberRows() {
+            document.querySelectorAll('.product-row').forEach((row, i) => {
+                var num = i + 1;
+                row.dataset.row = num;
+                row.querySelector('.row-head .num span').textContent = num;
+
+                row.querySelectorAll('[name]').forEach(el => {
+                    var oldName = el.name;
+                    if (oldName) {
+                        var newName = oldName.replace(/_\d+$/, '_' + num);
+                        el.name = newName;
+                        el.id = newName;
+                        el.setAttribute('oninput', 'calcAll(' + num + '); checkBagCapacity(' + num + ')');
+                        el.setAttribute('onchange', 'calcAll(' + num + '); checkBagCapacity(' + num + ')');
+                    }
+                });
+
+                row.querySelectorAll('select').forEach(el => {
+                    var oldName = el.name;
+                    if (oldName) {
+                        var newName = oldName.replace(/_\d+$/, '_' + num);
+                        el.name = newName;
+                        el.id = newName;
+                        el.setAttribute('onchange', 'calcAll(' + num + '); checkBagCapacity(' + num + ')');
+                    }
+                });
+
+                // Update display IDs
+                var totalKgDisplay = row.querySelector('[id^="total_kg_display_"]');
+                if (totalKgDisplay) totalKgDisplay.id = 'total_kg_display_' + num;
+                var amountDisplay = row.querySelector('[id^="amount_display_"]');
+                if (amountDisplay) amountDisplay.id = 'amount_display_' + num;
+                var totalKgHidden = row.querySelector('[id^="total_kg_"]');
+                if (totalKgHidden) totalKgHidden.id = 'total_kg_' + num;
+                var amountHidden = row.querySelector('[id^="amount_"]');
+                if (amountHidden) amountHidden.id = 'amount_' + num;
+                var bagInfo = row.querySelector('[id^="bag_info_"]');
+                if (bagInfo) bagInfo.id = 'bag_info_' + num;
+                var bagCapacityIndicator = row.querySelector('[id^="bag_capacity_indicator_"]');
+                if (bagCapacityIndicator) bagCapacityIndicator.id = 'bag_capacity_indicator_' + num;
+            });
+            rowCount = document.querySelectorAll('.product-row').length;
+            updateCount();
+        }
+
+        function updateTotals() {
+            var totalAmt = 0, totalKg = 0, items = 0;
+            document.querySelectorAll('.product-row').forEach(row => {
+                var num = row.dataset.row;
+                var amt = parseFloat(document.getElementById('amount_' + num)?.value) || 0;
+                var kg = parseFloat(document.getElementById('total_kg_' + num)?.value) || 0;
+                totalAmt += amt;
+                totalKg += kg;
+                items++;
+            });
+            document.getElementById('totalAmt').textContent = '₹ ' + totalAmt.toFixed(2);
+            document.getElementById('totalKg').textContent = totalKg.toFixed(2);
+            document.getElementById('totalItems').textContent = items;
+        }
+
+        function updateCount() {
+            document.getElementById('totalItems').textContent = document.querySelectorAll('.product-row').length;
+        }
+
+        function previewBill(input) {
+            var preview = document.getElementById('bill_preview');
+            var fileName = document.getElementById('file_name');
+            var fileSize = document.getElementById('file_size');
+
+            if (input.files && input.files[0]) {
+                var file = input.files[0];
+                var sizeKB = (file.size / 1024).toFixed(2);
+                var sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+                var sizeText = file.size > 1024 * 1024 ? sizeMB + ' MB' : sizeKB + ' KB';
+                fileName.textContent = file.name;
+                fileSize.textContent = '(' + sizeText + ')';
+                preview.classList.add('show');
+            } else {
+                preview.classList.remove('show');
+            }
+        }
+
+        function removeBill() {
+            document.getElementById('bill_file').value = '';
+            document.getElementById('bill_preview').classList.remove('show');
+        }
+
+        function resetForm() {
+            document.querySelectorAll('.product-row').forEach(row => {
+                var num = row.dataset.row;
+                row.querySelectorAll('input').forEach(el => {
+                    if (el.type !== 'hidden' && el.type !== 'file') el.value = '';
+                });
+                row.querySelectorAll('select').forEach(el => el.selectedIndex = 0);
+                document.getElementById('total_kg_display_' + num).textContent = '0.00';
+                document.getElementById('amount_display_' + num).textContent = '0.00';
+                document.getElementById('total_kg_' + num).value = '0';
+                document.getElementById('amount_' + num).value = '0';
+                document.getElementById('bag_info_' + num).textContent = '';
+                document.getElementById('bag_capacity_indicator_' + num).textContent = '50 KG/bag';
+            });
+            document.getElementById('i_date').value = new Date().toISOString().split('T')[0];
+            document.getElementById('permit_no').value = '';
+            removeBill();
+            updateTotals();
+        }
+
+        // Submit validation
+        document.getElementById('form').addEventListener('submit', function(e) {
+            var valid = false;
+            document.querySelectorAll('.product-row').forEach(row => {
+                var num = row.dataset.row;
+                var name = document.getElementById('product_name_' + num)?.value;
+                var qty = parseFloat(document.getElementById('qty_' + num)?.value);
+                var rate = parseFloat(document.getElementById('rate_' + num)?.value);
+                if (name && qty > 0 && rate > 0) valid = true;
+            });
+            if (!valid) {
+                e.preventDefault();
+                alert('Please fill at least one complete product entry.');
+            }
+        });
+
+        // Auto dismiss alerts
+        document.querySelectorAll('.alert').forEach(el => {
+            setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 400); }, 4000);
+        });
+
+        // ============================================
+        // INITIALIZATION
+        // ============================================
+        document.addEventListener('DOMContentLoaded', function() {
+            // Set date
+            var today = new Date();
+            var year = today.getFullYear();
+            var month = String(today.getMonth() + 1).padStart(2, '0');
+            var day = String(today.getDate()).padStart(2, '0');
+            document.getElementById('i_date').value = year + '-' + month + '-' + day;
+
+            // Calculate first row
+            checkBagCapacity(1);
+            calcAll(1);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📋 Daily Tractor Report</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700;9..144,900&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+        :root {
+            --paper: #EBE3CC;
+            --paper-dark: #E1D7B9;
+            --card: #FBF8EE;
+            --ink: #26301E;
+            --ink-soft: #5B6350;
+            --ink-faint: #8C9078;
+            --green: #3F6B33;
+            --green-deep: #294A20;
+            --gold: #B9860F;
+            --gold-light: #D9A63A;
+            --rule: #C7BC94;
+            --rule-soft: #D9D0AE;
+            --shadow-sm: 0 2px 8px rgba(38, 48, 30, 0.08);
+            --shadow-card: 0 10px 24px -8px rgba(38, 48, 30, 0.18), 0 2px 6px rgba(38, 48, 30, 0.06);
+            --shadow-card-hover: 0 22px 40px -12px rgba(38, 48, 30, 0.26), 0 6px 14px rgba(38, 48, 30, 0.1);
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --purple: #7c3aed;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            color: var(--ink);
+            line-height: 1.6;
+            min-height: 100vh;
+            padding: 40px 24px 64px;
+            position: relative;
+            background-color: var(--paper);
+            background-image:
+                repeating-linear-gradient(0deg, rgba(38,48,30,0.05) 0px, rgba(38,48,30,0.05) 1px, transparent 1px, transparent 38px),
+                radial-gradient(ellipse at top left, rgba(255,255,255,0.5), transparent 55%),
+                radial-gradient(ellipse at bottom right, rgba(38,48,30,0.05), transparent 60%);
+        }
+
+        .motes { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+        .mote {
+            position: absolute; width: 5px; height: 5px;
+            background: var(--gold-light); border-radius: 50%;
+            opacity: 0.18; animation: moteDrift linear infinite;
+        }
+        .mote:nth-child(1) { left: 8%; top: 100%; width: 4px; height: 4px; animation-duration: 26s; }
+        .mote:nth-child(2) { left: 28%; top: 100%; width: 3px; height: 3px; animation-duration: 21s; animation-delay: 4s; }
+        .mote:nth-child(3) { left: 52%; top: 100%; width: 6px; height: 6px; animation-duration: 30s; animation-delay: 2s; }
+        .mote:nth-child(4) { left: 71%; top: 100%; width: 3px; height: 3px; animation-duration: 23s; animation-delay: 8s; }
+        .mote:nth-child(5) { left: 88%; top: 100%; width: 5px; height: 5px; animation-duration: 27s; animation-delay: 5s; }
+        @keyframes moteDrift {
+            0% { transform: translateY(0) translateX(0); opacity: 0; }
+            8% { opacity: 0.22; }
+            92% { opacity: 0.18; }
+            100% { transform: translateY(-110vh) translateX(30px); opacity: 0; }
+        }
+
+        .container {
+            max-width: 1280px; width: 100%; margin: 0 auto;
+            position: relative; z-index: 1;
+        }
+
+        /* ===== FLASH MESSAGES ===== */
+        .flash-msg {
+            padding: 14px 18px;
+            border-radius: var(--radius-md);
+            margin-bottom: 16px;
+            font-size: 14px;
+            font-weight: 500;
+            border-left: 5px solid;
+            box-shadow: var(--shadow-sm);
+            animation: fadeInUp 0.4s ease-out;
+        }
+        .flash-msg.success { background: #e8f5e9; color: #2e6b3e; border-color: #2e7d32; }
+        .flash-msg.error   { background: #fcebea; color: #c0392b; border-color: #c0392b; }
+        .flash-msg.warning { background: #fff8e1; color: #8a6d00; border-color: #f0ad4e; }
+        .flash-msg.info    { background: #e3f2fd; color: #1565c0; border-color: #1976d2; }
+        .flash-msg i { margin-right: 8px; }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ===== HEADER ===== */
+        .main-header {
+            background: var(--card);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-card);
+            padding: 28px 32px 24px;
+            position: relative; overflow: hidden;
+            animation: fadeInUp 0.7s ease-out;
+            margin-bottom: 28px;
+        }
+        .main-header::before {
+            content: ''; position: absolute;
+            top: 0; left: 0; bottom: 0; width: 14px;
+            background-image: linear-gradient(var(--rule) 50%, transparent 50%);
+            background-size: 100% 12px; background-repeat: repeat-y;
+            opacity: 0.6;
+        }
+        .header-content { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+        .header-icon {
+            width: 52px; height: 52px; background: var(--green);
+            border-radius: 14px; display: flex; align-items: center;
+            justify-content: center; color: white; font-size: 22px;
+            flex-shrink: 0; box-shadow: 0 8px 20px rgba(63, 107, 51, 0.25);
+        }
+        .header-title h1 {
+            font-family: 'Fraunces', serif; font-size: 26px;
+            font-weight: 700; color: var(--ink); letter-spacing: -0.5px;
+        }
+        .header-title h1 span { color: var(--gold); }
+        .header-title .sub {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 13px; color: var(--ink-soft); font-weight: 500;
+        }
+        .header-actions {
+            margin-left: auto; display: flex; align-items: center;
+            gap: 12px; flex-wrap: wrap;
+        }
+        .header-actions .badge {
+            font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+            padding: 4px 12px; border-radius: 999px; font-weight: 600;
+            background: var(--paper); color: var(--ink-soft);
+            border: 1px solid var(--rule);
+        }
+        .badge-success { background: #e8f5e9; color: var(--green); border-color: var(--green); }
+        .badge-primary { background: #e3f2fd; color: #2563eb; border-color: #2563eb; }
+        .btn-back {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 8px 18px; background: #f1f5f9; border: none;
+            border-radius: 999px; font-weight: 600; font-size: 13px;
+            cursor: pointer; transition: all 0.3s ease;
+            text-decoration: none; font-family: 'Inter', sans-serif;
+            color: var(--ink-soft);
+        }
+        .btn-back:hover { background: #e2e8f0; transform: translateX(-4px); }
+
+        /* ===== FILTER ===== */
+        .filter-card {
+            background: var(--card); border: 1px solid var(--rule);
+            border-radius: var(--radius-md); padding: 18px 22px;
+            box-shadow: var(--shadow-sm); margin-bottom: 20px;
+        }
+        .filter-card .filter-grid {
+            display: grid; grid-template-columns: 1fr 1fr 1fr;
+            gap: 16px; align-items: end;
+        }
+        .filter-group label {
+            display: block; font-weight: 600; font-size: 11px;
+            color: var(--ink-soft); text-transform: uppercase;
+            letter-spacing: 0.5px; margin-bottom: 4px;
+        }
+        .filter-group select {
+            width: 100%; padding: 8px 12px; border: 2px solid var(--rule);
+            border-radius: var(--radius-sm); font-size: 13px;
+            font-family: 'Inter', sans-serif; background: white;
+            color: var(--ink); transition: all 0.3s ease;
+        }
+        .filter-group select:focus {
+            outline: none; border-color: var(--purple);
+            box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.08);
+        }
+        .filter-group .radio-group {
+            display: flex; gap: 16px; padding-top: 4px;
+        }
+        .filter-group .radio-group label {
+            font-size: 13px; font-weight: 500; color: var(--ink);
+            text-transform: none; letter-spacing: 0;
+            display: flex; align-items: center; gap: 6px;
+            cursor: pointer; margin-bottom: 0;
+        }
+        .filter-group .radio-group input[type="radio"] {
+            width: 16px; height: 16px; accent-color: var(--purple);
+            cursor: pointer;
+        }
+        .filter-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        .btn {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 8px 16px; border: none; border-radius: var(--radius-sm);
+            font-weight: 600; font-size: 13px; cursor: pointer;
+            transition: all 0.3s ease; font-family: 'Inter', sans-serif;
+            text-decoration: none;
+        }
+        .btn-cash  { background: var(--green); color: white; }
+        .btn-cash:hover { background: var(--green-deep); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(63, 107, 51, 0.3); }
+        .btn-upi   { background: var(--purple); color: white; }
+        .btn-upi:hover { background: #6d28d9; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3); }
+        .btn-pdf   { background: #dc2626; color: white; }
+        .btn-pdf:hover { background: #b91c1c; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3); }
+        .btn-print { background: var(--gold); color: white; }
+        .btn-print:hover { background: #a67c0a; transform: translateY(-2px); }
+
+        /* ===== STATS ===== */
+        .stats-grid {
+            display: grid; grid-template-columns: repeat(4, 1fr);
+            gap: 14px; margin-bottom: 20px;
+        }
+        .stat-card {
+            background: var(--card); border: 1px solid var(--rule);
+            border-radius: var(--radius-md); padding: 16px 20px;
+            box-shadow: var(--shadow-sm); text-align: center;
+            transition: all 0.3s ease;
+        }
+        .stat-card:hover {
+            transform: translateY(-3px); box-shadow: var(--shadow-card-hover);
+            border-color: var(--green);
+        }
+        .stat-value {
+            font-family: 'IBM Plex Mono', monospace; font-size: 26px;
+            font-weight: 700; line-height: 1.2;
+        }
+        .stat-value.text-success { color: var(--green); }
+        .stat-value.text-danger { color: #dc2626; }
+        .stat-value.text-primary { color: #2563eb; }
+        .stat-label {
+            font-size: 11px; text-transform: uppercase;
+            color: var(--ink-soft); font-weight: 600;
+            letter-spacing: 0.5px; margin-top: 4px;
+        }
+        .stat-small { font-size: 12px; color: var(--ink-faint); margin-top: 2px; }
+
+        /* ===== UPI SECTION ===== */
+        .upi-section {
+            background: var(--card); border: 2px solid var(--purple);
+            border-radius: var(--radius-md); padding: 16px 22px;
+            margin-bottom: 20px; box-shadow: var(--shadow-sm);
+        }
+        .upi-grid {
+            display: grid; grid-template-columns: auto 1fr auto auto;
+            gap: 16px; align-items: center;
+        }
+        .upi-label {
+            font-size: 10px; color: var(--ink-soft); text-transform: uppercase;
+            letter-spacing: 0.5px; font-weight: 600;
+        }
+        .upi-id {
+            font-size: 18px; font-weight: 700; color: var(--ink);
+            font-family: 'IBM Plex Mono', monospace;
+        }
+        .upi-payee { font-size: 15px; font-weight: 600; color: var(--ink); }
+        .upi-amount { font-size: 22px; font-weight: 700; color: #dc2626; }
+        .btn-copy-upi {
+            background: white; border: 2px solid var(--purple);
+            color: var(--purple); padding: 6px 16px;
+            border-radius: var(--radius-sm); font-weight: 600;
+            font-size: 13px; cursor: pointer; transition: all 0.3s ease;
+            font-family: 'Inter', sans-serif;
+        }
+        .btn-copy-upi:hover {
+            background: var(--purple); color: white;
+            transform: translateY(-2px);
+        }
+        .btn-pay-now {
+            background: var(--green); color: white; border: none;
+            padding: 8px 24px; border-radius: var(--radius-sm);
+            font-weight: 700; font-size: 15px; cursor: pointer;
+            transition: all 0.3s ease; font-family: 'Inter', sans-serif;
+        }
+        .btn-pay-now:hover {
+            background: var(--green-deep); transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(63, 107, 51, 0.35);
+        }
+
+        /* ===== TABLE ===== */
+        .table-container {
+            background: var(--card); border: 1px solid var(--rule);
+            border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
+            overflow: hidden; margin-bottom: 20px;
+        }
+        .table-header {
+            display: flex; justify-content: space-between;
+            align-items: center; padding: 14px 22px 12px;
+            border-bottom: 2px solid var(--rule-soft);
+            flex-wrap: wrap; gap: 10px;
+        }
+        .table-header h3 {
+            font-family: 'Fraunces', serif; font-size: 17px;
+            font-weight: 600; color: var(--ink);
+            display: flex; align-items: center; gap: 10px;
+        }
+        .table-header h3 i { color: var(--green); }
+        .table-header .count {
+            font-family: 'IBM Plex Mono', monospace; font-size: 12px;
+            color: var(--ink-soft); font-weight: 500;
+        }
+        .table-header .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        .table-wrapper { overflow-x: auto; padding: 0 4px 4px 4px; }
+        .table-wrapper::-webkit-scrollbar { height: 8px; width: 8px; }
+        .table-wrapper::-webkit-scrollbar-track { background: var(--paper-dark); border-radius: 4px; }
+        .table-wrapper::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 4px; }
+        .table-wrapper::-webkit-scrollbar-thumb:hover { background: var(--green); }
+
+        table {
+            width: 100%; border-collapse: collapse;
+            font-size: 12px; min-width: 1100px;
+        }
+        table thead th {
+            background: var(--paper); color: var(--ink);
+            padding: 10px 12px; text-align: left; font-weight: 700;
+            font-size: 11px; text-transform: uppercase;
+            letter-spacing: 0.5px; border-bottom: 2px solid var(--rule);
+            position: sticky; top: 0; z-index: 10; white-space: nowrap;
+        }
+        table tbody td {
+            padding: 10px 12px; border-bottom: 1px solid var(--rule-soft);
+            vertical-align: middle; white-space: nowrap;
+        }
+        table tbody tr:hover { background: rgba(63, 107, 51, 0.04); }
+        table tbody tr:nth-child(even) { background: rgba(0, 0, 0, 0.02); }
+
+        .badge-paid {
+            display: inline-block; padding: 2px 12px; border-radius: 999px;
+            font-size: 10px; font-weight: 700;
+            background: #e8f5e9; color: var(--green);
+        }
+        .badge-unpaid {
+            display: inline-block; padding: 2px 12px; border-radius: 999px;
+            font-size: 10px; font-weight: 700;
+            background: #fef2f2; color: #dc2626;
+        }
+        .badge-reason {
+            display: inline-block; padding: 2px 10px; border-radius: 999px;
+            font-size: 10px; font-weight: 600;
+            background: var(--paper); color: var(--ink-soft);
+            border: 1px solid var(--rule);
+        }
+        .badge-verified {
+            display: inline-block; padding: 2px 10px; border-radius: 999px;
+            font-size: 10px; font-weight: 700;
+            background: #e8f5e9; color: var(--green);
+        }
+        .badge-pending {
+            display: inline-block; padding: 2px 10px; border-radius: 999px;
+            font-size: 10px; font-weight: 700;
+            background: #fff8e1; color: #8a6d00;
+        }
+
+        .phone-cell { font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 12px; }
+        .text-amount { font-weight: 600; }
+
+        .empty-state { text-align: center; padding: 50px 20px; color: var(--ink-soft); }
+        .empty-state i {
+            font-size: 56px; color: var(--ink-faint);
+            display: block; margin-bottom: 16px;
+        }
+        .empty-state h4 { font-size: 18px; color: var(--ink); margin-bottom: 6px; }
+        .empty-state p { font-size: 14px; color: var(--ink-faint); }
+
+        .total-summary {
+            display: flex; justify-content: flex-end; align-items: center;
+            gap: 30px; padding: 12px 22px; background: var(--paper);
+            border-top: 2px solid var(--rule); flex-wrap: wrap;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 13px; font-weight: 600; color: var(--ink);
+        }
+        .total-summary span { display: flex; align-items: center; gap: 6px; }
+        .total-summary .amount { color: var(--green-deep); font-size: 15px; }
+
+        /* ===== PAYMENT HISTORY ===== */
+        .history-container {
+            background: var(--card); border: 1px solid var(--rule);
+            border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
+            overflow: hidden; margin-bottom: 20px;
+        }
+        .history-header {
+            padding: 14px 22px;
+            background: var(--green);
+            color: #fff;
+            font-family: 'Fraunces', serif;
+            font-size: 16px; font-weight: 600;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .history-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .history-table thead th {
+            background: var(--paper); padding: 10px 12px;
+            text-align: left; font-weight: 700; font-size: 11px;
+            text-transform: uppercase; letter-spacing: 0.5px;
+            border-bottom: 2px solid var(--rule); white-space: nowrap;
+        }
+        .history-table tbody td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--rule-soft);
+        }
+        .history-table tfoot td {
+            padding: 10px 12px; background: var(--paper);
+            font-weight: 700; border-top: 2px solid var(--rule);
+        }
+        .confirm-no {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 11px; color: var(--ink-soft);
+        }
+
+        /* ===== MODAL ===== */
+        .payment-modal .modal-content {
+            border-radius: var(--radius-md);
+            border: 1px solid var(--rule);
+            background: var(--card);
+        }
+        .payment-modal .modal-header {
+            background: var(--card);
+            border-bottom: 2px solid var(--rule-soft);
+            padding: 14px 20px;
+        }
+        .payment-modal .modal-header .modal-title {
+            font-family: 'Fraunces', serif;
+            font-size: 18px; font-weight: 600; color: var(--ink);
+        }
+        .payment-modal .modal-body { padding: 20px 24px; }
+
+        .modal-farmer-info {
+            display: flex; justify-content: space-between; align-items: center;
+            padding-bottom: 12px; border-bottom: 1px solid var(--rule-soft);
+            margin-bottom: 16px;
+        }
+        .modal-farmer-info .farmer-name {
+            font-size: 16px; font-weight: 600; color: var(--ink);
+        }
+        .modal-farmer-info .farmer-name i { color: var(--green); margin-right: 4px; }
+        .modal-farmer-info .balance {
+            font-size: 15px; font-weight: 700; color: #dc2626;
+        }
+        .modal-farmer-info .balance span {
+            font-weight: 400; color: var(--ink-soft); font-size: 12px;
+        }
+
+        .payment-method-row {
+            display: grid; grid-template-columns: 1fr 1fr;
+            gap: 10px; margin-bottom: 16px;
+        }
+        .payment-method-btn {
+            padding: 10px 12px; border-radius: var(--radius-sm);
+            border: 2px solid var(--rule); background: white;
+            cursor: pointer; text-align: center;
+            transition: all 0.3s ease; font-family: 'Inter', sans-serif;
+        }
+        .payment-method-btn.active { border-color: var(--purple); background: #f3e8ff; }
+        .payment-method-btn:hover { border-color: var(--purple); background: #faf5ff; }
+        .payment-method-btn i { font-size: 20px; display: block; margin-bottom: 2px; }
+        .payment-method-btn strong { font-size: 13px; font-weight: 600; color: var(--ink); }
+        .payment-method-btn small { font-size: 10px; color: var(--ink-soft); display: block; }
+
+        .modal-form-group { margin-bottom: 12px; }
+        .modal-form-group label {
+            font-size: 12px; font-weight: 600; color: var(--ink);
+            margin-bottom: 4px; display: block;
+        }
+        .modal-form-group input {
+            width: 100%; padding: 8px 12px; border: 2px solid var(--rule);
+            border-radius: var(--radius-sm); font-size: 14px;
+            font-family: 'Inter', sans-serif; background: white;
+            color: var(--ink); transition: all 0.3s ease;
+        }
+        .modal-form-group input:focus {
+            outline: none; border-color: var(--purple);
+            box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.08);
+        }
+
+        .btn-confirm-payment, .btn-confirm-upi {
+            width: 100%; padding: 10px 20px; border: none;
+            border-radius: var(--radius-sm); font-weight: 700;
+            font-size: 15px; cursor: pointer;
+            transition: all 0.3s ease; font-family: 'Inter', sans-serif;
+            margin-top: 4px; color: white;
+        }
+        .btn-confirm-payment { background: var(--green); }
+        .btn-confirm-payment:hover { background: var(--green-deep); transform: translateY(-2px); }
+        .btn-confirm-upi { background: var(--purple); }
+        .btn-confirm-upi:hover { background: #6d28d9; transform: translateY(-2px); }
+
+        .upi-details-box {
+            background: var(--paper); padding: 18px 20px;
+            border-radius: var(--radius-sm); border: 2px solid var(--purple);
+            margin-top: 12px;
+        }
+        .upi-details-layout {
+            display: grid; grid-template-columns: auto 1fr;
+            gap: 24px; align-items: center;
+        }
+        .upi-qr-column {
+            display: flex; align-items: center;
+            justify-content: center; flex-shrink: 0;
+        }
+        .upi-details-column {
+            display: flex; flex-direction: column;
+            gap: 4px; text-align: left; align-items: flex-start;
+        }
+        .upi-details-column .upi-label {
+            font-size: 10px; color: var(--ink-soft);
+            text-transform: uppercase; letter-spacing: 0.5px;
+            font-weight: 600; margin-top: 6px; text-align: left;
+        }
+        .upi-details-column .upi-label:first-child { margin-top: 0; }
+        .upi-details-column .upi-id-row {
+            display: flex; align-items: center; gap: 6px;
+            font-size: 17px; font-weight: 700; color: var(--ink);
+            font-family: 'IBM Plex Mono', monospace;
+        }
+        .upi-details-column .upi-amount-row {
+            font-size: 22px; font-weight: 700; color: var(--purple);
+            font-family: 'IBM Plex Mono', monospace;
+        }
+        .upi-details-column .upi-merchant-row {
+            font-size: 14px; color: var(--ink); font-weight: 600;
+        }
+        .upi-details-column .upi-note-row {
+            font-size: 11px; color: var(--ink-soft);
+            margin-top: 6px; line-height: 1.4;
+        }
+        #qrcodeContainer {
+            padding: 8px; background: #ffffff;
+            border-radius: 8px; border: 2px solid var(--purple);
+            display: inline-block;
+            box-shadow: 0 2px 8px rgba(124, 58, 237, 0.15);
+        }
+        #qrcode { display: block; line-height: 0; }
+        #qrcode img, #qrcode canvas { display: block; border-radius: 4px; }
+
+        .copy-btn {
+            cursor: pointer; color: var(--purple);
+            font-size: 14px; transition: color 0.2s ease;
+        }
+        .copy-btn:hover { color: #6d28d9; }
+
+        @media (max-width: 1024px) {
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .filter-card .filter-grid { grid-template-columns: 1fr 1fr; }
+        }
+        @media (max-width: 768px) {
+            body { padding: 20px 14px 40px; }
+            .main-header { padding: 20px 18px; }
+            .header-title h1 { font-size: 20px; }
+            .header-actions { margin-left: 0; width: 100%; }
+            .header-content { gap: 12px; }
+            .filter-card { padding: 14px 16px; }
+            .filter-card .filter-grid { grid-template-columns: 1fr; gap: 12px; }
+            .filter-actions { justify-content: center; }
+            .stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+            .stat-card { padding: 12px 14px; }
+            .stat-value { font-size: 20px; }
+            .upi-grid { grid-template-columns: 1fr; gap: 8px; text-align: center; }
+            .upi-section { padding: 14px 16px; }
+            .upi-section .btn-copy-upi,
+            .upi-section .btn-pay-now { width: 100%; }
+            .table-header { flex-direction: column; align-items: flex-start; }
+            .table-header .actions { width: 100%; }
+            .table-header .actions .btn { flex: 1; justify-content: center; }
+            table { font-size: 11px; min-width: 800px; }
+            table thead th, table tbody td { padding: 6px 8px; }
+            .total-summary { flex-direction: column; align-items: center; text-align: center; }
+            .payment-modal .modal-body { padding: 14px 16px; }
+            .upi-details-layout { grid-template-columns: 1fr; text-align: center; gap: 14px; }
+            .upi-details-column { align-items: center; text-align: center; }
+            .upi-details-column .upi-label { text-align: center; }
+        }
+        @media (max-width: 480px) {
+            .main-header { padding: 14px 12px; }
+            .header-icon { width: 40px; height: 40px; font-size: 16px; }
+            .header-title h1 { font-size: 17px; }
+            .stats-grid { grid-template-columns: 1fr 1fr; gap: 6px; }
+            .stat-card { padding: 8px 10px; }
+            .stat-value { font-size: 17px; }
+            .stat-label { font-size: 9px; }
+            .stat-small { font-size: 10px; }
+            table { font-size: 10px; min-width: 650px; }
+            table thead th, table tbody td { padding: 4px 6px; }
+            .payment-method-row { grid-template-columns: 1fr 1fr; gap: 6px; }
+            .payment-method-btn { padding: 8px 10px; }
+            .payment-method-btn i { font-size: 16px; }
+            .payment-method-btn strong { font-size: 12px; }
+            .modal-farmer-info { flex-direction: column; align-items: flex-start; gap: 4px; }
+            .btn { font-size: 12px; padding: 6px 12px; }
+            .btn-pay-now { font-size: 13px; padding: 6px 16px; }
+            .upi-id { font-size: 15px; }
+            .upi-amount { font-size: 18px; }
+        }
+        @media print {
+            .motes { display: none; }
+            .main-header, .filter-card, .stat-card, .table-container, .history-container { box-shadow: none !important; border: 1px solid #ccc; }
+            .btn, .btn-back, .filter-actions, .btn-copy-upi, .btn-pay-now { display: none !important; }
+            .upi-section { border: 2px solid #ccc !important; }
+            body { background: white; padding: 20px; }
+            .badge-paid, .badge-unpaid { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+    </style>
+</head>
+<body
+    data-farmer="{{ selected_farmer or '' }}"
+    data-balance="{{ balance_amount|float }}"
+    data-upi="{{ upi_id or 'nimeshab@ybl' }}"
+    data-payee="{{ upi_payee_name or 'Nimesh Agritech' }}">
+
+    <div class="motes">
+        <div class="mote"></div>
+        <div class="mote"></div>
+        <div class="mote"></div>
+        <div class="mote"></div>
+        <div class="mote"></div>
+    </div>
+
+    <div class="container">
+
+        <!-- Header -->
+        <header class="main-header">
+            <div class="header-content">
+                <div class="header-icon">
+                    <i class="fas fa-tractor"></i>
+                </div>
+                <div class="header-title">
+                    <h1>Daily Tractor <span>Report</span></h1>
+                    <div class="sub">View records, payments &amp; generate reports</div>
+                </div>
+                <div class="header-actions">
+                    <span class="badge">
+                        <i class="fas fa-calendar-alt"></i>
+                        {{ datetime.now().strftime('%d %b %Y %I:%M %p') }}
+                    </span>
+                    <span class="badge badge-success"><i class="fas fa-money-bill"></i> Cash</span>
+                    <span class="badge badge-primary"><i class="fas fa-qrcode"></i> UPI</span>
+                    <a href="{{ url_for('home') }}" class="btn-back">
+                        <i class="fas fa-home"></i> Dashboard
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <!-- FLASH MESSAGES -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="flash-msg {{ category }}">
+                        <i class="fas fa-{% if category == 'success' %}check-circle{% elif category == 'error' %}exclamation-circle{% elif category == 'warning' %}exclamation-triangle{% else %}info-circle{% endif %}"></i>
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Filter Bar -->
+        <div class="filter-card">
+            <form method="get" action="{{ url_for('daily_tractor_report') }}">
+                <div class="filter-grid">
+                    <div class="filter-group">
+                        <label><i class="fas fa-user"></i> Select Farmer</label>
+                        <select name="farmer_name" onchange="this.form.submit()">
+                            <option value="">-- All Farmers --</option>
+                            {% for name in farmer_names %}
+                                <option value="{{ name }}" {% if selected_farmer == name %}selected{% endif %}>
+                                    {{ name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label><i class="fas fa-eye"></i> View</label>
+                        <div class="radio-group">
+                            <label>
+                                <input type="radio" name="show_full_statement" value="false"
+                                       {% if not show_full %}checked{% endif %} onchange="this.form.submit()">
+                                Unpaid Only
+                            </label>
+                            <label>
+                                <input type="radio" name="show_full_statement" value="true"
+                                       {% if show_full %}checked{% endif %} onchange="this.form.submit()">
+                                Full Statement
+                            </label>
+                        </div>
+                    </div>
+                    <div class="filter-group">
+                        <label>&nbsp;</label>
+                        <div class="filter-actions">
+                            {% if selected_farmer %}
+                                <button type="button" class="btn btn-cash" onclick="openPaymentModal('cash')">
+                                    <i class="fas fa-money-bill"></i> Cash
+                                </button>
+                                <button type="button" class="btn btn-upi" onclick="openPaymentModal('upi')">
+                                    <i class="fas fa-qrcode"></i> UPI
+                                </button>
+                                <button type="button" class="btn btn-pdf" onclick="downloadPDF()">
+                                    <i class="fas fa-file-pdf"></i> PDF
+                                </button>
+                                <button type="button" class="btn btn-print" onclick="window.print()">
+                                    <i class="fas fa-print"></i> Print
+                                </button>
+                            {% else %}
+                                <span style="font-size:13px;color:var(--ink-faint);">Select a farmer to show actions</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        {% if selected_farmer %}
+        <!-- Statistics -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label"><i class="fas fa-list"></i> Records</div>
+                <div class="stat-value">{{ rows|length }}</div>
+                <div class="stat-small">
+                    <span class="text-success">{{ paid_records|default(0) }} Paid</span> |
+                    <span class="text-danger">{{ unpaid_records|default(0) }} Unpaid</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label"><i class="fas fa-rupee-sign"></i> Total Amount</div>
+                <div class="stat-value text-success">₹{{ "%.2f"|format(total_amount|float) }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label"><i class="fas fa-hand-holding-usd"></i> Total Advance</div>
+                <div class="stat-value text-primary">₹{{ "%.2f"|format(advance_amount|float) }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label"><i class="fas fa-exclamation-triangle"></i> Balance</div>
+                <div class="stat-value text-danger">₹{{ "%.2f"|format(balance_amount|float) }}</div>
+            </div>
+        </div>
+
+        <!-- UPI Payment Section -->
+        {% if balance_amount > 0 %}
+        <div class="upi-section">
+            <div class="upi-grid">
+                <div>
+                    <div class="upi-label"><i class="fas fa-qrcode"></i> Pay via UPI</div>
+                    <div class="upi-id">{{ upi_id or 'nimeshab@ybl' }}</div>
+                </div>
+                <div>
+                    <div class="upi-label">Payee</div>
+                    <div class="upi-payee">{{ upi_payee_name or 'Nimesh Agritech' }}</div>
+                </div>
+                <div>
+                    <div class="upi-label">Amount</div>
+                    <div class="upi-amount">₹{{ "%.2f"|format(balance_amount|float) }}</div>
+                </div>
+                <div class="d-flex gap-2 flex-wrap" style="justify-content: flex-end;">
+                    <button class="btn-copy-upi" onclick="copyUPI()">
+                        <i class="fas fa-copy"></i> Copy UPI
+                    </button>
+                    <button class="btn-pay-now" onclick="openPaymentModal('upi')">
+                        <i class="fas fa-hand-holding-usd"></i> Pay Now
+                    </button>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Records Table -->
+        <div class="table-container">
+            <div class="table-header">
+                <h3>
+                    <i class="fas fa-list"></i>
+                    {% if show_full %}Full Statement{% else %}Unpaid Records{% endif %}
+                    <span class="count">{{ rows|length }} records</span>
+                </h3>
+                <div class="actions">
+                    <button class="btn btn-pdf" onclick="downloadPDF()" style="font-size:12px;padding:4px 14px;">
+                        <i class="fas fa-file-pdf"></i> PDF
+                    </button>
+                    <button class="btn btn-print" onclick="window.print()" style="font-size:12px;padding:4px 14px;">
+                        <i class="fas fa-print"></i> Print
+                    </button>
+                </div>
+            </div>
+
+            <div class="table-wrapper">
+                {% if rows %}
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Date</th>
+                            <th>Farmer</th>
+                            <th>Phone</th>
+                            <th>Start</th>
+                            <th>Stop</th>
+                            <th>Time</th>
+                            <th>Rate</th>
+                            <th>Amount</th>
+                            <th>Advance</th>
+                            <th>Balance</th>
+                            <th>Reason</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in rows %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td>{{ row.s_date.strftime('%d-%m-%Y') if row.s_date else '' }}</td>
+                            <td><strong>{{ row.iname }}</strong></td>
+                            <td class="phone-cell">{{ row.phone|default('-') }}</td>
+                            <td>{{ row.start_time.strftime('%H:%M') if row.start_time else '' }}</td>
+                            <td>{{ row.stop_time.strftime('%H:%M') if row.stop_time else '' }}</td>
+                            <td>{{ row.duration|default('0h 0m') }}</td>
+                            <td class="text-amount">₹{{ "%.2f"|format(row.rate|float) }}</td>
+                            <td class="text-amount">₹{{ "%.2f"|format(row.amount|float) }}</td>
+                            <td class="text-amount">₹{{ "%.2f"|format(row.advance_amount|float) }}</td>
+                            <td class="text-amount">₹{{ "%.2f"|format(row.remaining_balance|float) }}</td>
+                            <td><span class="badge-reason">{{ row.reason }}</span></td>
+                            <td>
+                                {% if row.paid %}
+                                    <span class="badge-paid"><i class="fas fa-check"></i> PAID</span>
+                                {% else %}
+                                    <span class="badge-unpaid"><i class="fas fa-times"></i> UNPAID</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="empty-state">
+                    <i class="fas fa-inbox"></i>
+                    <h4>No records found</h4>
+                    <p>No records available for the selected filters.</p>
+                </div>
+                {% endif %}
+            </div>
+
+            {% if rows %}
+            <div class="total-summary">
+                <span>📋 Total Entries: <strong>{{ rows|length }}</strong></span>
+                <span>💰 Total Amount: <strong class="amount">₹{{ "%.2f"|format(total_amount|float) }}</strong></span>
+                <span>📦 Total Advance: <strong class="amount">₹{{ "%.2f"|format(advance_amount|float) }}</strong></span>
+                <span>⚖️ Total Balance: <strong class="amount">₹{{ "%.2f"|format(balance_amount|float) }}</strong></span>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- PAYMENT HISTORY -->
+        {% if payment_history %}
+        <div class="history-container">
+            <div class="history-header">
+                <i class="fas fa-history"></i> Payment History — {{ selected_farmer }}
+            </div>
+            <div class="table-wrapper">
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Date &amp; Time</th>
+                            <th>Method</th>
+                            <th style="text-align:right;">Amount</th>
+                            <th>Confirmation No</th>
+                            <th>Status</th>
+                            <th>Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in payment_history %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td>{{ p.date }}</td>
+                            <td><strong>{{ p.method }}</strong></td>
+                            <td style="text-align:right; font-weight:600; color:var(--green);">
+                                ₹{{ "%.2f"|format(p.amount) }}
+                            </td>
+                            <td><span class="confirm-no">{{ p.confirmation_no }}</span></td>
+                            <td>
+                                {% if p.status|lower == 'verified' %}
+                                    <span class="badge-verified">{{ p.status }}</span>
+                                {% else %}
+                                    <span class="badge-pending">{{ p.status }}</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ p.notes or '—' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="3" style="text-align:right;">Total Paid:</td>
+                            <td style="text-align:right; color:var(--green); font-size:15px;">
+                                ₹{{ "%.2f"|format(total_paid|float) }}
+                            </td>
+                            <td colspan="3"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+
+        {% else %}
+        <div class="table-container">
+            <div class="empty-state">
+                <i class="fas fa-hand-pointer"></i>
+                <h4>Select a farmer to view records</h4>
+                <p>Choose a farmer from the dropdown above to see their records.</p>
+            </div>
+        </div>
+        {% endif %}
+
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- ===== PAYMENT MODAL ===== -->
+    <!-- ================================================================ -->
+    <div class="modal fade payment-modal" id="paymentModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-rupee-sign"></i> Make Payment</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+
+                    <form id="paymentForm" method="POST" action="{{ url_for('record_payment') }}">
+                        <input type="hidden" name="farmer" value="{{ selected_farmer }}">
+                        <input type="hidden" name="show_full" value="{{ 'true' if show_full else 'false' }}">
+                        <input type="hidden" name="method" id="paymentMethodHidden" value="CASH">
+
+                        <div class="modal-farmer-info">
+                            <div class="farmer-name">
+                                <i class="fas fa-user"></i>
+                                <strong>{{ selected_farmer }}</strong>
+                            </div>
+                            <div class="balance">
+                                <span>Unpaid Balance:</span> ₹<span id="modalBalance">{{ "%.2f"|format(balance_amount|float) }}</span>
+                            </div>
+                        </div>
+
+                        <div class="payment-method-row">
+                            <div class="payment-method-btn active" id="cashBtn" onclick="selectPaymentMethod('cash')">
+                                <i class="fas fa-money-bill text-success"></i>
+                                <strong>Cash</strong>
+                                <small>Instant confirmation</small>
+                            </div>
+                            <div class="payment-method-btn" id="upiBtn" onclick="selectPaymentMethod('upi')">
+                                <i class="fas fa-qrcode text-primary"></i>
+                                <strong>UPI</strong>
+                                <small>Pay using UPI</small>
+                            </div>
+                        </div>
+
+                        <!-- CASH -->
+                        <div id="cashPaymentForm">
+                            <div class="modal-form-group">
+                                <label>Amount to Pay (₹)</label>
+                                <input type="number" name="amount" id="paymentAmount"
+                                       value="{{ '%.2f'|format(balance_amount|float) }}"
+                                       step="0.01" min="0.01" required>
+                            </div>
+                            <div class="modal-form-group">
+                                <label>Payment Notes (optional)</label>
+                                <input type="text" name="notes" id="paymentNotes" placeholder="Optional notes">
+                            </div>
+                            <button type="submit" class="btn-confirm-payment">
+                                <i class="fas fa-check"></i> Confirm Cash Payment
+                            </button>
+                        </div>
+
+                        <!-- UPI -->
+                        <div id="upiPaymentForm" style="display:none;">
+                            <div class="modal-form-group">
+                                <label>Amount to Pay (₹)</label>
+                                <input type="number" name="amount_upi" id="upiAmount"
+                                       value="{{ '%.2f'|format(balance_amount|float) }}"
+                                       step="0.01" min="0.01">
+                            </div>
+                            <div class="modal-form-group">
+                                <label>Payment Notes (optional)</label>
+                                <input type="text" name="notes_upi" id="upiNotes" placeholder="Optional notes">
+                            </div>
+
+                            <div class="upi-details-box">
+                                <div class="upi-details-layout">
+                                    <div class="upi-qr-column">
+                                        <div id="qrcodeContainer">
+                                            <div id="qrcode"></div>
+                                        </div>
+                                    </div>
+                                    <div class="upi-details-column">
+                                        <div class="upi-label">Pay using any UPI App</div>
+                                        <div class="upi-id-row">
+                                            <span id="upiIdDisplay">{{ upi_id or 'nimeshab@ybl' }}</span>
+                                            <i class="fas fa-copy copy-btn" onclick="copyUPI()" title="Copy UPI ID"></i>
+                                        </div>
+                                        <div class="upi-label">Amount</div>
+                                        <div class="upi-amount-row" id="upiAmountDisplay">₹{{ "%.2f"|format(balance_amount|float) }}</div>
+                                        <div class="upi-label">Merchant</div>
+                                        <div class="upi-merchant-row">{{ upi_payee_name or 'Nimesh Agritech' }}</div>
+                                        <div class="upi-note-row">
+                                            Pay using any UPI app (Google Pay, PhonePe, Paytm, etc.)
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn-confirm-upi" onclick="prepareUPISubmit()">
+                                <i class="fas fa-check"></i> Confirm UPI Payment
+                            </button>
+                        </div>
+                    </form>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Read Jinja values from data-* attributes (avoids editor JS parse errors)
+        var currentFarmer = document.body.dataset.farmer || '';
+        var unpaidBalance = parseFloat(document.body.dataset.balance) || 0;
+        var upiId   = document.body.dataset.upi || 'nimeshab@ybl';
+        var payee   = document.body.dataset.payee || 'Nimesh Agritech';
+
+        var selectedPaymentMethod = 'cash';
+        var paymentModal = null;
+        var qrCodeInstance = null;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            var modalEl = document.getElementById('paymentModal');
+            if (typeof bootstrap === 'undefined') {
+                console.error('Bootstrap JS not loaded');
+                return;
+            }
+            paymentModal = new bootstrap.Modal(modalEl, {
+                backdrop: 'static',
+                keyboard: false
+            });
+
+            var upiInput = document.getElementById('upiAmount');
+            if (upiInput) {
+                upiInput.addEventListener('input', function() {
+                    var amount = parseFloat(this.value) || 0;
+                    document.getElementById('upiAmountDisplay').textContent = '₹' + amount.toFixed(2);
+                    generateUPIQRCode();
+                });
+            }
+        });
+
+        function generateUPIQRCode() {
+            var container = document.getElementById('qrcode');
+            if (!container) return;
+            container.innerHTML = '';
+
+            var amount = parseFloat(document.getElementById('upiAmount').value) || unpaidBalance || 0;
+            var amountStr = amount.toFixed(2);
+
+            var upiUrl = 'upi://pay?pa=' + encodeURIComponent(upiId) +
+                         '&pn=' + encodeURIComponent(payee) +
+                         '&am=' + amountStr +
+                         '&cu=INR' +
+                         '&tn=' + encodeURIComponent('Tractor Payment');
+
+            if (typeof QRCode === 'undefined') {
+                container.innerHTML = '<span style="color:#dc2626;font-size:11px;">QR library not loaded</span>';
+                return;
+            }
+
+            qrCodeInstance = new QRCode(container, {
+                text: upiUrl,
+                width: 160,
+                height: 160,
+                colorDark: '#1a1a1a',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        }
+
+        function openPaymentModal(method) {
+            if (typeof bootstrap === 'undefined' || !paymentModal) {
+                alert('Bootstrap is not loaded.');
+                return;
+            }
+            if (!currentFarmer) {
+                alert('Please select a farmer first');
+                return;
+            }
+            if (unpaidBalance <= 0) {
+                alert('No unpaid balance for this farmer');
+                return;
+            }
+
+            document.getElementById('modalBalance').textContent = unpaidBalance.toFixed(2);
+
+            var cashAmt = document.getElementById('paymentAmount');
+            var upiAmt  = document.getElementById('upiAmount');
+            cashAmt.value = unpaidBalance.toFixed(2);
+            upiAmt.value  = unpaidBalance.toFixed(2);
+            document.getElementById('upiAmountDisplay').textContent = '₹' + unpaidBalance.toFixed(2);
+
+            selectPaymentMethod(method === 'upi' ? 'upi' : 'cash');
+            paymentModal.show();
+        }
+
+        function selectPaymentMethod(method) {
+            selectedPaymentMethod = method;
+            document.getElementById('paymentMethodHidden').value = method.toUpperCase();
+            document.getElementById('cashBtn').classList.remove('active');
+            document.getElementById('upiBtn').classList.remove('active');
+
+            if (method === 'cash') {
+                document.getElementById('cashBtn').classList.add('active');
+                document.getElementById('cashPaymentForm').style.display = 'block';
+                document.getElementById('upiPaymentForm').style.display = 'none';
+                document.getElementById('upiAmount').removeAttribute('name');
+                document.getElementById('upiNotes').removeAttribute('name');
+                document.getElementById('paymentAmount').setAttribute('name', 'amount');
+                document.getElementById('paymentNotes').setAttribute('name', 'notes');
+            } else {
+                document.getElementById('upiBtn').classList.add('active');
+                document.getElementById('cashPaymentForm').style.display = 'none';
+                document.getElementById('upiPaymentForm').style.display = 'block';
+                document.getElementById('paymentAmount').removeAttribute('name');
+                document.getElementById('paymentNotes').removeAttribute('name');
+                document.getElementById('upiAmount').setAttribute('name', 'amount');
+                document.getElementById('upiNotes').setAttribute('name', 'notes');
+
+                var amount = parseFloat(document.getElementById('upiAmount').value) || 0;
+                document.getElementById('upiAmountDisplay').textContent = '₹' + amount.toFixed(2);
+
+                setTimeout(generateUPIQRCode, 120);
+            }
+        }
+
+        function prepareUPISubmit() {
+            document.getElementById('upiAmount').setAttribute('name', 'amount');
+            document.getElementById('upiNotes').setAttribute('name', 'notes');
+        }
+
+        function copyUPI() {
+            var el = document.getElementById('upiIdDisplay');
+            var id = el ? el.textContent.trim() : upiId;
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(id).then(function() {
+                    var btn = document.querySelector('.copy-btn');
+                    if (btn) {
+                        var old = btn.innerHTML;
+                        btn.innerHTML = '<i class="fas fa-check"></i>';
+                        btn.style.color = '#27ae60';
+                        setTimeout(function() {
+                            btn.innerHTML = old;
+                            btn.style.color = '#7c3aed';
+                        }, 2000);
+                    }
+                });
+            } else {
+                var ta = document.createElement('textarea');
+                ta.value = id;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                alert('UPI ID copied!');
+            }
+        }
+
+        function downloadPDF() {
+            if (!currentFarmer) {
+                alert('Please select a farmer first');
+                return;
+            }
+            var showFull = document.querySelector('input[name="show_full_statement"]:checked');
+            var showFullVal = showFull ? showFull.value : 'false';
+            var url = '/download_daily_tractor_pdf?farmer_name=' +
+                      encodeURIComponent(currentFarmer) +
+                      '&show_full=' + showFullVal;
+            window.open(url, '_blank');
+        }
+
+        console.log('%c🚜 Daily Tractor Report', 'font-size: 20px; font-weight: bold; color: #3F6B33;');
+        console.log('%c📊 Farmer: ' + currentFarmer, 'font-size: 14px; color: #5B6350;');
+        console.log('%c💰 Balance: ₹' + unpaidBalance.toFixed(2), 'font-size: 14px; color: #5B6350;');
+    </script>
+</body>
+</html>

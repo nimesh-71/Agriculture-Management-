@@ -72,31 +72,32 @@
         }
 
         .report-header-left .icon-wrapper {
-            width: 56px;
-            height: 56px;
+            width: 64px;
+            height: 64px;
             background: var(--orange);
             border-radius: 14px;
             display: flex;
             align-items: center;
             justify-content: center;
             color: white;
-            font-size: 24px;
+            font-size: 28px;
             box-shadow: 0 8px 20px rgba(230, 81, 0, 0.25);
             flex-shrink: 0;
         }
 
         .report-header h1 {
             font-family: 'Fraunces', serif;
-            font-size: 30px;
-            font-weight: 700;
+            font-size: 34px;
+            font-weight: 800;
             color: var(--ink);
             letter-spacing: -0.5px;
         }
 
         .report-header .subtitle {
-            font-size: 14px;
+            font-size: 16px;
             color: var(--ink-soft);
             font-weight: 500;
+            font-family: 'IBM Plex Mono', monospace;
         }
 
         .report-header-actions {
@@ -110,11 +111,11 @@
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            padding: 10px 22px;
+            padding: 12px 24px;
             border: none;
             border-radius: 999px;
-            font-size: 13px;
-            font-weight: 600;
+            font-size: 14px;
+            font-weight: 700;
             cursor: pointer;
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             text-decoration: none;
@@ -146,12 +147,12 @@
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            padding: 8px 18px;
+            padding: 10px 20px;
             background: #f1f5f9;
             border: none;
             border-radius: 999px;
             font-weight: 600;
-            font-size: 13px;
+            font-size: 14px;
             color: var(--text-muted);
             cursor: pointer;
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -168,7 +169,7 @@
         .filters-section {
             background: var(--paper);
             border-radius: var(--radius-md);
-            padding: 20px 24px;
+            padding: 24px 28px;
             margin-bottom: 30px;
             border: 1px solid var(--rule);
         }
@@ -187,8 +188,8 @@
         }
 
         .filter-group label {
-            font-size: 12px;
-            font-weight: 600;
+            font-size: 13px;
+            font-weight: 700;
             color: var(--ink-soft);
             text-transform: uppercase;
             letter-spacing: 0.5px;
@@ -196,15 +197,16 @@
 
         .filter-group input,
         .filter-group select {
-            padding: 10px 14px;
-            border: 1px solid var(--rule);
+            padding: 12px 16px;
+            border: 2px solid var(--rule);
             border-radius: 8px;
-            font-size: 14px;
+            font-size: 15px;
             font-family: 'Inter', sans-serif;
             background: white;
             transition: all 0.3s ease;
             color: var(--ink);
             width: 100%;
+            font-weight: 500;
         }
 
         .filter-group input:focus,
@@ -231,13 +233,13 @@
         }
 
         .btn-filter {
-            padding: 10px 24px;
+            padding: 12px 28px;
             background: var(--orange);
             color: white;
             border: none;
             border-radius: 8px;
-            font-weight: 600;
-            font-size: 14px;
+            font-weight: 700;
+            font-size: 15px;
             cursor: pointer;
             transition: all 0.3s ease;
             font-family: 'Inter', sans-serif;
@@ -250,13 +252,13 @@
         }
 
         .btn-clear {
-            padding: 10px 18px;
+            padding: 12px 20px;
             background: #f1f5f9;
             color: var(--ink-soft);
             border: 1px solid var(--rule);
             border-radius: 8px;
-            font-weight: 600;
-            font-size: 14px;
+            font-weight: 700;
+            font-size: 15px;
             cursor: pointer;
             transition: all 0.3s ease;
             font-family: 'Inter', sans-serif;
@@ -269,47 +271,54 @@
         /* ===== SUMMARY CARDS ===== */
         .summary-cards {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 16px;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 18px;
             margin-bottom: 30px;
         }
 
         .summary-card {
             background: var(--paper);
             border-radius: var(--radius-md);
-            padding: 18px 22px;
-            border: 1px solid var(--rule);
+            padding: 22px 24px;
+            border: 2px solid var(--rule);
             text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .summary-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-card);
+            border-color: var(--orange);
         }
 
         .summary-card .number {
             font-family: 'IBM Plex Mono', monospace;
-            font-size: 28px;
+            font-size: 32px;
             font-weight: 700;
             color: var(--orange);
             line-height: 1.2;
         }
 
         .summary-card .label {
-            font-size: 12px;
+            font-size: 13px;
             color: var(--ink-soft);
             text-transform: uppercase;
             letter-spacing: 0.5px;
-            font-weight: 600;
+            font-weight: 700;
             margin-top: 4px;
         }
 
         /* ===== TABLE ===== */
         .table-wrapper {
             overflow-x: auto;
-            border: 1px solid var(--rule);
+            border: 2px solid var(--rule);
             border-radius: var(--radius-md);
         }
 
         table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 14px;
+            font-size: 15px;
         }
 
         thead {
@@ -318,43 +327,47 @@
         }
 
         th {
-            padding: 14px 16px;
+            padding: 16px 18px;
             text-align: left;
             font-weight: 700;
             color: var(--ink);
-            font-size: 13px;
+            font-size: 14px;
             text-transform: uppercase;
             letter-spacing: 0.5px;
         }
 
         td {
-            padding: 12px 16px;
+            padding: 14px 18px;
             border-bottom: 1px solid var(--rule-soft);
             vertical-align: middle;
+            font-size: 15px;
         }
 
         tr:hover td {
-            background: rgba(230, 81, 0, 0.03);
+            background: rgba(230, 81, 0, 0.04);
         }
 
         tr.total-row td {
             font-weight: 700;
             background: var(--paper);
-            border-top: 2px solid var(--orange);
+            border-top: 3px solid var(--orange);
             border-bottom: none;
+            font-size: 16px;
         }
 
         .text-right { text-align: right; }
         .text-center { text-align: center; }
         .font-mono { font-family: 'IBM Plex Mono', monospace; }
         .text-orange { color: var(--orange); }
+        .font-bold { font-weight: 700; }
+        .text-large { font-size: 16px; }
 
         .badge {
             display: inline-block;
-            padding: 2px 12px;
+            padding: 4px 14px;
             border-radius: 999px;
-            font-size: 12px;
-            font-weight: 600;
+            font-size: 13px;
+            font-weight: 700;
             background: #f1f5f9;
             color: var(--ink-soft);
         }
@@ -368,8 +381,9 @@
         .reason-link {
             color: var(--orange);
             text-decoration: none;
-            font-weight: 500;
+            font-weight: 600;
             transition: all 0.2s ease;
+            font-size: 15px;
         }
 
         .reason-link:hover {
@@ -384,37 +398,41 @@
         }
 
         .empty-state i {
-            font-size: 56px;
+            font-size: 64px;
             color: var(--rule);
-            margin-bottom: 16px;
+            margin-bottom: 20px;
         }
 
         .empty-state h3 {
-            font-size: 20px;
+            font-size: 22px;
+            font-weight: 700;
             color: var(--ink-soft);
             margin-bottom: 8px;
         }
 
         .empty-state p {
             color: var(--ink-faint);
+            font-size: 16px;
         }
 
         /* ===== FOOTER ===== */
         .report-footer {
             margin-top: 30px;
             padding-top: 20px;
-            border-top: 1px solid var(--rule);
+            border-top: 2px solid var(--rule);
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-size: 13px;
+            font-size: 14px;
             color: var(--ink-faint);
             flex-wrap: wrap;
             gap: 12px;
+            font-weight: 500;
         }
 
         .report-footer .total-records {
             font-family: 'IBM Plex Mono', monospace;
+            font-weight: 600;
         }
 
         /* ===== RESPONSIVE ===== */
@@ -430,11 +448,18 @@
             .filter-actions .btn-clear { width: 100%; justify-content: center; }
             .summary-cards { grid-template-columns: 1fr 1fr; }
             .report-footer { flex-direction: column; text-align: center; }
+            th, td { padding: 10px 12px; font-size: 13px; }
+            .report-header h1 { font-size: 26px; }
         }
 
         @media (max-width: 480px) {
             .summary-cards { grid-template-columns: 1fr; }
             .container { padding: 15px; }
+            .report-header h1 { font-size: 22px; }
+            .report-header-left .icon-wrapper { width: 48px; height: 48px; font-size: 20px; }
+            .summary-card .number { font-size: 24px; }
+            th, td { padding: 8px 10px; font-size: 12px; }
+            .btn { font-size: 12px; padding: 8px 16px; }
         }
 
         /* ===== PRINT STYLES ===== */
@@ -444,6 +469,8 @@
             body { background: white; padding: 20px; }
             .filter-actions { display: none; }
             .reason-link { color: var(--ink) !important; text-decoration: none !important; }
+            .summary-card { border: 1px solid #ccc; }
+            .summary-card .number { color: var(--ink) !important; }
         }
     </style>
 </head>
@@ -548,9 +575,9 @@
                         {% for expense in expenses %}
                             {% set ns.total = ns.total + (expense[2] or 0) %}
                             <tr>
-                                <td>{{ expense[0] }}</td>
+                                <td class="font-bold">{{ expense[0] }}</td>
                                 <td>{{ expense[1].strftime('%d-%m-%Y') if expense[1] else '-' }}</td>
-                                <td class="text-right font-mono">₹ {{ "%.0f"|format(expense[2] or 0) }}</td>
+                                <td class="text-right font-mono font-bold">₹ {{ "%.0f"|format(expense[2] or 0) }}</td>
                                 <td>
                                     <a href="{{ url_for('expenses_report') }}?reason={{ expense[3] }}" 
                                        class="reason-link">
@@ -561,7 +588,7 @@
                             </tr>
                         {% endfor %}
                         <tr class="total-row">
-                            <td colspan="2" class="text-right">Grand Total</td>
+                            <td colspan="2" class="text-right font-bold">Grand Total</td>
                             <td class="text-right font-mono text-orange">₹ {{ "%.0f"|format(ns.total) }}</td>
                             <td></td>
                         </tr>

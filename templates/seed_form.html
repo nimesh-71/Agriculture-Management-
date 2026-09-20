@@ -10,66 +10,76 @@
 <div id="successFlag" data-success="true" style="display: none;"></div>
 {% endif %}
 
-<form action="/insert/seed" method="POST" id="seedForm">
-    <div class="form-group">
-        <label for="date">Date:</label>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=Karla:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<div class="ledger-heading">
+  <svg class="seed-mark" viewBox="0 0 40 40" aria-hidden="true">
+    <path d="M20 4c8 4 12 12 12 19a12 12 0 0 1-24 0c0-7 4-15 12-19z" fill="none" stroke="currentColor" stroke-width="2"/>
+    <path d="M20 12v20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+  <p class="eyebrow">Register No. — Kharif / Rabi</p>
+</div>
+
+<form action="/insert/seed" method="POST" id="seedForm" class="ledger-form">
+      <div class="ledger-row">
+        <label for="date">Date</label>
         <input type="date" id="date" name="date" required>
-    </div>
-    
-    <div class="form-group">
-        <label for="name_batayidar">Batayidar Name:</label>
+      </div>
+
+      <div class="ledger-row">
+        <label for="name_batayidar">Batayidar Name</label>
         <select id="name_batayidar" name="name_batayidar" required>
-            <option value="">Select Batayidar</option>
-            {% for n in names %}
-            <option value="{{ n }}">{{ n }}</option>
-            {% endfor %}
+          <option value="">Select Batayidar</option>
+          {% for n in names %}
+          <option value="{{ n }}">{{ n }}</option>
+          {% endfor %}
         </select>
-    </div>
-    
-    <div class="form-group">
-        <label for="crop">Crop Type:</label>
+      </div>
+
+      <div class="ledger-row">
+        <label for="crop">Crop Type</label>
         <select id="crop" name="crop" required>
-            <option value="">Select Crop</option>
-            {% for c in crops %}
-            <option value="{{ c }}">{{ c }}</option>
-            {% endfor %}
+          <option value="">Select Crop</option>
+          {% for c in crops %}
+          <option value="{{ c }}">{{ c }}</option>
+          {% endfor %}
         </select>
-    </div>
-    
-    <div class="form-group">
-        <label for="qty">Seed Quantity:</label>
-        <input type="number" id="qty" name="qty" step="0.01" min="0" required placeholder="Enter seed quantity">
-    </div>
-    
-    <div class="form-group">
-        <label for="notes">Notes (Optional):</label>
+      </div>
+
+      <div class="ledger-row">
+        <label for="qty">Seed Quantity <span class="unit">(kg)</span></label>
+        <input type="number" id="qty" name="qty" step="0.01" min="0" required placeholder="0.00">
+      </div>
+
+      <div class="ledger-row ledger-row--notes">
+        <label for="notes">Notes <span class="optional">(optional)</span></label>
         <textarea id="notes" name="notes" rows="2" placeholder="Add any additional notes"></textarea>
-    </div>
-    
-    <div class="button-group">
-        <button type="submit" class="submit-btn">
-            <span>Save Seed Data</span>
-        </button>
-        <button type="button" class="reset-btn" onclick="resetForm()">
-            <span>Reset Form</span>
-        </button>
-    </div>
+      </div>
+
+  <div class="button-group">
+    <button type="submit" class="stamp-btn">
+      <span>Save Entry</span>
+    </button>
+    <button type="button" class="text-btn" onclick="resetForm()">Reset Form</button>
+  </div>
 </form>
 
-<a href="/" class="back-btn">← Back to Main Menu</a>
+<a href="/" class="back-link">&larr; Back to Main Menu</a>
 
 <!-- Custom Popup Message -->
 <div id="successPopup" class="popup">
-    <div class="popup-content">
-        <div class="popup-icon">✓</div>
-        <h3>Success!</h3>
-        <p>Seed data has been saved successfully.</p>
-        <button class="popup-btn" onclick="hidePopupAndClear()">Add Next Entry</button>
+  <div class="popup-content">
+    <div class="stamp-seal">
+      <span>Saved</span>
     </div>
+    <h3>Entry recorded</h3>
+    <p>Seed data has been saved to the register.</p>
+    <button class="popup-btn" onclick="hidePopupAndClear()">Add Next Entry</button>
+  </div>
 </div>
 
 <script>
-// Check if success flag exists and show popup
 document.addEventListener('DOMContentLoaded', function() {
     var successFlag = document.getElementById('successFlag');
     if (successFlag) {
@@ -78,15 +88,13 @@ document.addEventListener('DOMContentLoaded', function() {
             clearForm();
         }, 100);
     }
-    
-    // Set default date to today
+
     var today = new Date().toISOString().split('T')[0];
     var dateInput = document.getElementById('date');
     if (dateInput) {
         dateInput.value = today;
     }
-    
-    // Add form validation
+
     var form = document.getElementById('seedForm');
     if (form) {
         form.addEventListener('submit', function(e) {
@@ -94,7 +102,7 @@ document.addEventListener('DOMContentLoaded', function() {
             var batayidar = document.getElementById('name_batayidar').value;
             var crop = document.getElementById('crop').value;
             var qty = document.getElementById('qty').value;
-            
+
             if(!date || !batayidar || !crop || !qty) {
                 e.preventDefault();
                 alert('Please fill in all required fields!');
@@ -126,7 +134,6 @@ function clearForm() {
     var form = document.getElementById('seedForm');
     if (form) {
         form.reset();
-        // Set default date to today
         var today = new Date().toISOString().split('T')[0];
         var dateInput = document.getElementById('date');
         if (dateInput) {
@@ -141,7 +148,6 @@ function resetForm() {
     }
 }
 
-// Auto-hide popup when clicking outside
 window.onclick = function(event) {
     var popup = document.getElementById('successPopup');
     if(event.target == popup) {
@@ -151,164 +157,258 @@ window.onclick = function(event) {
 </script>
 
 <style>
+:root {
+  --ink: #2B2417;
+  --ink-soft: #5B5138;
+  --paper: #EDE6D2;
+  --paper-card: #F4EFDE;
+  --line: #C9BFA0;
+  --green: #47623B;
+  --green-dark: #364C2C;
+  --gold: #B98A2E;
+  --brick: #8B3A2B;
+}
+
+.ledger-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 28px;
+  padding-bottom: 18px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.seed-mark {
+  width: 34px;
+  height: 34px;
+  color: var(--green);
+  flex-shrink: 0;
+}
+
+.eyebrow {
+  margin: 0;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.ledger-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.ledger-row {
+  display: grid;
+  grid-template-columns: 190px 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.ledger-row--notes {
+  align-items: start;
+}
+
+.ledger-row label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 16px;
+  color: var(--ink-soft);
+  padding-top: 2px;
+}
+
+.ledger-row .unit,
+.ledger-row .optional {
+  color: var(--gold);
+  font-size: 13px;
+}
+
+.ledger-row input,
+.ledger-row select,
+.ledger-row textarea {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  padding: 10px 6px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 19px;
+  color: var(--ink);
+}
+
+.ledger-row select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-soft) 50%), linear-gradient(135deg, var(--ink-soft) 50%, transparent 50%);
+  background-position: calc(100% - 16px) center, calc(100% - 11px) center;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+.ledger-row textarea {
+  resize: vertical;
+}
+
+.ledger-row input:focus,
+.ledger-row select:focus,
+.ledger-row textarea:focus {
+  outline: none;
+  border-bottom-color: var(--green);
+}
+
 .button-group {
-    display: flex;
-    gap: 10px;
-    margin-top: 20px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: 28px;
 }
 
-.submit-btn, .reset-btn {
-    padding: 12px 24px;
-    border: none;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 16px;
-    font-weight: 600;
-    transition: background-color 0.3s;
+.stamp-btn {
+  position: relative;
+  padding: 15px 36px;
+  border: 2px solid var(--green);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--green-dark);
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transform: rotate(-1deg);
+  transition: transform 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 
-.submit-btn {
-    background-color: #4CAF50;
-    color: white;
+.stamp-btn::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px solid var(--green);
+  border-radius: 2px;
+  pointer-events: none;
 }
 
-.submit-btn:hover {
-    background-color: #45a049;
+.stamp-btn:hover {
+  background: var(--green);
+  color: var(--paper-card);
+  transform: rotate(0deg);
 }
 
-.reset-btn {
-    background-color: #f44336;
-    color: white;
+.text-btn {
+  border: none;
+  background: none;
+  color: var(--brick);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
-.reset-btn:hover {
-    background-color: #da190b;
+.text-btn:hover {
+  color: #6e2c20;
 }
 
-.form-group {
-    margin-bottom: 15px;
+.back-link {
+  display: inline-block;
+  margin-top: 24px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 15px;
+  color: var(--ink-soft);
+  text-decoration: none;
 }
 
-.form-group label {
-    display: block;
-    margin-bottom: 5px;
-    font-weight: 600;
-    color: #333;
+.back-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
 }
 
-.form-group input, 
-.form-group select, 
-.form-group textarea {
-    width: 100%;
-    padding: 10px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    font-size: 14px;
-}
-
-.form-group textarea {
-    resize: vertical;
-}
-
-.back-btn {
-    display: inline-block;
-    margin-top: 20px;
-    padding: 10px 20px;
-    background-color: #6c757d;
-    color: white;
-    text-decoration: none;
-    border-radius: 4px;
-    transition: background-color 0.3s;
-}
-
-.back-btn:hover {
-    background-color: #5a6268;
-}
-
-/* Popup styles */
+/* Popup */
 .popup {
-    display: none;
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-color: rgba(0, 0, 0, 0.5);
-    z-index: 1000;
-    justify-content: center;
-    align-items: center;
+  display: none;
+  position: fixed;
+  inset: 0;
+  background-color: rgba(43,36,23,0.55);
+  z-index: 1000;
+  justify-content: center;
+  align-items: center;
 }
 
 .popup-content {
-    background-color: white;
-    padding: 30px;
-    border-radius: 10px;
-    text-align: center;
-    max-width: 400px;
-    width: 90%;
-    animation: slideIn 0.3s ease-out;
+  background-color: var(--paper-card);
+  border: 1px solid var(--line);
+  padding: 40px 30px 30px;
+  border-radius: 6px;
+  text-align: center;
+  max-width: 360px;
+  width: 90%;
+  font-family: 'Karla', sans-serif;
+  color: var(--ink);
+  animation: slideIn 0.25s ease-out;
 }
 
 @keyframes slideIn {
-    from {
-        transform: translateY(-100px);
-        opacity: 0;
-    }
-    to {
-        transform: translateY(0);
-        opacity: 1;
-    }
+  from { transform: translateY(-30px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
 
-.popup-icon {
-    width: 60px;
-    height: 60px;
-    background-color: #4CAF50;
-    color: white;
-    border-radius: 50%;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    font-size: 30px;
-    margin: 0 auto 20px;
+.stamp-seal {
+  width: 84px;
+  height: 84px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  border: 3px double var(--green);
+  color: var(--green-dark);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(-8deg);
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .popup h3 {
-    margin: 0 0 10px;
-    color: #333;
-    font-size: 24px;
+  margin: 0 0 8px;
+  font-family: 'Fraunces', serif;
+  font-size: 21px;
 }
 
 .popup p {
-    margin: 0 0 20px;
-    color: #666;
-    font-size: 16px;
+  margin: 0 0 22px;
+  color: var(--ink-soft);
+  font-size: 14px;
 }
 
 .popup-btn {
-    background-color: #4CAF50;
-    color: white;
-    border: none;
-    padding: 12px 30px;
-    border-radius: 5px;
-    font-size: 16px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background-color 0.3s;
+  background-color: var(--green);
+  color: var(--paper-card);
+  border: none;
+  padding: 11px 26px;
+  border-radius: 3px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.15s;
 }
 
 .popup-btn:hover {
-    background-color: #45a049;
+  background-color: var(--green-dark);
 }
 
-/* Highlight for today's date */
-input[type="date"] {
-    background-color: #f9f9f9;
-}
-
-input[type="date"]:focus {
-    outline: none;
-    border-color: #4CAF50;
+@media (max-width: 480px) {
+  .ledger-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
 }
 </style>
 {% endblock %}

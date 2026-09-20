@@ -1,55 +1,788 @@
-{% extends "base.html" %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fertilizer Usage Entry</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --paper: #EBE3CC;
+            --card: #FBF8EE;
+            --ink: #26301E;
+            --ink-soft: #5B6350;
+            --green: #3F6B33;
+            --purple: #7c3aed;
+            --rule: #C7BC94;
+            --bag-color: #1565C0;
+            --kg-color: #2E7D32;
+            --radius: 8px;
+        }
 
-{% block title %}Fertilizer Uses - Agriculture System{% endblock %}
-{% block header %}Fertilizer Usage Entry{% endblock %}
-{% block subheader %}Record fertilizer application to crops{% endblock %}
+        * { margin: 0; padding: 0; box-sizing: border-box; }
 
-{% block content %}
-<form action="/insert/fertilizer_uses" method="POST">
-    <div class="form-group">
-        <label for="i_date">Application Date:</label>
-        <input type="date" id="i_date" name="i_date" required>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--paper);
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .container {
+            max-width: 1200px;
+            width: 100%;
+            background: var(--card);
+            border: 1px solid var(--rule);
+            border-radius: 12px;
+            padding: 24px 28px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 20px;
+        }
+
+        /* ========== FORM ========== */
+        .form-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 18px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid var(--ink);
+        }
+        .form-header .icon {
+            width: 40px;
+            height: 40px;
+            background: var(--purple);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+        .form-header h1 {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--ink);
+        }
+        .form-header .subtitle {
+            font-size: 12px;
+            color: var(--ink-soft);
+            font-weight: 500;
+        }
+        .form-header .btn-back {
+            margin-left: auto;
+            font-size: 13px;
+            color: var(--ink-soft);
+            text-decoration: none;
+            padding: 4px 14px;
+            background: #f1f5f9;
+            border-radius: 999px;
+            font-weight: 600;
+            transition: 0.3s;
+        }
+        .form-header .btn-back:hover { background: #e2e8f0; }
+
+        /* Common Fields - Compact */
+        .common-fields {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+            background: var(--paper);
+            padding: 14px 18px;
+            border-radius: var(--radius);
+            border: 1px solid var(--rule);
+            margin-bottom: 16px;
+        }
+        .common-fields .field label {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--ink-soft);
+            display: block;
+            margin-bottom: 3px;
+        }
+        .common-fields .field input,
+        .common-fields .field select {
+            width: 100%;
+            padding: 6px 10px;
+            border: 2px solid var(--rule);
+            border-radius: 6px;
+            font-size: 13px;
+            font-family: 'Inter', sans-serif;
+            background: white;
+            transition: 0.3s;
+        }
+        .common-fields .field input:focus,
+        .common-fields .field select:focus {
+            outline: none;
+            border-color: var(--purple);
+        }
+
+        /* Product Rows - Compact */
+        .product-row {
+            background: var(--paper);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius);
+            padding: 12px 16px;
+            margin-bottom: 10px;
+            position: relative;
+        }
+        .product-row .row-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            padding-bottom: 6px;
+            border-bottom: 1px dashed var(--rule);
+        }
+        .product-row .row-header .row-number {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--ink-soft);
+        }
+        .product-row .row-header .row-number span { color: var(--purple); }
+        .product-row .row-header .btn-remove {
+            background: none;
+            border: none;
+            color: #ef4444;
+            cursor: pointer;
+            font-size: 14px;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+        .product-row .row-header .btn-remove:hover { background: #fee2e2; }
+
+        .product-row .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 0.7fr 0.7fr 0.9fr;
+            gap: 10px;
+        }
+        .product-row .form-grid .field label {
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--ink-soft);
+            display: block;
+            margin-bottom: 2px;
+        }
+        .product-row .form-grid .field input,
+        .product-row .form-grid .field select {
+            width: 100%;
+            padding: 5px 8px;
+            border: 2px solid var(--rule);
+            border-radius: 4px;
+            font-size: 12px;
+            font-family: 'Inter', sans-serif;
+            background: white;
+            transition: 0.3s;
+        }
+        .product-row .form-grid .field input:focus,
+        .product-row .form-grid .field select:focus {
+            outline: none;
+            border-color: var(--purple);
+        }
+        .product-row .form-grid .field .price-status {
+            font-size: 9px;
+            color: var(--ink-soft);
+        }
+        .product-row .form-grid .field .price-status.success { color: #22c55e; }
+        .product-row .form-grid .field .price-status.error { color: #ef4444; }
+
+        .product-row .amount-display {
+            margin-top: 8px;
+            padding: 6px 12px;
+            background: #e8f5e9;
+            border-radius: 4px;
+            border: 1px solid var(--green);
+            font-weight: 700;
+            font-size: 14px;
+            color: var(--green);
+            text-align: right;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .btn-add-row {
+            width: 100%;
+            padding: 8px;
+            background: white;
+            border: 2px dashed var(--rule);
+            border-radius: var(--radius);
+            font-weight: 600;
+            font-size: 13px;
+            color: var(--ink-soft);
+            cursor: pointer;
+            transition: 0.3s;
+            font-family: 'Inter', sans-serif;
+            margin-top: 4px;
+        }
+        .btn-add-row:hover { border-color: var(--purple); color: var(--purple); }
+
+        .form-actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 2px solid var(--rule-soft);
+        }
+        .form-actions .btn {
+            padding: 10px 24px;
+            border: none;
+            border-radius: var(--radius);
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            flex: 1;
+            transition: 0.3s;
+        }
+        .form-actions .btn-primary {
+            background: var(--purple);
+            color: white;
+            box-shadow: 0 4px 12px rgba(124,58,237,0.3);
+        }
+        .form-actions .btn-primary:hover { transform: translateY(-2px); }
+        .form-actions .btn-secondary {
+            background: #f1f5f9;
+            color: var(--ink-soft);
+        }
+        .form-actions .btn-secondary:hover { background: #e2e8f0; }
+
+        .total-summary {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 16px;
+            background: #e8f5e9;
+            border-radius: var(--radius);
+            margin: 12px 0;
+            border: 1px solid var(--green);
+            font-weight: 700;
+            font-size: 14px;
+        }
+
+        /* ========== STOCK - Compact ========== */
+        .stock-column {
+            background: var(--paper);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius);
+            padding: 14px 16px;
+            max-height: calc(100vh - 120px);
+            overflow-y: auto;
+            position: sticky;
+            top: 16px;
+        }
+        .stock-column::-webkit-scrollbar { width: 4px; }
+        .stock-column::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 2px; }
+
+        .stock-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid var(--rule);
+            margin-bottom: 12px;
+        }
+        .stock-header h3 {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--ink);
+        }
+        .stock-header .badge {
+            background: var(--green);
+            color: white;
+            padding: 1px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-left: auto;
+        }
+
+        .stock-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--rule-soft);
+            gap: 6px;
+        }
+        .stock-item:last-child { border-bottom: none; }
+
+        .stock-item .name {
+            font-weight: 700;
+            font-size: 13px;
+            color: var(--ink);
+            text-transform: capitalize;
+            min-width: 50px;
+        }
+        .stock-item .name .tag {
+            font-size: 8px;
+            font-weight: 600;
+            display: block;
+            color: var(--ink-soft);
+        }
+
+        .stock-item .qty {
+            text-align: right;
+            font-size: 13px;
+            line-height: 1.2;
+        }
+        .stock-item .qty .bags {
+            font-weight: 900;
+            font-size: 15px;
+            color: var(--bag-color);
+        }
+        .stock-item .qty .kg {
+            font-weight: 900;
+            font-size: 15px;
+            color: var(--kg-color);
+        }
+        .stock-item .qty .label {
+            font-weight: 600;
+            font-size: 12px;
+        }
+        .stock-item .qty .total {
+            font-size: 10px;
+            color: var(--ink-soft);
+            font-weight: 500;
+            display: block;
+        }
+        .stock-item .qty .badge-status {
+            font-size: 9px;
+            padding: 1px 6px;
+            border-radius: 999px;
+            font-weight: 700;
+            display: inline-block;
+        }
+        .stock-item .qty .badge-status.normal { background: #e8f5e9; color: var(--green); }
+        .stock-item .qty .badge-status.low { background: #fef3c7; color: #d97706; }
+        .stock-item .qty .badge-status.critical { background: #fef2f2; color: #dc2626; }
+
+        .stock-empty {
+            text-align: center;
+            padding: 20px;
+            color: var(--ink-soft);
+            font-size: 13px;
+        }
+
+        /* ========== ALERTS ========== */
+        .alert-container {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            z-index: 9999;
+            max-width: 380px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .alert {
+            padding: 12px 16px;
+            border-radius: var(--radius);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 500;
+            font-size: 13px;
+            border-left: 4px solid;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+            animation: slideIn 0.4s ease-out;
+            backdrop-filter: blur(8px);
+        }
+        .alert-success { background: rgba(240,253,244,0.95); border-color: var(--green); color: var(--green); }
+        .alert-error { background: rgba(254,242,242,0.95); border-color: #ef4444; color: #991b1b; }
+        .alert .close { background: none; border: none; font-size: 16px; cursor: pointer; color: inherit; opacity: 0.5; padding: 0 4px; }
+        .alert .close:hover { opacity: 1; }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(60px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        /* ========== RESPONSIVE ========== */
+        @media (max-width: 900px) {
+            .container { grid-template-columns: 1fr; padding: 16px; }
+            .stock-column { position: static; max-height: 300px; order: -1; }
+            .common-fields { grid-template-columns: 1fr; }
+            .product-row .form-grid { grid-template-columns: 1fr 1fr; }
+        }
+        @media (max-width: 600px) {
+            body { padding: 10px; }
+            .container { padding: 12px; }
+            .form-header h1 { font-size: 17px; }
+            .product-row .form-grid { grid-template-columns: 1fr; }
+            .form-actions { flex-direction: column; }
+            .common-fields { padding: 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Flash Messages -->
+    <div class="alert-container" id="alertContainer">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">
+                        <i class="fas fa-{% if category == 'success' %}check-circle{% else %}exclamation-circle{% endif %}"></i>
+                        {{ message }}
+                        <button class="close" onclick="this.parentElement.remove()">&times;</button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
     </div>
-    
-    <div class="form-group">
-        <label for="name_batayidar">Batayidar Name:</label>
-        <select id="name_batayidar" name="name_batayidar" required>
-            {% for n in names %}
-            <option value="{{ n }}">{{ n }}</option>
-            {% endfor %}
-        </select>
-    </div>
-    
-    <div class="form-group">
-        <label for="crop">Crop:</label>
-        <select id="crop" name="crop" required>
-            {% for c in crops %}
-            <option value="{{ c }}">{{ c }}</option>
-            {% endfor %}
-        </select>
-    </div>
-    
-    <div class="form-group">
-        <label for="product_name">Fertilizer Product:</label>
-        <input type="text" id="product_name" name="product_name" required placeholder="Enter fertilizer name">
-    </div>
-    
-    <div class="form-row">
-        <div class="form-group">
-            <label for="qty">Quantity Used:</label>
-            <input type="number" id="qty" name="qty" step="0.01" min="0" required placeholder="Enter quantity">
+
+    <div class="container">
+
+        <!-- LEFT: FORM -->
+        <div class="form-column">
+            <!-- Header -->
+            <div class="form-header">
+                <div class="icon"><i class="fas fa-spray-can"></i></div>
+                <div>
+                    <h1>Fertilizer Usage</h1>
+                    <div class="subtitle">Record fertilizer application to crops</div>
+                </div>
+                <a href="{{ url_for('home') }}" class="btn-back"><i class="fas fa-home"></i> Home</a>
+            </div>
+
+            <form method="POST" action="{{ url_for('insert_fertilizer_uses') }}" id="fertilizerForm">
+
+                <!-- Common Fields -->
+                <div class="common-fields">
+                    <div class="field">
+                        <label>Date <span style="color:#ef4444;">*</span></label>
+                        <input type="date" name="i_date" value="{{ request.form.get('i_date', datetime.now().strftime('%Y-%m-%d')) }}" required>
+                    </div>
+                    <div class="field">
+                        <label>Batayidar <span style="color:#ef4444;">*</span></label>
+                        <select name="name_batayidar" required>
+                            <option value="">-- Select --</option>
+                            {% for name in names %}
+                                <option value="{{ name }}">{{ name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Crop <span style="color:#ef4444;">*</span></label>
+                        <select name="crop" required>
+                            <option value="">-- Select --</option>
+                            {% for crop in crops %}
+                                <option value="{{ crop }}">{{ crop }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Products -->
+                <div id="productRows">
+                    <div class="product-row" data-row="1">
+                        <div class="row-header">
+                            <span class="row-number">Product #<span>1</span></span>
+                            <button type="button" class="btn-remove" onclick="removeRow(this)" title="Remove">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <div class="form-grid">
+                            <div class="field">
+                                <label>Product <span style="color:#ef4444;">*</span></label>
+                                <select name="product_name_1" required onchange="fetchPrice(1)">
+                                    <option value="">-- Select --</option>
+                                    {% for product in fertilizer_products %}
+                                        <option value="{{ product }}">{{ product }}</option>
+                                    {% endfor %}
+                                </select>
+                                <div class="price-status" id="price_status_1"></div>
+                            </div>
+                            <div class="field">
+                                <label>Qty <span style="color:#ef4444;">*</span></label>
+                                <input type="number" name="qty_1" step="0.001" placeholder="0.00" required oninput="calcAmount(1)">
+                            </div>
+                            <div class="field">
+                                <label>Unit <span style="color:#ef4444;">*</span></label>
+                                <select name="unit_1" required onchange="fetchPrice(1); calcAmount(1)">
+                                    <option value="KG">KG</option>
+                                    <option value="bag">Bag</option>
+                                    <option value="L">L</option>
+                                    <option value="ml">ml</option>
+                                    <option value="g">g</option>
+                                    <option value="mg">mg</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label>Price (₹) <span style="color:#ef4444;">*</span></label>
+                                <input type="number" name="price_1" step="0.001" placeholder="Auto" required oninput="calcAmount(1)">
+                            </div>
+                        </div>
+                        <div class="amount-display" id="amount_display_1">₹ 0.00</div>
+                        <input type="hidden" id="amount_1" name="amount_1" value="0">
+                    </div>
+                </div>
+
+                <button type="button" class="btn-add-row" onclick="addRow()">
+                    <i class="fas fa-plus-circle"></i> Add Product
+                </button>
+
+                <div class="total-summary">
+                    <span>💰 Total: <span id="totalAmount">₹ 0.00</span></span>
+                    <span>📦 Items: <span id="totalItems">0</span></span>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary" id="submitBtn">
+                        <i class="fas fa-save"></i> Save
+                    </button>
+                    <button type="reset" class="btn btn-secondary" onclick="resetForm()">
+                        <i class="fas fa-undo"></i> Reset
+                    </button>
+                </div>
+            </form>
         </div>
-        
-        <div class="form-group">
-            <label for="price">Price (per unit):</label>
-            <input type="number" id="price" name="price" step="0.01" min="0" required placeholder="Enter price">
+
+        <!-- RIGHT: STOCK - Compact -->
+        <div class="stock-column">
+            <div class="stock-header">
+                <h3><i class="fas fa-warehouse" style="color:var(--green);"></i> Stock</h3>
+                <span class="badge">{{ stock|length if stock else 0 }}</span>
+            </div>
+
+            {% if stock %}
+                {% for item in stock %}
+                    {% set bags = item.full_bags %}
+                    {% set remaining = item.remaining_kg %}
+                    {% set total = item.qty_in_kg %}
+                    {% set capacity = item.bag_capacity %}
+                    {% set is_urea = item.is_urea %}
+
+                    <div class="stock-item">
+                        <span class="name">
+                            {{ item.product_name|capitalize }}
+                            {% if is_urea %}<span class="tag">45kg/bag</span>{% endif %}
+                        </span>
+                        <span class="qty">
+                            {% if bags > 0 and remaining > 0 %}
+                                <span class="bags">{{ bags }}</span><span class="label"> bag{{ 's' if bags > 1 else '' }}</span>
+                                <span style="font-weight:300;color:var(--ink-faint);">+</span>
+                                <span class="kg">{{ "%.2f"|format(remaining) }}</span><span class="label">KG</span>
+                            {% elif bags > 0 %}
+                                <span class="bags">{{ bags }}</span><span class="label"> bag{{ 's' if bags > 1 else '' }}</span>
+                            {% elif remaining > 0 %}
+                                <span class="kg">{{ "%.2f"|format(remaining) }}</span><span class="label">KG</span>
+                            {% else %}
+                                <span class="kg">0</span><span class="label">KG</span>
+                            {% endif %}
+                            <span class="total">{{ "%.2f"|format(total) }} KG | {{ capacity }} KG/bag</span>
+                            {% if total < 10 %}
+                                <span class="badge-status critical">⚠ Critical</span>
+                            {% elif total < 50 %}
+                                <span class="badge-status low">⚠ Low</span>
+                            {% else %}
+                                <span class="badge-status normal">✓ In Stock</span>
+                            {% endif %}
+                        </span>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <div class="stock-empty">
+                    <i class="fas fa-box-open" style="font-size:28px;display:block;margin-bottom:6px;"></i>
+                    No stock available
+                </div>
+            {% endif %}
         </div>
     </div>
-    
-    <button type="submit" class="submit-btn">
-        <span>Save Fertilizer Usage</span>
-    </button>
-</form>
 
-<a href="/" class="back-btn">← Back to Main Menu</a>
-{% endblock %}
+    <script>
+        var rowCount = 1;
+
+        function addRow() {
+            rowCount++;
+            var container = document.getElementById('productRows');
+            var firstRow = container.querySelector('.product-row');
+            var newRow = firstRow.cloneNode(true);
+
+            var num = rowCount;
+            newRow.dataset.row = num;
+            newRow.querySelector('.row-number span').textContent = num;
+
+            newRow.querySelectorAll('[name]').forEach(el => {
+                el.name = el.name.replace(/_\d+$/, '_' + num);
+                el.id = el.id ? el.id.replace(/_\d+$/, '_' + num) : '';
+            });
+            newRow.querySelectorAll('[id]').forEach(el => {
+                el.id = el.id.replace(/_\d+$/, '_' + num);
+            });
+
+            newRow.querySelectorAll('input').forEach(el => { if (el.type !== 'hidden') el.value = ''; });
+            newRow.querySelectorAll('select').forEach(el => el.selectedIndex = 0);
+            newRow.querySelector('.amount-display').textContent = '₹ 0.00';
+            newRow.querySelector('.price-status').textContent = '';
+
+            container.appendChild(newRow);
+            updateCount();
+        }
+
+        function removeRow(btn) {
+            var rows = document.querySelectorAll('.product-row');
+            if (rows.length <= 1) {
+                var row = btn.closest('.product-row');
+                row.style.border = '2px solid #ef4444';
+                setTimeout(() => { row.style.border = ''; }, 1500);
+                return;
+            }
+            btn.closest('.product-row').remove();
+            renumberRows();
+            updateTotals();
+        }
+
+        function renumberRows() {
+            document.querySelectorAll('.product-row').forEach((row, i) => {
+                var num = i + 1;
+                row.dataset.row = num;
+                row.querySelector('.row-number span').textContent = num;
+                row.querySelectorAll('[name]').forEach(el => {
+                    el.name = el.name.replace(/_\d+$/, '_' + num);
+                });
+                row.querySelectorAll('[id]').forEach(el => {
+                    el.id = el.id.replace(/_\d+$/, '_' + num);
+                });
+            });
+            rowCount = document.querySelectorAll('.product-row').length;
+            updateCount();
+        }
+
+        function updateCount() {
+            document.getElementById('totalItems').textContent = document.querySelectorAll('.product-row').length;
+        }
+
+        function fetchPrice(rowNum) {
+            var product = document.getElementById('product_name_' + rowNum).value;
+            var priceField = document.getElementById('price_' + rowNum);
+            var statusField = document.getElementById('price_status_' + rowNum);
+            var unitSelect = document.getElementById('unit_' + rowNum);
+
+            if (!product) {
+                priceField.value = '';
+                priceField.placeholder = 'Auto';
+                statusField.textContent = '';
+                return;
+            }
+
+            statusField.textContent = 'Loading...';
+            statusField.className = 'price-status';
+
+            fetch('/get_fertilizer_price?product_name=' + encodeURIComponent(product))
+                .then(r => r.json())
+                .then(data => {
+                    if (data.price) {
+                        var currentUnit = unitSelect ? unitSelect.value : 'KG';
+                        var displayPrice = data.price;
+
+                        if (data.unit === 'bag' && data.per_bag_price) {
+                            if (currentUnit === 'bag') {
+                                displayPrice = data.per_bag_price;
+                                statusField.textContent = '✓ ₹' + data.per_bag_price + '/bag';
+                            } else if (currentUnit === 'g') {
+                                displayPrice = data.price / 1000;
+                                statusField.textContent = '✓ ₹' + data.price + '/KG = ₹' + displayPrice + '/g';
+                            } else if (currentUnit === 'kg' || currentUnit === 'KG') {
+                                displayPrice = data.price;
+                                statusField.textContent = '✓ ₹' + data.price + '/KG';
+                            } else {
+                                displayPrice = data.price;
+                                statusField.textContent = '✓ ₹' + data.price + '/' + currentUnit;
+                            }
+                        } else {
+                            if (currentUnit === 'g') {
+                                displayPrice = data.price / 1000;
+                                statusField.textContent = '✓ ₹' + data.price + '/KG = ₹' + displayPrice + '/g';
+                            } else {
+                                displayPrice = data.price;
+                                statusField.textContent = '✓ ₹' + data.price + '/' + currentUnit;
+                            }
+                        }
+
+                        if (displayPrice < 0.01) {
+                            displayPrice = Math.round(displayPrice * 100000) / 100000;
+                        } else if (displayPrice < 1) {
+                            displayPrice = Math.round(displayPrice * 1000) / 1000;
+                        } else {
+                            displayPrice = Math.round(displayPrice * 100) / 100;
+                        }
+
+                        priceField.value = displayPrice;
+                        priceField.placeholder = 'Auto';
+                        statusField.className = 'price-status success';
+                    } else {
+                        priceField.value = '';
+                        priceField.placeholder = 'Enter';
+                        statusField.textContent = '⚠ No price found';
+                        statusField.className = 'price-status error';
+                    }
+                })
+                .catch(() => {
+                    priceField.value = '';
+                    priceField.placeholder = 'Enter';
+                    statusField.textContent = '⚠ Error';
+                    statusField.className = 'price-status error';
+                });
+        }
+
+        function calcAmount(rowNum) {
+            var qty = parseFloat(document.getElementById('qty_' + rowNum).value) || 0;
+            var price = parseFloat(document.getElementById('price_' + rowNum).value) || 0;
+            var amount = qty * price;
+            document.getElementById('amount_display_' + rowNum).textContent = '₹ ' + amount.toFixed(2);
+            document.getElementById('amount_' + rowNum).value = amount.toFixed(2);
+            updateTotals();
+        }
+
+        function updateTotals() {
+            var total = 0;
+            var items = 0;
+            document.querySelectorAll('.product-row').forEach(row => {
+                var qty = parseFloat(row.querySelector('[name*="qty_"]').value) || 0;
+                var price = parseFloat(row.querySelector('[name*="price_"]').value) || 0;
+                total += qty * price;
+                items++;
+            });
+            document.getElementById('totalAmount').textContent = '₹ ' + total.toFixed(2);
+            document.getElementById('totalItems').textContent = items;
+        }
+
+        function resetForm() {
+            document.querySelectorAll('.product-row').forEach(row => {
+                row.querySelectorAll('input').forEach(el => { if (el.type !== 'hidden') el.value = ''; });
+                row.querySelectorAll('select').forEach(el => el.selectedIndex = 0);
+                row.querySelector('.amount-display').textContent = '₹ 0.00';
+                row.querySelector('.price-status').textContent = '';
+            });
+            document.getElementById('i_date').value = new Date().toISOString().split('T')[0];
+            updateTotals();
+        }
+
+        // Form submit
+        document.getElementById('fertilizerForm').addEventListener('submit', function(e) {
+            var valid = false;
+            document.querySelectorAll('.product-row').forEach(row => {
+                var name = row.querySelector('[name*="product_name_"]').value;
+                var qty = parseFloat(row.querySelector('[name*="qty_"]').value);
+                var price = parseFloat(row.querySelector('[name*="price_"]').value);
+                if (name && qty > 0 && price > 0) valid = true;
+            });
+            if (!valid) {
+                e.preventDefault();
+                alert('Please fill at least one complete product entry.');
+            }
+        });
+
+        // Auto dismiss alerts
+        document.querySelectorAll('.alert').forEach(el => {
+            setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 400); }, 4000);
+        });
+    </script>
+</body>
+</html>

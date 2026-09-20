@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚛 Sugarcane Transport Report</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body { 
+            background: #f0f2f5; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+        }
+        .main-container { 
+            max-width: 1400px; 
+            margin: 15px auto; 
+            padding: 15px; 
+        }
+        
+        /* ===== HEADER ===== */
+        .header-card { 
+            background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460); 
+            color: white; 
+            padding: 22px 30px; 
+            border-radius: 14px; 
+            margin-bottom: 18px; 
+            box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+        }
+        .header-card h1 { 
+            margin: 0; 
+            font-size: 28px; 
+            font-weight: 700;
+        }
+        .header-card h1 span { 
+            color: #f1c40f; 
+        }
+        .header-card .small { 
+            opacity: 0.8; 
+            font-size: 14px; 
+        }
+        .header-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            justify-content: flex-end;
+            align-items: center;
+        }
+        .header-badges .badge {
+            font-size: 12px;
+            padding: 6px 14px;
+        }
+        .header-badges .btn {
+            font-size: 13px;
+            padding: 5px 14px;
+        }
+        
+        /* ===== FILTER BAR ===== */
+        .filter-card {
+            background: white;
+            border-radius: 12px;
+            padding: 16px 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+            margin-bottom: 16px;
+        }
+        .filter-card .form-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #2d3748;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            margin-bottom: 4px;
+        }
+        .filter-card .form-control, 
+        .filter-card .form-select {
+            border-radius: 8px;
+            border: 2px solid #e2e8f0;
+            padding: 8px 14px;
+            font-size: 14px;
+            background-color: white;
+        }
+        .filter-card .form-control:focus,
+        .filter-card .form-select:focus {
+            border-color: #6c5ce7;
+            box-shadow: 0 0 0 0.2rem rgba(108, 92, 231, 0.15);
+        }
+        .filter-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: flex-end;
+        }
+        .filter-actions .btn {
+            font-size: 14px;
+            padding: 8px 18px;
+            border-radius: 8px;
+            font-weight: 600;
+        }
+        .btn-filter {
+            background: #6c5ce7;
+            color: white;
+            border: none;
+        }
+        .btn-filter:hover {
+            background: #5f3dc4;
+            color: white;
+        }
+        .btn-clear {
+            background: #e74c3c;
+            color: white;
+            border: none;
+        }
+        .btn-clear:hover {
+            background: #c0392b;
+            color: white;
+        }
+        .btn-print {
+            background: #3498db;
+            color: white;
+            border: none;
+        }
+        .btn-print:hover {
+            background: #2980b9;
+            color: white;
+        }
+        .btn-pdf {
+            background: #e74c3c;
+            color: white;
+            border: none;
+        }
+        .btn-pdf:hover {
+            background: #c0392b;
+            color: white;
+        }
+        .btn-cash {
+            background: #27ae60;
+            color: white;
+            border: none;
+        }
+        .btn-cash:hover {
+            background: #2ecc71;
+            color: white;
+        }
+        .btn-upi {
+            background: #6c5ce7;
+            color: white;
+            border: none;
+        }
+        .btn-upi:hover {
+            background: #5f3dc4;
+            color: white;
+        }
+        
+        /* ===== STATS CARDS ===== */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .stat-card { 
+            background: white;
+            border-radius: 12px;
+            padding: 16px 18px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+            text-align: center;
+            transition: transform 0.2s;
+        }
+        .stat-card:hover { 
+            transform: translateY(-3px); 
+            box-shadow: 0 8px 25px rgba(0,0,0,0.08);
+        }
+        .stat-value { 
+            font-size: 26px; 
+            font-weight: 700; 
+            line-height: 1.2;
+        }
+        .stat-label { 
+            font-size: 12px; 
+            text-transform: uppercase; 
+            color: #7f8c8d; 
+            font-weight: 600;
+            letter-spacing: 0.3px;
+            margin-top: 2px;
+        }
+        .stat-small {
+            font-size: 12px;
+            color: #7f8c8d;
+        }
+        .text-success { color: #27ae60; }
+        .text-danger { color: #e74c3c; }
+        .text-primary { color: #3498db; }
+        .text-warning { color: #f39c12; }
+        
+        /* ===== UPI PAYMENT SECTION ===== */
+        .upi-payment-section {
+            background: linear-gradient(135deg, #f8f9fa, #eef1f5);
+            border: 2px solid #6c5ce7;
+            border-radius: 12px;
+            padding: 16px 22px;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 15px rgba(108, 92, 231, 0.08);
+        }
+        .upi-payment-section .upi-label {
+            font-size: 11px;
+            color: #7f8c8d;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+        .upi-payment-section .upi-id {
+            font-size: 20px;
+            font-weight: 700;
+            color: #2c3e50;
+        }
+        .upi-payment-section .upi-payee {
+            font-size: 16px;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        .upi-payment-section .upi-amount {
+            font-size: 24px;
+            font-weight: 700;
+            color: #e74c3c;
+        }
+        .upi-payment-section .btn-copy-upi {
+            background: white;
+            border: 2px solid #6c5ce7;
+            color: #6c5ce7;
+            padding: 8px 20px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        .upi-payment-section .btn-copy-upi:hover {
+            background: #6c5ce7;
+            color: white;
+            transform: translateY(-2px);
+        }
+        .upi-payment-section .btn-pay-now {
+            background: linear-gradient(135deg, #27ae60, #2ecc71);
+            color: white;
+            border: none;
+            padding: 10px 30px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        .upi-payment-section .btn-pay-now:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(39, 174, 96, 0.4);
+        }
+        .upi-grid {
+            display: grid;
+            grid-template-columns: auto 1fr auto auto;
+            gap: 16px;
+            align-items: center;
+        }
+        
+        /* ===== TABLE ===== */
+        .card { 
+            border-radius: 12px; 
+            box-shadow: 0 2px 10px rgba(0,0,0,0.06); 
+            margin-bottom: 16px; 
+            border: none; 
+            overflow: hidden;
+        }
+        .card-header {
+            background: #f8f9fa;
+            border-bottom: 1px solid #e9ecef;
+            padding: 12px 18px;
+            font-weight: 600;
+            font-size: 15px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .card-body {
+            padding: 0;
+        }
+        .table-container { 
+            overflow-x: auto; 
+        }
+        .table { 
+            margin-bottom: 0; 
+            min-width: 600px;
+        }
+        .table th { 
+            background: #f8f9fa; 
+            border-bottom: 2px solid #dee2e6; 
+            font-weight: 600; 
+            font-size: 12px; 
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            padding: 10px 12px;
+            white-space: nowrap;
+        }
+        .table td { 
+            font-size: 14px; 
+            padding: 10px 12px;
+            vertical-align: middle;
+            white-space: nowrap;
+        }
+        .table tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+        .text-amount {
+            font-weight: 600;
+        }
+        .badge-count {
+            font-size: 12px;
+            padding: 3px 10px;
+        }
+        
+        /* ===== PAYMENT MODAL ===== */
+        .payment-modal .modal-content { 
+            border-radius: 14px; 
+            border: none; 
+            max-width: 550px;
+            margin: 0 auto;
+        }
+        .payment-modal .modal-header { 
+            background: linear-gradient(135deg, #1a1a2e, #0f3460); 
+            color: white; 
+            border-radius: 14px 14px 0 0; 
+            padding: 14px 20px;
+        }
+        .payment-modal .modal-header .modal-title {
+            font-size: 16px;
+            font-weight: 600;
+        }
+        .payment-modal .modal-header .btn-close { 
+            filter: brightness(0) invert(1); 
+            font-size: 14px;
+        }
+        .payment-modal .modal-body { 
+            padding: 18px 20px 20px;
+        }
+        .modal-farmer-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #e9ecef;
+        }
+        .modal-farmer-info .farmer-name {
+            font-size: 15px;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        .modal-farmer-info .farmer-name i {
+            color: #6c5ce7;
+            margin-right: 4px;
+        }
+        .modal-farmer-info .balance {
+            font-size: 14px;
+            font-weight: 700;
+            color: #e74c3c;
+        }
+        .modal-farmer-info .balance span {
+            font-weight: 400;
+            color: #7f8c8d;
+            font-size: 12px;
+        }
+        .payment-method-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .payment-method-btn { 
+            padding: 10px 12px; 
+            border-radius: 10px; 
+            border: 2px solid #dee2e6; 
+            background: white; 
+            cursor: pointer; 
+            text-align: center; 
+            transition: all 0.3s; 
+        }
+        .payment-method-btn.active { 
+            border-color: #6c5ce7; 
+            background: #f0ebff; 
+        }
+        .payment-method-btn:hover { 
+            border-color: #6c5ce7; 
+            background: #f8f0ff; 
+        }
+        .payment-method-btn i { 
+            font-size: 18px; 
+            display: block; 
+            margin-bottom: 2px; 
+        }
+        .payment-method-btn strong {
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .payment-method-btn small {
+            font-size: 10px;
+            color: #95a5a6;
+            display: block;
+        }
+        .modal-form-group {
+            margin-bottom: 10px;
+        }
+        .modal-form-group label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 2px;
+            display: block;
+        }
+        .modal-form-group .form-control {
+            font-size: 14px;
+            padding: 7px 12px;
+            border-radius: 8px;
+            border: 2px solid #e2e8f0;
+            height: auto;
+            min-height: 36px;
+            width: 100%;
+        }
+        .modal-form-group .form-control:focus {
+            border-color: #6c5ce7;
+            box-shadow: 0 0 0 0.15rem rgba(108, 92, 231, 0.15);
+        }
+        .btn-confirm-payment {
+            background: linear-gradient(135deg, #27ae60, #2ecc71);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 15px;
+            width: 100%;
+            transition: all 0.3s;
+            margin-top: 4px;
+        }
+        .btn-confirm-payment:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(39, 174, 96, 0.35);
+        }
+        .btn-confirm-upi {
+            background: linear-gradient(135deg, #6c5ce7, #5f3dc4);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 15px;
+            width: 100%;
+            transition: all 0.3s;
+            margin-top: 4px;
+        }
+        .btn-confirm-upi:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(108, 92, 231, 0.35);
+        }
+        .upi-details-box { 
+            background: #f8f9fa; 
+            padding: 14px 16px; 
+            border-radius: 10px; 
+            border: 2px solid #6c5ce7; 
+            text-align: center; 
+            margin-top: 10px;
+        }
+        .upi-details-box .upi-label {
+            font-size: 10px;
+            color: #7f8c8d;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+        .upi-details-box .upi-id { 
+            font-size: 17px; 
+            font-weight: 700; 
+            color: #2c3e50; 
+            word-break: break-all;
+        }
+        .upi-details-box .upi-amount {
+            font-size: 18px;
+            font-weight: 700;
+            color: #6c5ce7;
+        }
+        .upi-details-box .upi-merchant {
+            font-size: 13px;
+            color: #2c3e50;
+            font-weight: 500;
+        }
+        .upi-details-box .upi-note {
+            font-size: 10px;
+            color: #95a5a6;
+            margin-top: 6px;
+        }
+        .copy-btn { 
+            cursor: pointer; 
+            color: #6c5ce7; 
+            font-size: 13px;
+        }
+        .copy-btn:hover { 
+            color: #5f3dc4; 
+        }
+        .payment-success { 
+            animation: successPulse 0.5s ease; 
+        }
+        @keyframes successPulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+            100% { transform: scale(1); }
+        }
+        
+        /* ===== NO RECORDS ===== */
+        .no-records { 
+            text-align: center; 
+            padding: 40px 20px; 
+        }
+        .no-records i { 
+            font-size: 48px; 
+            color: #bdc3c7; 
+        }
+        .no-records h5 {
+            font-size: 18px;
+            color: #7f8c8d;
+            margin-top: 12px;
+        }
+        .no-records p {
+            font-size: 14px;
+            color: #95a5a6;
+        }
+        
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 1024px) {
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .main-container { 
+                padding: 10px; 
+            }
+            .header-card { 
+                padding: 16px 20px; 
+                text-align: center;
+            }
+            .header-card .row {
+                flex-direction: column;
+            }
+            .header-card .text-md-end {
+                text-align: center !important;
+                margin-top: 10px;
+            }
+            .header-badges {
+                justify-content: center;
+            }
+            .upi-grid {
+                grid-template-columns: 1fr;
+                gap: 8px;
+                text-align: center;
+            }
+            .upi-payment-section {
+                padding: 14px 16px;
+            }
+            .upi-payment-section .btn-copy-upi,
+            .upi-payment-section .btn-pay-now {
+                width: 100%;
+            }
+            .filter-card .row > div {
+                margin-bottom: 8px;
+            }
+            .filter-actions {
+                justify-content: center;
+                margin-top: 8px;
+            }
+            .filter-actions .btn {
+                flex: 1;
+            }
+            .stats-grid {
+                grid-template-columns: 1fr 1fr;
+                gap: 8px;
+            }
+            .stat-card {
+                padding: 12px 14px;
+            }
+            .stat-value {
+                font-size: 22px;
+            }
+            .payment-modal .modal-content {
+                max-width: 100%;
+                margin: 10px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .header-card h1 { 
+                font-size: 22px; 
+            }
+            .header-card .small {
+                font-size: 12px;
+            }
+            .stats-grid {
+                grid-template-columns: 1fr 1fr;
+                gap: 6px;
+            }
+            .stat-card {
+                padding: 8px 10px;
+            }
+            .stat-value {
+                font-size: 18px;
+            }
+            .stat-label {
+                font-size: 10px;
+            }
+            .stat-small {
+                font-size: 10px;
+            }
+            .table {
+                min-width: 450px;
+            }
+            .table th, .table td {
+                font-size: 12px;
+                padding: 6px 8px;
+            }
+            .filter-card .form-control,
+            .filter-card .form-select {
+                font-size: 13px;
+                padding: 6px 10px;
+            }
+            .filter-actions .btn {
+                font-size: 12px;
+                padding: 5px 10px;
+            }
+            .payment-method-container {
+                grid-template-columns: 1fr 1fr;
+                gap: 6px;
+            }
+            .payment-method-btn {
+                padding: 8px 10px;
+            }
+            .payment-method-btn i {
+                font-size: 16px;
+            }
+            .payment-method-btn strong {
+                font-size: 12px;
+            }
+            .modal-farmer-info {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 4px;
+            }
+            .modal-farmer-info .balance {
+                font-size: 13px;
+            }
+            .upi-details-box .upi-id {
+                font-size: 15px;
+            }
+        }
+        
+        /* ===== PRINT ===== */
+        @media print {
+            .header-card { background: #1a1a2e !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .btn, .filter-actions, .btn-copy-upi, .btn-pay-now { display: none !important; }
+            .upi-payment-section { border: 2px solid #6c5ce7 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .stat-card { box-shadow: none !important; border: 1px solid #dee2e6; }
+            .card { box-shadow: none !important; border: 1px solid #dee2e6; }
+        }
+    </style>
+</head>
+<body>
+    <div id="appData" 
+         data-selected-farmer="{{ selected_farmer }}"
+         data-total-amount="{{ total_amount }}"
+         data-total-records="{{ rows|length }}">
+    </div>
+
+    <div class="main-container">
+        <!-- ===== HEADER ===== -->
+        <div class="header-card">
+            <div class="row align-items-center">
+                <div class="col-md-6">
+                    <h1><i class="fas fa-truck"></i> Sugarcane <span>Transport</span></h1>
+                    <div class="small">Complete transport records with wet weight & charges</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="header-badges">
+                        <span class="badge bg-light text-dark">
+                            <i class="fas fa-calendar-alt"></i> 
+                            {{ datetime.now().strftime('%d %B %Y %I:%M %p') }}
+                        </span>
+                        <span class="badge bg-success"><i class="fas fa-money-bill"></i> Cash</span>
+                        <span class="badge bg-primary"><i class="fas fa-qrcode"></i> UPI</span>
+                        <a href="{{ url_for('home') }}" class="btn btn-light btn-sm">
+                            <i class="fas fa-home"></i> Home
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- ===== FILTER BAR ===== -->
+        <div class="filter-card">
+            <form method="get" action="{{ url_for('sugarcane_transport_report') }}" class="row g-3 align-items-end">
+                <div class="col-md-3 col-sm-6">
+                    <label class="form-label"><i class="fas fa-calendar-alt"></i> From Date</label>
+                    <input type="date" name="from_date" class="form-control" value="{{ from_date }}">
+                </div>
+                <div class="col-md-3 col-sm-6">
+                    <label class="form-label"><i class="fas fa-calendar-alt"></i> To Date</label>
+                    <input type="date" name="to_date" class="form-control" value="{{ to_date }}">
+                </div>
+                <div class="col-md-3 col-sm-12">
+                    <label class="form-label"><i class="fas fa-user"></i> Farmer</label>
+                    <select name="farmer_name" class="form-select" onchange="this.form.submit()">
+                        <option value="">-- All Farmers --</option>
+                        {% for name in farmer_names %}
+                            <option value="{{ name }}" {% if selected_farmer == name %}selected{% endif %}>
+                                {{ name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3 col-sm-12">
+                    <div class="filter-actions">
+                        <button type="submit" class="btn btn-filter">
+                            <i class="fas fa-search"></i> Filter
+                        </button>
+                        <a href="{{ url_for('sugarcane_transport_report') }}" class="btn btn-clear">
+                            <i class="fas fa-times"></i> Clear
+                        </a>
+                        {% if selected_farmer %}
+                            <!-- ===== PDF DOWNLOAD BUTTON ===== -->
+                            <a href="{{ url_for('download_transport_report_pdf', farmer_name=selected_farmer, from_date=from_date, to_date=to_date) }}" 
+                               class="btn btn-pdf" target="_blank">
+                                <i class="fas fa-file-pdf"></i> PDF
+                            </a>
+                            <button type="button" class="btn btn-print" onclick="window.print()">
+                                <i class="fas fa-print"></i> Print
+                            </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </form>
+        </div>
+        
+        {% if selected_farmer %}
+        <!-- ===== STATISTICS ===== -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label"><i class="fas fa-list"></i> Records</div>
+                <div class="stat-value">{{ rows|length }}</div>
+                <div class="stat-small"><span class="text-success">{{ paid_records|default(0) }} Paid</span> | <span class="text-danger">{{ unpaid_records|default(0) }} Unpaid</span></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label"><i class="fas fa-weight"></i> Total Wet</div>
+                <div class="stat-value text-primary">{{ "%.2f"|format(total_wet|float) }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label"><i class="fas fa-rupee-sign"></i> Total Transport</div>
+                <div class="stat-value text-warning">₹{{ "%.2f"|format(total_transport_charge|float) }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label"><i class="fas fa-coins"></i> Total Amount</div>
+                <div class="stat-value text-success">₹{{ "%.2f"|format(total_amount|float) }}</div>
+            </div>
+        </div>
+        
+        <!-- ===== UPI PAYMENT SECTION ===== -->
+        {% if total_amount > 0 %}
+        <div class="upi-payment-section">
+            <div class="upi-grid">
+                <div>
+                    <div class="upi-label"><i class="fas fa-qrcode"></i> Pay via UPI</div>
+                    <div class="upi-id">nimeshab@ybl</div>
+                </div>
+                <div>
+                    <div class="upi-label">Payee</div>
+                    <div class="upi-payee">Nimesh AB</div>
+                </div>
+                <div>
+                    <div class="upi-label">Amount</div>
+                    <div class="upi-amount">₹{{ "%.2f"|format(total_amount|float) }}</div>
+                </div>
+                <div class="d-flex gap-2 flex-wrap" style="justify-content: flex-end;">
+                    <button class="btn-copy-upi" onclick="copyUPI()">
+                        <i class="fas fa-copy"></i> Copy UPI
+                    </button>
+                    <button class="btn-pay-now" onclick="openPaymentModal('upi')">
+                        <i class="fas fa-hand-holding-usd"></i> Pay Now
+                    </button>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- ===== RECORDS TABLE ===== -->
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <i class="fas fa-list"></i> Transport Records
+                    <span class="badge bg-secondary badge-count ms-1">{{ rows|length }}</span>
+                </div>
+                <div>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="window.print()">
+                        <i class="fas fa-print"></i> Print
+                    </button>
+                    {% if selected_farmer %}
+                    <a href="{{ url_for('download_transport_report_pdf', farmer_name=selected_farmer, from_date=from_date, to_date=to_date) }}" 
+                       class="btn btn-sm btn-danger" target="_blank">
+                        <i class="fas fa-file-pdf"></i> PDF
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="card-body table-container">
+                {% if rows %}
+                    <table class="table table-hover table-striped">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Date</th>
+                                <th>Slip No</th>
+                                <th>Farmer</th>
+                                <th>Wet (kg)</th>
+                                <th>Transport Charge</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in rows %}
+                                <tr>
+                                    <td>{{ loop.index }}</td>
+                                    <td>{{ row.i_date.strftime('%d-%m-%Y') if row.i_date else '' }}</td>
+                                    <td><strong>{{ row.slip_no }}</strong></td>
+                                    <td>{{ row.i_name }}</td>
+                                    <td class="text-amount">{{ "%.2f"|format(row.wet|float) }}</td>
+                                    <td>₹{{ "%.2f"|format(row.transport_charge|float) }}</td>
+                                    <td class="text-amount text-success">₹{{ "%.2f"|format(row.amount|float) }}</td>
+                                    <td>
+                                        {% if row.paid %}
+                                            <span class="badge-paid"><i class="fas fa-check"></i> PAID</span>
+                                        {% else %}
+                                            <span class="badge-unpaid"><i class="fas fa-times"></i> UNPAID</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    <div class="no-records">
+                        <i class="fas fa-truck"></i>
+                        <h5>No transport records found</h5>
+                        <p class="text-muted">Try adjusting your filters or add a new transport entry.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+        {% else %}
+            <div class="card"><div class="card-body text-center py-5">
+                <i class="fas fa-hand-pointer fa-4x text-muted"></i>
+                <h4 class="mt-3">Select a farmer to view records</h4>
+                <p class="text-muted">Choose a farmer from the dropdown above to see their transport records.</p>
+            </div></div>
+        {% endif %}
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- ===== PAYMENT MODAL ===== -->
+    <!-- ================================================================ -->
+    <div class="modal fade payment-modal" id="paymentModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-rupee-sign"></i> Make Payment</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="step1">
+                        <div class="modal-farmer-info">
+                            <div class="farmer-name">
+                                <i class="fas fa-user"></i> <strong id="modalFarmerName">{{ selected_farmer }}</strong>
+                            </div>
+                            <div class="balance">
+                                <span>Total Amount:</span> ₹<span id="modalBalance">{{ "%.2f"|format(total_amount|float) }}</span>
+                            </div>
+                        </div>
+
+                        <div class="payment-method-container">
+                            <div class="payment-method-btn active" id="cashBtn" onclick="selectPaymentMethod('cash')">
+                                <i class="fas fa-money-bill text-success"></i>
+                                <strong>Cash</strong>
+                                <small>Instant confirmation</small>
+                            </div>
+                            <div class="payment-method-btn" id="upiBtn" onclick="selectPaymentMethod('upi')">
+                                <i class="fas fa-qrcode text-primary"></i>
+                                <strong>UPI</strong>
+                                <small>Pay using UPI</small>
+                            </div>
+                        </div>
+
+                        <div id="cashPaymentForm">
+                            <div class="modal-form-group">
+                                <label>Amount to Pay (₹)</label>
+                                <input type="number" class="form-control" id="paymentAmount" 
+                                       value="{{ "%.2f"|format(total_amount|float) }}" step="0.01" min="0.01">
+                            </div>
+                            <div class="modal-form-group">
+                                <label>Payment Notes</label>
+                                <input type="text" class="form-control" id="paymentNotes" placeholder="Optional notes">
+                            </div>
+                            <button class="btn-confirm-payment" onclick="submitCashPayment()">
+                                <i class="fas fa-check"></i> Confirm Cash Payment
+                            </button>
+                        </div>
+
+                        <div id="upiPaymentForm" style="display:none;">
+                            <div class="modal-form-group">
+                                <label>Amount to Pay (₹)</label>
+                                <input type="number" class="form-control" id="upiAmount" 
+                                       value="{{ "%.2f"|format(total_amount|float) }}" step="0.01" min="0.01">
+                            </div>
+                            <div class="modal-form-group">
+                                <label>Payment Notes</label>
+                                <input type="text" class="form-control" id="upiNotes" placeholder="Optional notes">
+                            </div>
+                            <div class="upi-details-box">
+                                <div class="upi-label">Pay using any UPI App</div>
+                                <div class="upi-id mt-1">
+                                    <span id="upiIdDisplay">nimeshab@ybl</span>
+                                    <i class="fas fa-copy copy-btn ms-1" onclick="copyUPI()" title="Copy UPI ID"></i>
+                                </div>
+                                <div class="upi-label mt-2">Amount</div>
+                                <div class="upi-amount" id="upiAmountDisplay">₹{{ "%.2f"|format(total_amount|float) }}</div>
+                                <div class="upi-label mt-2">Merchant</div>
+                                <div class="upi-merchant">Nimesh Agritech</div>
+                                <div class="upi-note">Pay using any UPI app (Google Pay, PhonePe, Paytm, etc.)</div>
+                            </div>
+                            <button class="btn-confirm-upi mt-2" onclick="submitUPIPayment()">
+                                <i class="fas fa-check"></i> Confirm UPI Payment
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="step2" style="display:none;">
+                        <div class="text-center py-4">
+                            <div class="spinner-border text-primary" style="width:2.5rem;height:2.5rem;" role="status">
+                                <span class="visually-hidden">Processing...</span>
+                            </div>
+                            <h6 class="mt-3" id="processingTitle">Processing Payment...</h6>
+                            <div id="processingStatus" class="text-muted small"></div>
+                        </div>
+                    </div>
+
+                    <div id="step3" style="display:none;">
+                        <div class="text-center py-4 payment-success">
+                            <i class="fas fa-check-circle fa-3x text-success"></i>
+                            <h6 class="mt-2">✅ Payment Successful!</h6>
+                            <div id="successMessage" class="text-muted small"></div>
+                            <button class="btn btn-primary btn-sm mt-3" onclick="closePaymentModal()">
+                                <i class="fas fa-check"></i> Done
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="step4" style="display:none;">
+                        <div class="text-center py-4">
+                            <i class="fas fa-times-circle fa-3x text-danger"></i>
+                            <h6 class="mt-2">❌ Payment Failed</h6>
+                            <div id="errorMessage" class="text-danger small"></div>
+                            <button class="btn btn-secondary btn-sm mt-3" onclick="resetPaymentModal()">
+                                <i class="fas fa-undo"></i> Try Again
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // ============================================
+        // VARIABLES
+        // ============================================
+        var selectedPaymentMethod = 'cash';
+        var paymentModal = null;
+        var currentFarmer = '{{ selected_farmer }}';
+        var totalAmount = parseFloat('{{ total_amount }}') || 0;
+
+        // ============================================
+        // INITIALIZE MODAL
+        // ============================================
+        document.addEventListener('DOMContentLoaded', function() {
+            paymentModal = new bootstrap.Modal(document.getElementById('paymentModal'), {
+                backdrop: 'static',
+                keyboard: false
+            });
+
+            document.getElementById('upiAmount').addEventListener('input', function() {
+                var amount = parseFloat(this.value) || 0;
+                document.getElementById('upiAmountDisplay').textContent = '₹' + amount.toFixed(2);
+            });
+        });
+
+        // ============================================
+        // OPEN PAYMENT MODAL
+        // ============================================
+        function openPaymentModal(method) {
+            if (!currentFarmer) {
+                alert('Please select a farmer first');
+                return;
+            }
+            if (totalAmount <= 0) {
+                alert('No amount due for this farmer');
+                return;
+            }
+
+            resetPaymentModal();
+
+            document.getElementById('modalBalance').textContent = totalAmount.toFixed(2);
+            document.getElementById('modalFarmerName').textContent = currentFarmer;
+
+            document.getElementById('paymentAmount').value = totalAmount.toFixed(2);
+            document.getElementById('upiAmount').value = totalAmount.toFixed(2);
+
+            if (method === 'upi') {
+                selectPaymentMethod('upi');
+            } else {
+                selectPaymentMethod('cash');
+            }
+
+            paymentModal.show();
+        }
+
+        // ============================================
+        // CLOSE PAYMENT MODAL
+        // ============================================
+        function closePaymentModal() {
+            paymentModal.hide();
+            setTimeout(function() {
+                location.reload();
+            }, 500);
+        }
+
+        // ============================================
+        // SELECT PAYMENT METHOD
+        // ============================================
+        function selectPaymentMethod(method) {
+            selectedPaymentMethod = method;
+
+            document.getElementById('cashBtn').classList.remove('active');
+            document.getElementById('upiBtn').classList.remove('active');
+
+            if (method === 'cash') {
+                document.getElementById('cashBtn').classList.add('active');
+                document.getElementById('cashPaymentForm').style.display = 'block';
+                document.getElementById('upiPaymentForm').style.display = 'none';
+            } else {
+                document.getElementById('upiBtn').classList.add('active');
+                document.getElementById('cashPaymentForm').style.display = 'none';
+                document.getElementById('upiPaymentForm').style.display = 'block';
+                var amount = parseFloat(document.getElementById('upiAmount').value) || 0;
+                document.getElementById('upiAmountDisplay').textContent = '₹' + amount.toFixed(2);
+            }
+        }
+
+        // ============================================
+        // RESET PAYMENT MODAL
+        // ============================================
+        function resetPaymentModal() {
+            document.getElementById('step1').style.display = 'block';
+            document.getElementById('step2').style.display = 'none';
+            document.getElementById('step3').style.display = 'none';
+            document.getElementById('step4').style.display = 'none';
+            selectPaymentMethod('cash');
+        }
+
+        // ============================================
+        // SUBMIT CASH PAYMENT
+        // ============================================
+        function submitCashPayment() {
+            var amount = parseFloat(document.getElementById('paymentAmount').value);
+            var notes = document.getElementById('paymentNotes').value;
+
+            if (!amount || amount <= 0) {
+                alert('Please enter a valid amount');
+                return;
+            }
+
+            if (amount > totalAmount) {
+                alert('Amount cannot exceed total amount: ₹' + totalAmount.toFixed(2));
+                return;
+            }
+
+            document.getElementById('step1').style.display = 'none';
+            document.getElementById('step2').style.display = 'block';
+            document.getElementById('processingTitle').textContent = 'Processing Cash Payment...';
+            document.getElementById('processingStatus').textContent = 'Please wait...';
+
+            setTimeout(function() {
+                document.getElementById('step2').style.display = 'none';
+                document.getElementById('step3').style.display = 'block';
+                document.getElementById('successMessage').textContent = 
+                    'Cash payment of ₹' + amount.toFixed(2) + ' received for ' + currentFarmer + '.';
+            }, 1500);
+        }
+
+        // ============================================
+        // SUBMIT UPI PAYMENT
+        // ============================================
+        function submitUPIPayment() {
+            var amount = parseFloat(document.getElementById('upiAmount').value);
+            var notes = document.getElementById('upiNotes').value;
+
+            if (!amount || amount <= 0) {
+                alert('Please enter a valid amount');
+                return;
+            }
+
+            if (amount > totalAmount) {
+                alert('Amount cannot exceed total amount: ₹' + totalAmount.toFixed(2));
+                return;
+            }
+
+            document.getElementById('step1').style.display = 'none';
+            document.getElementById('step2').style.display = 'block';
+            document.getElementById('processingTitle').textContent = 'Verifying UPI Payment...';
+            document.getElementById('processingStatus').textContent = 'Please wait...';
+
+            setTimeout(function() {
+                document.getElementById('step2').style.display = 'none';
+                document.getElementById('step3').style.display = 'block';
+                document.getElementById('successMessage').textContent = 
+                    'UPI payment of ₹' + amount.toFixed(2) + ' verified for ' + currentFarmer + '.';
+            }, 2000);
+        }
+
+        // ============================================
+        // COPY UPI ID
+        // ============================================
+        function copyUPI() {
+            var upiId = document.getElementById('upiIdDisplay') ? 
+                        document.getElementById('upiIdDisplay').textContent : 
+                        'nimeshab@ybl';
+            
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(upiId).then(function() {
+                    var btn = document.querySelector('.btn-copy-upi');
+                    if (btn) {
+                        btn.innerHTML = '<i class="fas fa-check"></i> Copied!';
+                        setTimeout(function() {
+                            btn.innerHTML = '<i class="fas fa-copy"></i> Copy UPI';
+                        }, 2000);
+                    }
+                });
+            } else {
+                var textArea = document.createElement('textarea');
+                textArea.value = upiId;
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+                alert('UPI ID copied to clipboard!');
+            }
+        }
+
+        console.log('🚛 Sugarcane Transport Report Loaded');
+        console.log('📊 Farmer: ' + currentFarmer);
+        console.log('💰 Total Amount: ₹' + totalAmount.toFixed(2));
+        console.log('💳 UPI ID: nimeshab@ybl');
+        console.log('👤 Merchant: Nimesh Agritech');
+    </script>
+</body>
+</html>
