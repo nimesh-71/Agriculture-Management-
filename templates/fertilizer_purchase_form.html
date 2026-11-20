@@ -28,7 +28,7 @@
             align-items: flex-start;
         }
         .container {
-            max-width: 900px;
+            max-width: 1000px;
             width: 100%;
             background: var(--card);
             border: 1px solid var(--rule);
@@ -72,10 +72,10 @@
         }
         .header .back:hover { background: #e2e8f0; }
 
-        /* Common Fields */
+        /* Common Fields - 4 COLUMNS */
         .common-fields {
             display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
+            grid-template-columns: 1fr 1fr 1fr 1fr;
             gap: 10px;
             background: var(--paper);
             padding: 10px 14px;
@@ -246,7 +246,7 @@
             gap: 10px;
             margin-top: 12px;
             padding-top: 12px;
-            border-top: 2px solid var(--rule-soft);
+            border-top: 2px solid var(--rule);
         }
         .actions .btn {
             padding: 8px 20px;
@@ -355,9 +355,11 @@
             margin-left: 4px;
         }
 
+        @media (max-width: 800px) {
+            .common-fields { grid-template-columns: 1fr 1fr; }
+        }
         @media (max-width: 700px) {
             .container { padding: 14px 16px; }
-            .common-fields { grid-template-columns: 1fr 1fr; }
             .product-row .grid { grid-template-columns: 1fr 1fr; }
             .product-row .auto-display { grid-template-columns: 1fr; }
         }
@@ -403,7 +405,7 @@
 
         <form method="POST" action="{{ url_for('insert_fertilizer_purchase') }}" enctype="multipart/form-data" id="form">
 
-            <!-- Common Fields -->
+            <!-- Common Fields (4 COLUMNS WITH FARMER NAME DROPDOWN) -->
             <div class="common-fields">
                 <div class="field">
                     <label>Date <span style="color:#ef4444;">*</span></label>
@@ -412,6 +414,18 @@
                 <div class="field">
                     <label>Permit No. <span style="color:#ef4444;">*</span></label>
                     <input type="text" name="permit_no" id="permit_no" placeholder="Enter permit number" required value="{{ request.form.get('permit_no', '') }}">
+                </div>
+                <div class="field">
+                    <label>Farmer Name <span style="color:#ef4444;">*</span></label>
+                    <!-- CHANGED TO DROPDOWN -->
+                    <select name="farmer_name" id="farmer_name" required>
+                        <option value="" disabled {% if not request.form.get('farmer_name') %}selected{% endif %}>Select Farmer</option>
+                        <option value="Snehlata Baruaole" {% if request.form.get('farmer_name') == 'Snehlata Baruaole' %}selected{% endif %}>Snehlata Baruaole</option>
+                        <option value="Aseem Baruaole" {% if request.form.get('farmer_name') == 'Aseem Baruaole' %}selected{% endif %}>Aseem Baruaole</option>
+                        <option value="Nimesh Baruaole" {% if request.form.get('farmer_name') == 'Nimesh Baruaole' %}selected{% endif %}>Nimesh Baruaole</option>
+                        <option value="Priti Baruaole" {% if request.form.get('farmer_name') == 'Priti Baruaole' %}selected{% endif %}>Priti Baruaole</option>
+                        <option value="Nidhi" {% if request.form.get('farmer_name') == 'Nidhi' %}selected{% endif %}>Nidhi</option>
+                    </select>
                 </div>
                 <div class="field">
                     <label>Bill/Photo <span style="font-weight:400;color:var(--ink-soft);">(optional)</span></label>
@@ -426,53 +440,9 @@
                 </div>
             </div>
 
-            <!-- Products -->
+            <!-- Products Container -->
             <div id="productRows">
-                <div class="product-row" data-row="1">
-                    <div class="row-head">
-                        <span class="num">Product #<span>1</span></span>
-                        <button type="button" class="remove" onclick="removeRow(this)"><i class="fas fa-times"></i></button>
-                    </div>
-                    <div class="grid">
-                        <div class="field">
-                            <label>Product <span style="color:#ef4444;">*</span></label>
-                            <input type="text" name="product_name_1" id="product_name_1" placeholder="e.g., UREA, DAP" required oninput="checkBagCapacity(1); calcAll(1)">
-                            <div class="bag-capacity-indicator" id="bag_capacity_indicator_1">50 KG/bag</div>
-                        </div>
-                        <div class="field">
-                            <label>Qty <span style="color:#ef4444;">*</span></label>
-                            <input type="number" name="qty_1" id="qty_1" step="0.01" placeholder="0.00" required oninput="calcAll(1)">
-                        </div>
-                        <div class="field">
-                            <label>Unit <span style="color:#ef4444;">*</span></label>
-                            <select name="unit_1" id="unit_1" required onchange="calcAll(1)">
-                                <option value="KG">KG</option>
-                                <option value="bag">Bag</option>
-                                <option value="L">L</option>
-                                <option value="ml">ml</option>
-                                <option value="g">g</option>
-                                <option value="ton">Ton</option>
-                            </select>
-                        </div>
-                        <div class="field">
-                            <label>Rate (₹) <span style="color:#ef4444;">*</span></label>
-                            <input type="number" name="rate_1" id="rate_1" step="0.01" placeholder="0.00" required oninput="calcAll(1)">
-                        </div>
-                    </div>
-                    <div class="auto-display">
-                        <div class="item">
-                            <span class="label">Total KG</span>
-                            <span id="total_kg_display_1">0.00</span>
-                            <input type="hidden" id="total_kg_1" name="total_kg_1" value="0">
-                            <span class="bag-info" id="bag_info_1"></span>
-                        </div>
-                        <div class="item">
-                            <span class="label">Amount (₹)</span>
-                            <span id="amount_display_1">0.00</span>
-                            <input type="hidden" id="amount_1" name="amount_1" value="0">
-                        </div>
-                    </div>
-                </div>
+                <!-- Rows generated by JavaScript -->
             </div>
 
             <button type="button" class="btn-add" onclick="addRow()">
@@ -502,24 +472,19 @@
     </div>
 
     <script>
-        var rowCount = 1;
+        let rowCount = 0;
 
-        // ============================================
-        // BAG CAPACITY DETECTION
-        // ============================================
         function getBagCapacity(productName) {
             if (!productName) return 50.0;
-            var lower = productName.toLowerCase();
-            if (lower.includes('urea') || lower.includes('uriya')) {
-                return 45.0;
-            }
+            let lower = productName.toLowerCase();
+            if (lower.includes('urea') || lower.includes('uriya')) return 45.0;
             return 50.0;
         }
 
         function checkBagCapacity(rowNum) {
-            var productName = document.getElementById('product_name_' + rowNum)?.value || '';
-            var capacity = getBagCapacity(productName);
-            var indicator = document.getElementById('bag_capacity_indicator_' + rowNum);
+            let productName = document.getElementById('product_name_' + rowNum)?.value || '';
+            let capacity = getBagCapacity(productName);
+            let indicator = document.getElementById('bag_capacity_indicator_' + rowNum);
             if (indicator) {
                 indicator.textContent = capacity + ' KG/bag';
                 if (capacity === 45.0) {
@@ -533,51 +498,35 @@
             return capacity;
         }
 
-        // ============================================
-        // CORE CALCULATION FUNCTION
-        // ============================================
         function calcAll(rowNum) {
-            var productName = document.getElementById('product_name_' + rowNum)?.value || '';
-            var qty = parseFloat(document.getElementById('qty_' + rowNum)?.value) || 0;
-            var rate = parseFloat(document.getElementById('rate_' + rowNum)?.value) || 0;
-            var unit = document.getElementById('unit_' + rowNum)?.value || 'KG';
+            let productName = document.getElementById('product_name_' + rowNum)?.value || '';
+            let qty = parseFloat(document.getElementById('qty_' + rowNum)?.value) || 0;
+            let rate = parseFloat(document.getElementById('rate_' + rowNum)?.value) || 0;
+            let unit = document.getElementById('unit_' + rowNum)?.value || 'KG';
 
-            // Get bag capacity
-            var bagCapacity = getBagCapacity(productName);
-            var totalKg = 0;
+            let bagCapacity = getBagCapacity(productName);
+            let totalKg = 0;
 
-            // Calculate Total KG based on unit
-            if (unit === 'bag') {
-                totalKg = qty * bagCapacity;
-            } else if (unit === 'g') {
-                totalKg = qty / 1000;
-            } else if (unit === 'mg') {
-                totalKg = qty / 1000000;
-            } else if (unit === 'ml') {
-                totalKg = qty / 1000;
-            } else if (unit === 'L') {
-                totalKg = qty;
-            } else if (unit === 'ton') {
-                totalKg = qty * 1000;
-            } else {
-                totalKg = qty; // KG or others
-            }
+            if (unit === 'bag') totalKg = qty * bagCapacity;
+            else if (unit === 'g') totalKg = qty / 1000;
+            else if (unit === 'ml') totalKg = qty / 1000;
+            else if (unit === 'L') totalKg = qty;
+            else if (unit === 'ton') totalKg = qty * 1000;
+            else totalKg = qty;
 
-            // Calculate Amount
-            var amount = qty * rate;
+            let amount = qty * rate;
 
-            var totalKgDisplay = document.getElementById('total_kg_display_' + rowNum);
-            var amountDisplay = document.getElementById('amount_display_' + rowNum);
-            var totalKgHidden = document.getElementById('total_kg_' + rowNum);
-            var amountHidden = document.getElementById('amount_' + rowNum);
-            var bagInfo = document.getElementById('bag_info_' + rowNum);
+            let totalKgDisplay = document.getElementById('total_kg_display_' + rowNum);
+            let amountDisplay = document.getElementById('amount_display_' + rowNum);
+            let totalKgHidden = document.getElementById('total_kg_' + rowNum);
+            let amountHidden = document.getElementById('amount_' + rowNum);
+            let bagInfo = document.getElementById('bag_info_' + rowNum);
 
             if (totalKgDisplay) totalKgDisplay.textContent = totalKg.toFixed(2);
             if (amountDisplay) amountDisplay.textContent = amount.toFixed(2);
             if (totalKgHidden) totalKgHidden.value = totalKg.toFixed(2);
             if (amountHidden) amountHidden.value = amount.toFixed(2);
 
-            // Show bag info if unit is bag
             if (bagInfo) {
                 if (unit === 'bag') {
                     bagInfo.textContent = '✓ ' + bagCapacity + ' KG/bag';
@@ -587,95 +536,78 @@
                 }
             }
 
-            // Update bag capacity indicator
             checkBagCapacity(rowNum);
-
             updateTotals();
+        }
+
+        function generateRowHTML(num) {
+            return `
+                <div class="row-head">
+                    <span class="num">Product #<span>${num}</span></span>
+                    <button type="button" class="remove" onclick="removeRow(this)"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="grid">
+                    <div class="field">
+                        <label>Product <span style="color:#ef4444;">*</span></label>
+                        <input type="text" name="product_name_${num}" id="product_name_${num}" placeholder="e.g., UREA, DAP" required oninput="checkBagCapacity(${num}); calcAll(${num})">
+                        <div class="bag-capacity-indicator" id="bag_capacity_indicator_${num}">50 KG/bag</div>
+                    </div>
+                    <div class="field">
+                        <label>Qty <span style="color:#ef4444;">*</span></label>
+                        <input type="number" name="qty_${num}" id="qty_${num}" step="0.01" placeholder="0.00" required oninput="calcAll(${num})">
+                    </div>
+                    <div class="field">
+                        <label>Unit <span style="color:#ef4444;">*</span></label>
+                        <select name="unit_${num}" id="unit_${num}" required onchange="calcAll(${num})">
+                            <option value="KG">KG</option>
+                            <option value="bag">Bag</option>
+                            <option value="L">L</option>
+                            <option value="ml">ml</option>
+                            <option value="g">g</option>
+                            <option value="ton">Ton</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Rate (₹) <span style="color:#ef4444;">*</span></label>
+                        <input type="number" name="rate_${num}" id="rate_${num}" step="0.01" placeholder="0.00" required oninput="calcAll(${num})">
+                    </div>
+                </div>
+                <div class="auto-display">
+                    <div class="item">
+                        <span class="label">Total KG</span>
+                        <span id="total_kg_display_${num}">0.00</span>
+                        <input type="hidden" id="total_kg_${num}" name="total_kg_${num}" value="0">
+                        <span class="bag-info" id="bag_info_${num}"></span>
+                    </div>
+                    <div class="item">
+                        <span class="label">Amount (₹)</span>
+                        <span id="amount_display_${num}">0.00</span>
+                        <input type="hidden" id="amount_${num}" name="amount_${num}" value="0">
+                    </div>
+                </div>
+            `;
         }
 
         function addRow() {
             rowCount++;
-            var container = document.getElementById('productRows');
-            var first = container.querySelector('.product-row');
-            var clone = first.cloneNode(true);
-            var num = rowCount;
-
-            clone.dataset.row = num;
-            clone.querySelector('.row-head .num span').textContent = num;
-
-            // Update all input names and IDs
-            clone.querySelectorAll('[name]').forEach(el => {
-                var oldName = el.name;
-                var newName = oldName.replace(/_\d+$/, '_' + num);
-                el.name = newName;
-                el.id = newName;
-                if (el.type !== 'hidden' && el.type !== 'file') {
-                    el.value = '';
-                    el.setAttribute('oninput', 'calcAll(' + num + '); checkBagCapacity(' + num + ')');
-                    el.setAttribute('onchange', 'calcAll(' + num + '); checkBagCapacity(' + num + ')');
-                }
-            });
-
-            // Update select elements
-            clone.querySelectorAll('select').forEach(el => {
-                var oldName = el.name;
-                var newName = oldName.replace(/_\d+$/, '_' + num);
-                el.name = newName;
-                el.id = newName;
-                el.selectedIndex = 0;
-                el.setAttribute('onchange', 'calcAll(' + num + '); checkBagCapacity(' + num + ')');
-            });
-
-            // Update display elements
-            var totalKgDisplay = clone.querySelector('[id^="total_kg_display_"]');
-            if (totalKgDisplay) {
-                totalKgDisplay.id = 'total_kg_display_' + num;
-                totalKgDisplay.textContent = '0.00';
-            }
-            var amountDisplay = clone.querySelector('[id^="amount_display_"]');
-            if (amountDisplay) {
-                amountDisplay.id = 'amount_display_' + num;
-                amountDisplay.textContent = '0.00';
-            }
-            var totalKgHidden = clone.querySelector('[id^="total_kg_"]');
-            if (totalKgHidden) {
-                totalKgHidden.id = 'total_kg_' + num;
-                totalKgHidden.value = '0';
-            }
-            var amountHidden = clone.querySelector('[id^="amount_"]');
-            if (amountHidden) {
-                amountHidden.id = 'amount_' + num;
-                amountHidden.value = '0';
-            }
-            var bagInfo = clone.querySelector('[id^="bag_info_"]');
-            if (bagInfo) {
-                bagInfo.id = 'bag_info_' + num;
-                bagInfo.textContent = '';
-            }
-            var bagCapacityIndicator = clone.querySelector('[id^="bag_capacity_indicator_"]');
-            if (bagCapacityIndicator) {
-                bagCapacityIndicator.id = 'bag_capacity_indicator_' + num;
-                bagCapacityIndicator.textContent = '50 KG/bag';
-            }
-
-            container.appendChild(clone);
+            let container = document.getElementById('productRows');
+            let newRow = document.createElement('div');
+            newRow.className = 'product-row';
+            newRow.dataset.row = rowCount;
+            newRow.innerHTML = generateRowHTML(rowCount);
+            container.appendChild(newRow);
             updateCount();
-
-            // Auto-calculate for new row
-            checkBagCapacity(num);
-            calcAll(num);
+            checkBagCapacity(rowCount);
+            calcAll(rowCount);
         }
 
         function removeRow(btn) {
-            var rows = document.querySelectorAll('.product-row');
+            let rows = document.querySelectorAll('.product-row');
             if (rows.length <= 1) {
-                var row = btn.closest('.product-row');
+                let row = btn.closest('.product-row');
                 row.style.border = '2px solid #ef4444';
                 row.style.background = '#fef2f2';
-                setTimeout(() => {
-                    row.style.border = '';
-                    row.style.background = '';
-                }, 1500);
+                setTimeout(() => { row.style.border = ''; row.style.background = ''; }, 1500);
                 return;
             }
             btn.closest('.product-row').remove();
@@ -685,55 +617,36 @@
 
         function renumberRows() {
             document.querySelectorAll('.product-row').forEach((row, i) => {
-                var num = i + 1;
+                let num = i + 1;
                 row.dataset.row = num;
                 row.querySelector('.row-head .num span').textContent = num;
-
                 row.querySelectorAll('[name]').forEach(el => {
-                    var oldName = el.name;
+                    let oldName = el.name;
                     if (oldName) {
-                        var newName = oldName.replace(/_\d+$/, '_' + num);
+                        let newName = oldName.replace(/_\d+$/, '_' + num);
                         el.name = newName;
                         el.id = newName;
-                        el.setAttribute('oninput', 'calcAll(' + num + '); checkBagCapacity(' + num + ')');
-                        el.setAttribute('onchange', 'calcAll(' + num + '); checkBagCapacity(' + num + ')');
+                        if (el.type !== 'hidden') {
+                            el.setAttribute('oninput', `calcAll(${num}); checkBagCapacity(${num})`);
+                            el.setAttribute('onchange', `calcAll(${num}); checkBagCapacity(${num})`);
+                        }
                     }
                 });
-
-                row.querySelectorAll('select').forEach(el => {
-                    var oldName = el.name;
-                    if (oldName) {
-                        var newName = oldName.replace(/_\d+$/, '_' + num);
-                        el.name = newName;
-                        el.id = newName;
-                        el.setAttribute('onchange', 'calcAll(' + num + '); checkBagCapacity(' + num + ')');
-                    }
+                row.querySelectorAll('[id]').forEach(el => {
+                    let oldId = el.id;
+                    if (oldId) el.id = oldId.replace(/_\d+$/, '_' + num);
                 });
-
-                // Update display IDs
-                var totalKgDisplay = row.querySelector('[id^="total_kg_display_"]');
-                if (totalKgDisplay) totalKgDisplay.id = 'total_kg_display_' + num;
-                var amountDisplay = row.querySelector('[id^="amount_display_"]');
-                if (amountDisplay) amountDisplay.id = 'amount_display_' + num;
-                var totalKgHidden = row.querySelector('[id^="total_kg_"]');
-                if (totalKgHidden) totalKgHidden.id = 'total_kg_' + num;
-                var amountHidden = row.querySelector('[id^="amount_"]');
-                if (amountHidden) amountHidden.id = 'amount_' + num;
-                var bagInfo = row.querySelector('[id^="bag_info_"]');
-                if (bagInfo) bagInfo.id = 'bag_info_' + num;
-                var bagCapacityIndicator = row.querySelector('[id^="bag_capacity_indicator_"]');
-                if (bagCapacityIndicator) bagCapacityIndicator.id = 'bag_capacity_indicator_' + num;
             });
             rowCount = document.querySelectorAll('.product-row').length;
             updateCount();
         }
 
         function updateTotals() {
-            var totalAmt = 0, totalKg = 0, items = 0;
+            let totalAmt = 0, totalKg = 0, items = 0;
             document.querySelectorAll('.product-row').forEach(row => {
-                var num = row.dataset.row;
-                var amt = parseFloat(document.getElementById('amount_' + num)?.value) || 0;
-                var kg = parseFloat(document.getElementById('total_kg_' + num)?.value) || 0;
+                let num = row.dataset.row;
+                let amt = parseFloat(document.getElementById('amount_' + num)?.value) || 0;
+                let kg = parseFloat(document.getElementById('total_kg_' + num)?.value) || 0;
                 totalAmt += amt;
                 totalKg += kg;
                 items++;
@@ -748,15 +661,14 @@
         }
 
         function previewBill(input) {
-            var preview = document.getElementById('bill_preview');
-            var fileName = document.getElementById('file_name');
-            var fileSize = document.getElementById('file_size');
-
+            let preview = document.getElementById('bill_preview');
+            let fileName = document.getElementById('file_name');
+            let fileSize = document.getElementById('file_size');
             if (input.files && input.files[0]) {
-                var file = input.files[0];
-                var sizeKB = (file.size / 1024).toFixed(2);
-                var sizeMB = (file.size / (1024 * 1024)).toFixed(2);
-                var sizeText = file.size > 1024 * 1024 ? sizeMB + ' MB' : sizeKB + ' KB';
+                let file = input.files[0];
+                let sizeKB = (file.size / 1024).toFixed(2);
+                let sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+                let sizeText = file.size > 1024 * 1024 ? sizeMB + ' MB' : sizeKB + ' KB';
                 fileName.textContent = file.name;
                 fileSize.textContent = '(' + sizeText + ')';
                 preview.classList.add('show');
@@ -771,33 +683,27 @@
         }
 
         function resetForm() {
-            document.querySelectorAll('.product-row').forEach(row => {
-                var num = row.dataset.row;
-                row.querySelectorAll('input').forEach(el => {
-                    if (el.type !== 'hidden' && el.type !== 'file') el.value = '';
-                });
-                row.querySelectorAll('select').forEach(el => el.selectedIndex = 0);
-                document.getElementById('total_kg_display_' + num).textContent = '0.00';
-                document.getElementById('amount_display_' + num).textContent = '0.00';
-                document.getElementById('total_kg_' + num).value = '0';
-                document.getElementById('amount_' + num).value = '0';
-                document.getElementById('bag_info_' + num).textContent = '';
-                document.getElementById('bag_capacity_indicator_' + num).textContent = '50 KG/bag';
-            });
-            document.getElementById('i_date').value = new Date().toISOString().split('T')[0];
+            document.getElementById('productRows').innerHTML = '';
+            rowCount = 0;
+            addRow(); 
+            let today = new Date();
+            let year = today.getFullYear();
+            let month = String(today.getMonth() + 1).padStart(2, '0');
+            let day = String(today.getDate()).padStart(2, '0');
+            document.getElementById('i_date').value = year + '-' + month + '-' + day;
             document.getElementById('permit_no').value = '';
+            document.getElementById('farmer_name').value = ''; // Reset dropdown to "Select Farmer"
             removeBill();
             updateTotals();
         }
 
-        // Submit validation
         document.getElementById('form').addEventListener('submit', function(e) {
-            var valid = false;
+            let valid = false;
             document.querySelectorAll('.product-row').forEach(row => {
-                var num = row.dataset.row;
-                var name = document.getElementById('product_name_' + num)?.value;
-                var qty = parseFloat(document.getElementById('qty_' + num)?.value);
-                var rate = parseFloat(document.getElementById('rate_' + num)?.value);
+                let num = row.dataset.row;
+                let name = document.getElementById('product_name_' + num)?.value;
+                let qty = parseFloat(document.getElementById('qty_' + num)?.value);
+                let rate = parseFloat(document.getElementById('rate_' + num)?.value);
                 if (name && qty > 0 && rate > 0) valid = true;
             });
             if (!valid) {
@@ -806,25 +712,17 @@
             }
         });
 
-        // Auto dismiss alerts
         document.querySelectorAll('.alert').forEach(el => {
             setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 400); }, 4000);
         });
 
-        // ============================================
-        // INITIALIZATION
-        // ============================================
         document.addEventListener('DOMContentLoaded', function() {
-            // Set date
-            var today = new Date();
-            var year = today.getFullYear();
-            var month = String(today.getMonth() + 1).padStart(2, '0');
-            var day = String(today.getDate()).padStart(2, '0');
+            let today = new Date();
+            let year = today.getFullYear();
+            let month = String(today.getMonth() + 1).padStart(2, '0');
+            let day = String(today.getDate()).padStart(2, '0');
             document.getElementById('i_date').value = year + '-' + month + '-' + day;
-
-            // Calculate first row
-            checkBagCapacity(1);
-            calcAll(1);
+            addRow();
         });
     </script>
 </body>

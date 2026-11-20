@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Expenses List</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: 'Segoe UI', 'Noto Sans Devanagari', Tahoma, sans-serif;
+    background: #f3f5f2;
+    color: #1f2d24;
+    padding: 20px;
+}
+.container { max-width: 1200px; margin: 0 auto; }
+
+.page-header {
+    background: #fff;
+    border-left: 5px solid #4a7c4e;
+    padding: 16px 22px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.page-header h1 {
+    font-size: 20px;
+    color: #2e6b3e;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.page-header .actions { display: flex; gap: 8px; }
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 16px;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.15s ease;
+}
+.btn-primary { background: #4a7c4e; color: #fff; }
+.btn-primary:hover { background: #3d6741; }
+.btn-outline {
+    background: #fff;
+    color: #4a7c4e;
+    border: 1.5px solid #4a7c4e;
+}
+.btn-outline:hover { background: #eaf2e7; }
+.btn-danger { background: #c0392b; color: #fff; }
+.btn-danger:hover { background: #a93226; }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+
+/* Stats */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+}
+.stat-card {
+    background: #fff;
+    border-radius: 8px;
+    padding: 16px 18px;
+    border-left: 4px solid #4a7c4e;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+}
+.stat-card .label {
+    font-size: 11px;
+    color: #777;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-weight: 600;
+}
+.stat-card .value {
+    font-size: 22px;
+    font-weight: 700;
+    color: #2e6b3e;
+    margin-top: 6px;
+}
+
+/* Filter form */
+.filter-card {
+    background: #fff;
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-bottom: 18px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+}
+.filter-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.4fr auto;
+    gap: 12px;
+    align-items: end;
+}
+.filter-grid label {
+    display: block;
+    font-size: 12px;
+    color: #555;
+    margin-bottom: 4px;
+    font-weight: 600;
+}
+.filter-grid input,
+.filter-grid select {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1.5px solid #d3dbcd;
+    border-radius: 6px;
+    font-size: 14px;
+    background: #fbfcfb;
+}
+.filter-grid input:focus,
+.filter-grid select:focus {
+    outline: none;
+    border-color: #4a7c4e;
+    background: #fff;
+}
+
+/* Table */
+.table-card {
+    background: #fff;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+}
+table { width: 100%; border-collapse: collapse; }
+thead th {
+    background: #e6ebe0;
+    padding: 11px 14px;
+    text-align: left;
+    font-size: 12.5px;
+    color: #2e6b3e;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    border-bottom: 2px solid #4a7c4e;
+}
+tbody td {
+    padding: 10px 14px;
+    border-bottom: 1px solid #eef1ec;
+    font-size: 14px;
+}
+tbody tr:hover { background: #f7faf5; }
+tbody tr:last-child td { border-bottom: none; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+tfoot td {
+    padding: 12px 14px;
+    font-weight: 700;
+    background: #f0f4ee;
+    border-top: 2px solid #4a7c4e;
+    font-size: 15px;
+}
+
+.badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 600;
+    background: #e8f1e4;
+    color: #2e6b3e;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: #888;
+    font-size: 15px;
+}
+
+/* Flash */
+.flash-container { margin-bottom: 14px; }
+.flash {
+    padding: 11px 16px;
+    border-radius: 6px;
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: 500;
+}
+.flash.success { background: #d4edda; color: #155724; border-left: 4px solid #28a745; }
+.flash.error   { background: #f8d7da; color: #721c24; border-left: 4px solid #dc3545; }
+.flash.warning { background: #fff3cd; color: #856404; border-left: 4px solid #ffc107; }
+
+@media (max-width: 700px) {
+    .filter-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+    <div class="page-header">
+        <h1>💸 Expenses List</h1>
+        <div class="actions">
+            <a href="{{ url_for('expenses_form') }}" class="btn btn-outline">➕ Add Expense</a>
+            <a href="{{ url_for('download_expenses_pdf') }}{% if from_date or to_date or selected_reason %}?from_date={{ from_date }}&to_date={{ to_date }}&reason={{ selected_reason }}{% endif %}"
+               class="btn btn-primary">📄 Download PDF</a>
+            <a href="{{ url_for('home') }}" class="btn btn-outline">🏠 Home</a>
+        </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-container">
+          {% for cat, msg in messages %}
+            <div class="flash {{ cat }}">{{ msg }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="label">Total Records</div>
+            <div class="value">{{ total_records }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="label">Total Amount</div>
+            <div class="value">Rs. {{ "{:,.0f}".format(total_amount) }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="label">Average</div>
+            <div class="value">Rs. {{ "{:,.0f}".format(total_amount / total_records if total_records else 0) }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="label">Reasons</div>
+            <div class="value">{{ reason_wise|length }}</div>
+        </div>
+    </div>
+
+    <div class="filter-card">
+        <form method="GET" action="{{ url_for('expenses_list') }}">
+            <div class="filter-grid">
+                <div>
+                    <label>From Date</label>
+                    <input type="date" name="from_date" value="{{ from_date }}">
+                </div>
+                <div>
+                    <label>To Date</label>
+                    <input type="date" name="to_date" value="{{ to_date }}">
+                </div>
+                <div>
+                    <label>Reason</label>
+                    <select name="reason">
+                        <option value="">All Reasons</option>
+                        {% for r in reasons %}
+                            <option value="{{ r }}" {% if r == selected_reason %}selected{% endif %}>{{ r }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div style="display:flex; gap:8px;">
+                    <button type="submit" class="btn btn-primary">🔍 Filter</button>
+                    <a href="{{ url_for('expenses_list') }}" class="btn btn-outline">Reset</a>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="table-card">
+        {% if expenses %}
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:70px;">#</th>
+                    <th style="width:140px;">Date</th>
+                    <th style="width:160px;" class="num">Amount</th>
+                    <th>Reason</th>
+                    <th style="width:100px; text-align:center;">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for e in expenses %}
+                <tr>
+                    <td><span class="badge">{{ loop.index }}</span></td>
+                    <td>{{ e[1].strftime('%d/%m/%Y') if e[1] else '' }}</td>
+                    <td class="num">Rs. {{ "{:,.0f}".format(e[2] or 0) }}</td>
+                    <td>{{ e[3] or '' }}</td>
+                    <td style="text-align:center;">
+                        <form method="POST"
+                              action="{{ url_for('expenses_delete', sl_no=e[0]) }}"
+                              onsubmit="return confirm('Delete this expense record?');"
+                              style="display:inline;">
+                            <button type="submit" class="btn btn-danger btn-sm">🗑</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="2">TOTAL</td>
+                    <td class="num">Rs. {{ "{:,.0f}".format(total_amount) }}</td>
+                    <td colspan="2"></td>
+                </tr>
+            </tfoot>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            No expense records found. <a href="{{ url_for('expenses_form') }}">Add your first expense</a>.
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+</body>
+</html>

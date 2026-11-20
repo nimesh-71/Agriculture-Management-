@@ -21,6 +21,8 @@
             --blue: #2563eb;
             --rule: #C7BC94;
             --rule-soft: #D9D0AE;
+            --text-muted: #5B6350;
+            --text-main: #26301E;
             --shadow-sm: 0 2px 8px rgba(38, 48, 30, 0.08);
             --shadow-card: 0 10px 24px -8px rgba(38, 48, 30, 0.18), 0 2px 6px rgba(38, 48, 30, 0.06);
             --shadow-hover: 0 20px 40px -12px rgba(38, 48, 30, 0.26), 0 6px 14px rgba(38, 48, 30, 0.1);
@@ -322,6 +324,10 @@
             flex-wrap: wrap;
         }
 
+        .form-row + .form-row {
+            margin-top: 18px;
+        }
+
         .form-group {
             flex: 1;
             min-width: 180px;
@@ -337,7 +343,9 @@
             text-transform: uppercase;
         }
 
-        .form-group select {
+        .form-group select,
+        .form-group input[type="date"],
+        .form-group input[type="text"] {
             width: 100%;
             padding: 10px 14px;
             border: 2px solid var(--rule);
@@ -347,6 +355,9 @@
             background: white;
             color: var(--ink);
             transition: all 0.3s ease;
+        }
+
+        .form-group select {
             cursor: pointer;
             appearance: none;
             background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%235B6350' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
@@ -355,14 +366,18 @@
             padding-right: 40px;
         }
 
-        .form-group select:focus {
+        .form-group select:focus,
+        .form-group input[type="date"]:focus,
+        .form-group input[type="text"]:focus {
             outline: none;
             border-color: var(--green);
             box-shadow: 0 0 0 4px rgba(63, 107, 51, 0.08);
             transform: translateY(-1px);
         }
 
-        .form-group select:hover {
+        .form-group select:hover,
+        .form-group input[type="date"]:hover,
+        .form-group input[type="text"]:hover {
             border-color: var(--green);
         }
 
@@ -381,11 +396,63 @@
             align-items: center;
             gap: 8px;
             white-space: nowrap;
+            text-decoration: none;
         }
 
         .btn-generate:hover {
             transform: translateY(-2px);
             box-shadow: 0 8px 25px rgba(63, 107, 51, 0.3);
+        }
+
+        .btn-reset {
+            background: white;
+            color: var(--ink-soft);
+            border: 2px solid var(--rule);
+            padding: 8px 20px;
+            border-radius: var(--radius-sm);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+            text-decoration: none;
+            transition: all 0.3s ease;
+        }
+
+        .btn-reset:hover {
+            border-color: var(--green);
+            color: var(--green-deep);
+        }
+
+        .quick-ranges {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+            font-size: 12px;
+            color: var(--ink-soft);
+        }
+
+        .quick-ranges button {
+            background: white;
+            border: 1px solid var(--rule);
+            border-radius: 999px;
+            padding: 4px 12px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--ink-soft);
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            transition: all 0.2s ease;
+        }
+
+        .quick-ranges button:hover {
+            background: var(--green);
+            border-color: var(--green);
+            color: white;
         }
 
         /* ===== FARMER INFO ===== */
@@ -507,6 +574,31 @@
             100% { transform: rotate(360deg); }
         }
 
+        /* ===== QUICK ROW FILTER ===== */
+        .row-filter {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            background: var(--paper);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius-sm);
+            padding: 12px 16px;
+            margin: 10px 0 0;
+        }
+
+        .row-filter .form-group {
+            flex: 1;
+            min-width: 220px;
+        }
+
+        .row-filter-count {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 12px;
+            color: var(--ink-soft);
+            white-space: nowrap;
+        }
+
         /* ===== DETAILS TABLES ===== */
         .details-section {
             margin-top: 30px;
@@ -574,15 +666,19 @@
             font-weight: 600;
         }
 
+        .hidden-row {
+            display: none !important;
+        }
+
         /* ===== RESPONSIVE ===== */
         @media (max-width: 768px) {
             body { padding: 20px 14px 40px; }
             .container { padding: 25px 20px; }
             .header { flex-direction: column; align-items: flex-start; }
             .header-actions { width: 100%; }
-            .form-row { flex-direction: column; }
+            .form-row { flex-direction: column; align-items: stretch; }
             .form-group { min-width: 100%; }
-            .btn-generate { width: 100%; justify-content: center; }
+            .btn-generate, .btn-reset { width: 100%; justify-content: center; }
             .summary-cards { grid-template-columns: 1fr 1fr; gap: 10px; }
             .summary-card .value { font-size: 18px; }
             .data-table { font-size: 12px; }
@@ -609,7 +705,7 @@
             body { background: white; padding: 20px; }
             .container { box-shadow: none !important; border: 1px solid #ccc; }
             .motes { display: none; }
-            .header-actions, .form-section, .btn-download, .download-section { display: none !important; }
+            .header-actions, .form-section, .btn-download, .download-section, .row-filter { display: none !important; }
             .summary-card { border: 1px solid #ccc; }
             .data-table th { background: #f5f5f5; }
         }
@@ -692,11 +788,54 @@
                             {% endfor %}
                         </select>
                     </div>
+                </div>
+
+                <!-- Date filter -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="fy"><i class="fas fa-calendar"></i> Financial Year (1 Jun - 31 May)</label>
+                        <select id="fy" name="fy" onchange="applyFY(this)">
+                            <option value="">-- Custom dates --</option>
+                            {% for o in fy_options_agri %}
+                            <option value="{{ o.value }}" data-from="{{ o.from }}" data-to="{{ o.to }}"
+                                {% if selected_fy|string == o.value|string %}selected{% endif %}>{{ o.label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="from_date"><i class="fas fa-calendar-day"></i> From Date</label>
+                        <input type="date" id="from_date" name="from_date" value="{{ from_date or '' }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="to_date"><i class="fas fa-calendar-check"></i> To Date</label>
+                        <input type="date" id="to_date" name="to_date" value="{{ to_date or '' }}">
+                    </div>
 
                     <div class="form-group" style="flex: 0 0 auto;">
                         <button type="submit" class="btn-generate">
                             <i class="fas fa-chart-line"></i> Generate Report
                         </button>
+                    </div>
+
+                    <div class="form-group" style="flex: 0 0 auto;">
+                        <a href="{{ url_for('crop_report') }}" class="btn-reset">
+                            <i class="fas fa-undo"></i> Reset
+                        </a>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="quick-ranges">
+                        <span><i class="fas fa-bolt"></i> Quick range:</span>
+                        <button type="button" onclick="pickFY(0)">This financial year</button>
+                        <button type="button" onclick="pickFY(1)">Last financial year</button>
+                        <button type="button" onclick="setRange('month')">This month</button>
+                        <button type="button" onclick="setRange('lastmonth')">Last month</button>
+                        <button type="button" onclick="setRange('3months')">Last 3 months</button>
+                        <button type="button" onclick="setRange('year')">This year</button>
+                        <button type="button" onclick="setRange('clear')">Clear dates</button>
                     </div>
                 </div>
             </form>
@@ -710,6 +849,13 @@
                 <strong><i class="fas fa-user"></i> Farmer:</strong> {{ selected_farmer }}
                 <span class="separator">|</span>
                 <strong><i class="fas fa-seedling"></i> Crop:</strong> {{ selected_crop }}
+                {% if from_date or to_date %}
+                <span class="separator">|</span>
+                <strong><i class="fas fa-filter"></i> Period:</strong>
+                {% if from_date and to_date %}{{ from_date }} to {{ to_date }}
+                {% elif from_date %}from {{ from_date }}
+                {% else %}up to {{ to_date }}{% endif %}
+                {% endif %}
                 <span class="separator">|</span>
                 <strong><i class="fas fa-calendar-alt"></i> Report Generated:</strong> {{ datetime.now().strftime('%d-%m-%Y %H:%M') }}
             </div>
@@ -748,6 +894,8 @@
             <script>
                 var farmerName = "{{ selected_farmer }}";
                 var cropName = "{{ selected_crop }}";
+                var fromDate = "{{ from_date or '' }}";
+                var toDate = "{{ to_date or '' }}";
 
                 function downloadPDF() {
                     if (farmerName && cropName && farmerName !== "" && cropName !== "") {
@@ -758,6 +906,8 @@
                         loading.style.display = 'block';
                         
                         var url = '/download-crop-pdf?farmer=' + encodeURIComponent(farmerName) + '&crop=' + encodeURIComponent(cropName);
+                        if (fromDate) { url += '&from_date=' + encodeURIComponent(fromDate); }
+                        if (toDate) { url += '&to_date=' + encodeURIComponent(toDate); }
                         window.open(url, '_blank');
                         
                         setTimeout(function() {
@@ -769,6 +919,18 @@
                     }
                 }
             </script>
+
+            <!-- Quick row filter (searches all tables below) -->
+            <div class="row-filter">
+                <div class="form-group">
+                    <label for="rowFilter"><i class="fas fa-search"></i> Quick Filter</label>
+                    <input type="text" id="rowFilter" placeholder="Type to filter rows (product, medicine, reason, date, amount...)" autocomplete="off">
+                </div>
+                <button type="button" class="btn-reset" onclick="clearRowFilter()">
+                    <i class="fas fa-times"></i> Clear
+                </button>
+                <span class="row-filter-count" id="rowFilterCount"></span>
+            </div>
 
             <!-- Tractor Transactions -->
             {% if tractor_transactions %}
@@ -1095,6 +1257,113 @@
                 }
             }, 400);
         }
+
+        // ============================================
+        // FINANCIAL YEAR (fills the From / To dates)
+        // ============================================
+        function applyFY(sel) {
+            var opt = sel.options[sel.selectedIndex];
+            document.getElementById('from_date').value = opt && opt.dataset.from ? opt.dataset.from : '';
+            document.getElementById('to_date').value = opt && opt.dataset.to ? opt.dataset.to : '';
+        }
+
+        // index 0 = current financial year, 1 = previous one (options are newest first)
+        function pickFY(offset) {
+            var sel = document.getElementById('fy');
+            var idx = offset + 1;                       // option 0 is "Custom dates"
+            if (sel && sel.options[idx]) { sel.selectedIndex = idx; applyFY(sel); }
+        }
+
+        // typing dates by hand switches the dropdown back to "Custom dates"
+        ['from_date', 'to_date'].forEach(function(id) {
+            var el = document.getElementById(id);
+            if (el) el.addEventListener('input', function() {
+                var sel = document.getElementById('fy');
+                if (sel) sel.selectedIndex = 0;
+            });
+        });
+
+        // ============================================
+        // DATE QUICK RANGES
+        // ============================================
+        function pad(n) { return (n < 10 ? '0' : '') + n; }
+        function fmt(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+
+        function setRange(kind) {
+            var from = document.getElementById('from_date');
+            var to = document.getElementById('to_date');
+            var now = new Date();
+            var start = null, end = null;
+
+            if (kind === 'month') {
+                start = new Date(now.getFullYear(), now.getMonth(), 1);
+                end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+            } else if (kind === 'lastmonth') {
+                start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+                end = new Date(now.getFullYear(), now.getMonth(), 0);
+            } else if (kind === '3months') {
+                start = new Date(now.getFullYear(), now.getMonth() - 3, now.getDate());
+                end = now;
+            } else if (kind === 'year') {
+                start = new Date(now.getFullYear(), 0, 1);
+                end = new Date(now.getFullYear(), 11, 31);
+            }
+
+            from.value = start ? fmt(start) : '';
+            to.value = end ? fmt(end) : '';
+            var fySel = document.getElementById('fy');
+            if (fySel) fySel.selectedIndex = 0;
+        }
+
+        // keep "To" date from being earlier than "From" date
+        (function() {
+            var from = document.getElementById('from_date');
+            var to = document.getElementById('to_date');
+            if (!from || !to) return;
+            from.addEventListener('change', function() {
+                to.min = from.value || '';
+                if (to.value && from.value && to.value < from.value) { to.value = from.value; }
+            });
+            to.addEventListener('change', function() {
+                from.max = to.value || '';
+                if (from.value && to.value && from.value > to.value) { from.value = to.value; }
+            });
+        })();
+
+        // ============================================
+        // QUICK ROW FILTER (client side, all tables)
+        // ============================================
+        (function() {
+            var input = document.getElementById('rowFilter');
+            var counter = document.getElementById('rowFilterCount');
+            if (!input) return;
+
+            function rows() {
+                return document.querySelectorAll('.report-section .data-table tbody tr');
+            }
+
+            function applyFilter() {
+                var q = input.value.trim().toLowerCase();
+                var shown = 0, total = 0;
+                rows().forEach(function(tr) {
+                    // skip empty spacer rows (no text at all)
+                    var text = tr.textContent.toLowerCase().replace(/\s+/g, ' ');
+                    if (!text.trim()) { return; }
+                    total++;
+                    var match = !q || text.indexOf(q) !== -1;
+                    tr.classList.toggle('hidden-row', !match);
+                    if (match) shown++;
+                });
+                counter.textContent = q ? (shown + ' of ' + total + ' rows') : '';
+            }
+
+            input.addEventListener('input', applyFilter);
+            window.clearRowFilter = function() {
+                input.value = '';
+                applyFilter();
+                input.focus();
+            };
+        })();
 
         // Console welcome
         console.log('%c📊 Crop Production Report', 'font-size: 20px; font-weight: bold; color: #3F6B33;');

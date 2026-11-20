@@ -374,6 +374,12 @@
         .card.sugarcane:hover .card-icon { background: var(--orange); color: var(--card); }
         .card.sugarcane:hover .card-footer { color: var(--orange); }
 
+        /* Diesel Cards - Teal/Green Theme */
+        .card.diesel .card-icon { background: rgba(0, 137, 123, 0.12); color: var(--teal); }
+        .card.diesel:hover { border-color: var(--teal); }
+        .card.diesel:hover .card-icon { background: var(--teal); color: var(--card); }
+        .card.diesel:hover .card-footer { color: var(--teal); }
+
         /* Rubber-stamp "NEW" badge */
         .stamp {
             position: absolute;
@@ -525,7 +531,7 @@
         <!-- Reports Section -->
         <div class="section-header">
             <h2 class="section-title"><span class="tab-index">I</span> Analytics &amp; Reports</h2>
-            <span class="count-badge">6</span>
+            <span class="count-badge">7</span>
         </div>
         <div class="grid">
             <a href="{{ url_for('crop_report') }}" class="card report" style="--i:1">
@@ -605,12 +611,27 @@
                     <i class="fas fa-arrow-right"></i>
                 </div>
             </a>
+
+            <!-- Total Tractor Running Time (daily_tractor + tractor) -->
+            <a href="{{ url_for('tractor_running_time') }}" class="card report blue" style="--i:7">
+                <div class="stamp">NEW</div>
+                <div class="entry-no">FILE 07</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-stopwatch"></i></div>
+                    <div class="card-title">Tractor Running Time</div>
+                </div>
+                <div class="card-desc">Total tractor running hours from Daily Tractor and Tractor records, farmer-wise.</div>
+                <div class="card-footer">
+                    <span>View report</span>
+                    <i class="fas fa-arrow-right"></i>
+                </div>
+            </a>
         </div>
 
         <!-- Data Entry Section -->
         <div class="section-header">
             <h2 class="section-title"><span class="tab-index">II</span> Operations Hub</h2>
-            <span class="count-badge">19</span>
+            <span class="count-badge">21</span>
         </div>
         <div class="grid">
 
@@ -830,6 +851,30 @@
                     <div class="card-title">Sugarcane Register</div>
                 </div>
                 <div class="card-desc">View and filter the master list of all sugarcane entries with receipts.</div>
+                <div class="card-footer"><span>View register</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <!-- Diesel Purchase Entry -->
+            <a href="{{ url_for('add_purchase_route') }}" class="card diesel" style="--i:21">
+                <div class="stamp">NEW</div>
+                <div class="entry-no">ENTRY 17</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-gas-pump"></i></div>
+                    <div class="card-title">Diesel Purchase</div>
+                </div>
+                <div class="card-desc">Record diesel purchases with amount, rate, and auto-calculated liters.</div>
+                <div class="card-footer"><span>Open form</span><i class="fas fa-arrow-right"></i></div>
+            </a>
+
+            <!-- Diesel Register / List -->
+            <a href="{{ url_for('diesel_index') }}" class="card diesel" style="--i:22">
+                <div class="stamp">NEW</div>
+                <div class="entry-no">REGISTER</div>
+                <div class="card-top">
+                    <div class="card-icon"><i class="fas fa-list-ol"></i></div>
+                    <div class="card-title">Diesel Register</div>
+                </div>
+                <div class="card-desc">View all diesel purchases with totals, liters, and uploaded bills.</div>
                 <div class="card-footer"><span>View register</span><i class="fas fa-arrow-right"></i></div>
             </a>
         </div>

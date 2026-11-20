@@ -28,11 +28,7 @@
             --radius-lg: 20px;
         }
 
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
             font-family: 'Inter', sans-serif;
@@ -51,22 +47,8 @@
         }
 
         /* Motes (floating particles) */
-        .motes {
-            position: fixed;
-            inset: 0;
-            pointer-events: none;
-            z-index: 0;
-            overflow: hidden;
-        }
-        .mote {
-            position: absolute;
-            width: 5px;
-            height: 5px;
-            background: var(--gold-light);
-            border-radius: 50%;
-            opacity: 0.18;
-            animation: moteDrift linear infinite;
-        }
+        .motes { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+        .mote { position: absolute; width: 5px; height: 5px; background: var(--gold-light); border-radius: 50%; opacity: 0.18; animation: moteDrift linear infinite; }
         .mote:nth-child(1) { left: 8%; top: 100%; width: 4px; height: 4px; animation-duration: 26s; animation-delay: 0s; }
         .mote:nth-child(2) { left: 28%; top: 100%; width: 3px; height: 3px; animation-duration: 21s; animation-delay: 4s; }
         .mote:nth-child(3) { left: 52%; top: 100%; width: 6px; height: 6px; animation-duration: 30s; animation-delay: 2s; }
@@ -80,7 +62,7 @@
         }
 
         .container {
-            max-width: 700px;
+            max-width: 800px;
             width: 100%;
             margin: 0 auto;
             background: var(--card);
@@ -137,9 +119,7 @@
             font-family: 'IBM Plex Mono', monospace;
         }
 
-        .header-actions {
-            margin-left: auto;
-        }
+        .header-actions { margin-left: auto; }
 
         .btn-back {
             display: inline-flex;
@@ -151,7 +131,7 @@
             border-radius: 999px;
             font-weight: 600;
             font-size: 13px;
-            color: var(--text-muted);
+            color: var(--ink-soft);
             cursor: pointer;
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             text-decoration: none;
@@ -160,7 +140,7 @@
 
         .btn-back:hover {
             background: #e2e8f0;
-            color: var(--text-main);
+            color: var(--ink);
             transform: translateX(-4px);
         }
 
@@ -204,105 +184,29 @@
             animation: progressBar var(--duration) linear forwards;
         }
 
-        @keyframes progressBar {
-            from { width: 100%; }
-            to { width: 0%; }
-        }
+        @keyframes progressBar { from { width: 100%; } to { width: 0%; } }
+        @keyframes slideInRight { from { opacity: 0; transform: translateX(100px) scale(0.9); } to { opacity: 1; transform: translateX(0) scale(1); } }
+        @keyframes slideOutRight { from { opacity: 1; transform: translateX(0) scale(1); } to { opacity: 0; transform: translateX(100px) scale(0.9); } }
 
-        @keyframes slideInRight {
-            from {
-                opacity: 0;
-                transform: translateX(100px) scale(0.9);
-            }
-            to {
-                opacity: 1;
-                transform: translateX(0) scale(1);
-            }
-        }
+        .alert.removing { animation: slideOutRight 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
 
-        @keyframes slideOutRight {
-            from {
-                opacity: 1;
-                transform: translateX(0) scale(1);
-            }
-            to {
-                opacity: 0;
-                transform: translateX(100px) scale(0.9);
-            }
-        }
+        .alert-success { background: rgba(240, 253, 244, 0.95); border-color: var(--green); color: var(--green-deep); }
+        .alert-success .alert-icon { color: var(--green); }
+        .alert-success::after { background: var(--green); }
 
-        .alert.removing {
-            animation: slideOutRight 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-        }
+        .alert-error { background: rgba(254, 242, 242, 0.95); border-color: #ef4444; color: #991b1b; }
+        .alert-error .alert-icon { color: #ef4444; }
+        .alert-error::after { background: #ef4444; }
 
-        .alert-success {
-            background: rgba(240, 253, 244, 0.95);
-            border-color: var(--green);
-            color: var(--green-deep);
-        }
+        .alert-icon { font-size: 22px; flex-shrink: 0; }
+        .alert-content { flex: 1; font-size: 14px; line-height: 1.5; }
+        .alert-content .alert-title { font-weight: 700; font-size: 15px; display: block; margin-bottom: 2px; }
 
-        .alert-success .alert-icon {
-            color: var(--green);
-        }
-
-        .alert-success::after {
-            background: var(--green);
-        }
-
-        .alert-error {
-            background: rgba(254, 242, 242, 0.95);
-            border-color: #ef4444;
-            color: #991b1b;
-        }
-
-        .alert-error .alert-icon {
-            color: #ef4444;
-        }
-
-        .alert-error::after {
-            background: #ef4444;
-        }
-
-        .alert-icon {
-            font-size: 22px;
-            flex-shrink: 0;
-        }
-
-        .alert-content {
-            flex: 1;
-            font-size: 14px;
-            line-height: 1.5;
-        }
-
-        .alert-content .alert-title {
-            font-weight: 700;
-            font-size: 15px;
-            display: block;
-            margin-bottom: 2px;
-        }
-
-        .alert-close {
-            background: none;
-            border: none;
-            font-size: 20px;
-            cursor: pointer;
-            color: inherit;
-            opacity: 0.5;
-            transition: all 0.3s ease;
-            padding: 4px;
-            flex-shrink: 0;
-            pointer-events: auto;
-        }
-
-        .alert-close:hover {
-            opacity: 1;
-            transform: rotate(90deg);
-        }
+        .alert-close { background: none; border: none; font-size: 20px; cursor: pointer; color: inherit; opacity: 0.5; transition: all 0.3s ease; padding: 4px; flex-shrink: 0; pointer-events: auto; }
+        .alert-close:hover { opacity: 1; transform: rotate(90deg); }
 
         /* ===== FORM ===== */
-        .form-group {
-            margin-bottom: 24px;
-        }
+        .form-group { margin-bottom: 24px; }
 
         .form-group label {
             display: block;
@@ -313,17 +217,9 @@
             letter-spacing: 0.3px;
         }
 
-        .form-group label .required {
-            color: #ef4444;
-            margin-left: 2px;
-        }
+        .form-group label .required { color: #ef4444; margin-left: 2px; }
 
-        .form-group .form-helper {
-            font-size: 12px;
-            color: var(--ink-faint);
-            margin-top: 4px;
-            font-weight: 400;
-        }
+        .form-group .form-helper { font-size: 12px; color: var(--ink-faint); margin-top: 4px; font-weight: 400; }
 
         .form-control {
             width: 100%;
@@ -344,9 +240,7 @@
             transform: translateY(-1px);
         }
 
-        .form-control:hover {
-            border-color: var(--green);
-        }
+        .form-control:hover { border-color: var(--green); }
 
         select.form-control {
             appearance: none;
@@ -359,6 +253,55 @@
 
         select.form-control:focus {
             background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%233F6B33' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+        }
+
+        /* ===== SPLIT CALCULATOR ===== */
+        .split-calculator {
+            display: flex;
+            gap: 20px;
+            margin-top: 10px;
+        }
+
+        .calc-box {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .calc-box label {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--ink);
+            margin-bottom: 8px;
+            text-align: center;
+        }
+
+        /* Total Box */
+        .total-box {
+            background: #f2f7f2;
+            border: 2px solid #b8d1b5;
+            border-radius: var(--radius-sm);
+            padding: 16px;
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--green);
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 180px;
+            font-family: 'IBM Plex Mono', monospace;
+        }
+
+        /* Entry Area (Now a single-line input) */
+        .entry-area {
+            height: 180px;
+            text-align: center;
+            font-size: 24px;
+            font-weight: 700;
+            padding: 20px;
+            font-family: 'IBM Plex Mono', monospace;
+            color: var(--green);
         }
 
         .form-actions {
@@ -385,43 +328,16 @@
             flex: 1;
         }
 
-        .btn-primary {
-            background: var(--green);
-            color: white;
-            box-shadow: 0 4px 15px rgba(63, 107, 51, 0.3);
-        }
+        .btn-primary { background: var(--green); color: white; box-shadow: 0 4px 15px rgba(63, 107, 51, 0.3); }
+        .btn-primary:hover { transform: translateY(-3px); box-shadow: 0 8px 25px rgba(63, 107, 51, 0.35); }
 
-        .btn-primary:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 8px 25px rgba(63, 107, 51, 0.35);
-        }
+        .btn-secondary { background: #f1f5f9; color: var(--ink-soft); }
+        .btn-secondary:hover { background: #e2e8f0; transform: translateY(-3px); }
 
-        .btn-secondary {
-            background: #f1f5f9;
-            color: var(--ink-soft);
-        }
+        .btn.loading { opacity: 0.7; pointer-events: none; }
+        .btn.loading .spinner { display: inline-block; animation: spin 0.8s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
-        .btn-secondary:hover {
-            background: #e2e8f0;
-            transform: translateY(-3px);
-        }
-
-        .btn.loading {
-            opacity: 0.7;
-            pointer-events: none;
-        }
-
-        .btn.loading .spinner {
-            display: inline-block;
-            animation: spin 0.8s linear infinite;
-        }
-
-        @keyframes spin {
-            from { transform: rotate(0deg); }
-            to { transform: rotate(360deg); }
-        }
-
-        /* ===== RESPONSIVE ===== */
         @media (max-width: 768px) {
             body { padding: 20px 14px 40px; }
             .container { padding: 25px 20px; }
@@ -430,12 +346,9 @@
             .form-header h1 { font-size: 22px; }
             .form-actions { flex-direction: column; }
             .btn { flex: none; }
-            .alert-container { 
-                max-width: calc(100% - 30px);
-                top: 10px;
-                right: 15px;
-            }
-            .alert { padding: 14px 16px; }
+            .split-calculator { flex-direction: column; }
+            .total-box, .entry-area { height: 100px; }
+            .alert-container { max-width: calc(100% - 30px); top: 10px; right: 15px; }
         }
 
         @media (max-width: 480px) {
@@ -445,18 +358,9 @@
             .form-control { font-size: 14px; padding: 10px 14px; }
             .btn { padding: 12px 20px; font-size: 14px; }
         }
-
-        /* ===== PRINT STYLES ===== */
-        @media print {
-            body { background: white; padding: 20px; }
-            .container { box-shadow: none !important; border: 1px solid #ccc; }
-            .motes { display: none; }
-            .btn, .header-actions { display: none !important; }
-        }
     </style>
 </head>
 <body>
-    <!-- Motes (floating particles) -->
     <div class="motes">
         <div class="mote"></div>
         <div class="mote"></div>
@@ -465,7 +369,6 @@
         <div class="mote"></div>
     </div>
 
-    <!-- Flash Messages Container -->
     <div class="alert-container" id="alertContainer">
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
@@ -491,7 +394,6 @@
     </div>
 
     <div class="container">
-        <!-- Form Header -->
         <div class="form-header">
             <div class="icon-wrapper">
                 <i class="fas fa-seedling"></i>
@@ -507,26 +409,23 @@
             </div>
         </div>
 
-        <!-- Flash Messages for validation errors -->
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                <!-- Already displayed above -->
-            {% endif %}
-        {% endwith %}
-
-        <!-- Form -->
         <form method="POST" action="{{ url_for('insert_crop_production') }}" id="cropForm">
+            
+            <!-- Date Field -->
+            <div class="form-group">
+                <label for="entry_date">Date <span class="required">*</span></label>
+                <input type="date" id="entry_date" name="entry_date" class="form-control" 
+                       value="{{ datetime.now().strftime('%Y-%m-%d') }}" required>
+            </div>
+
             <div class="form-group">
                 <label for="name_batayidar">Batayidar Name <span class="required">*</span></label>
                 <select id="name_batayidar" name="name_batayidar" class="form-control" required>
                     <option value="">-- Select Batayidar --</option>
                     {% for name in names %}
-                    <option value="{{ name }}" {% if request.form.get('name_batayidar') == name %}selected{% endif %}>
-                        {{ name }}
-                    </option>
+                    <option value="{{ name }}">{{ name }}</option>
                     {% endfor %}
                 </select>
-                <div class="form-helper">Select the batayidar/farmer name</div>
             </div>
 
             <div class="form-group">
@@ -534,27 +433,33 @@
                 <select id="crop" name="crop" class="form-control" required>
                     <option value="">-- Select Crop --</option>
                     {% for crop in crops %}
-                    <option value="{{ crop }}" {% if request.form.get('crop') == crop %}selected{% endif %}>
-                        {{ crop }}
-                    </option>
+                    <option value="{{ crop }}">{{ crop }}</option>
                     {% endfor %}
                 </select>
-                <div class="form-helper">Select the crop type</div>
             </div>
 
-            <div class="form-group">
-                <label for="qty_kg">Quantity (Kg) <span class="required">*</span></label>
-                <input type="number" id="qty_kg" name="qty_kg" step="0.01" min="0.01" required 
-                       class="form-control" placeholder="Enter quantity in kilograms"
-                       value="{{ request.form.get('qty_kg', '') }}">
-                <div class="form-helper">Enter the production quantity in kilograms (kg)</div>
+            <!-- SPLIT CALCULATOR LAYOUT -->
+            <div class="split-calculator">
+                <!-- LEFT: AUTO TOTAL -->
+                <div class="calc-box">
+                    <label>Total Quantity in Kg</label>
+                    <div class="total-box" id="totalDisplay">0.00</div>
+                </div>
+
+                <!-- RIGHT: ENTRY AREA -->
+                <div class="calc-box">
+                    <label>Enter the values in kg</label>
+                    <!-- SINGLE LINE INPUT WITH COMMA PLACEHOLDER -->
+                    <input type="text" class="form-control entry-area" name="raw_entries" id="calcInput" 
+                           placeholder="e.g. 56, 76, 45, 5.88" required oninput="calculateSum()">
+                </div>
             </div>
 
             <div class="form-actions">
                 <button type="submit" class="btn btn-primary" id="submitBtn">
                     <i class="fas fa-save"></i> <span>Save Record</span>
                 </button>
-                <button type="reset" class="btn btn-secondary">
+                <button type="reset" class="btn btn-secondary" onclick="clearCalc()">
                     <i class="fas fa-undo"></i> Reset
                 </button>
             </div>
@@ -563,8 +468,38 @@
 
     <script>
         // ============================================
+        // CALCULATE SUM (SPLIT BY COMMA)
+        // ============================================
+        function calculateSum() {
+            const input = document.getElementById('calcInput').value;
+            const display = document.getElementById('totalDisplay');
+            
+            // Split by comma only
+            const numbers = input.split(',').filter(n => n.trim() !== '');
+            
+            let total = 0;
+            numbers.forEach(num => {
+                let parsed = parseFloat(num);
+                if (!isNaN(parsed)) {
+                    total += parsed;
+                }
+            });
+
+            let formatted = total.toLocaleString('en-IN', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+
+            display.textContent = formatted;
+        }
+
+        function clearCalc() {
+            document.getElementById('calcInput').value = '';
+            document.getElementById('totalDisplay').textContent = '0.00';
+        }
+
+        // ============================================
         // AUTO-DISMISS FLASH MESSAGES
-        // Success: 3 seconds, Error: 25 seconds
         // ============================================
         document.addEventListener('DOMContentLoaded', function() {
             const alerts = document.querySelectorAll('.alert');
@@ -602,9 +537,7 @@
                 element = element.closest('.alert');
             }
             if (!element) return;
-            if (element._timer) {
-                clearTimeout(element._timer);
-            }
+            if (element._timer) clearTimeout(element._timer);
             element.classList.add('removing');
             setTimeout(function() {
                 if (element.parentNode) {
@@ -617,17 +550,20 @@
         // FORM VALIDATION
         // ============================================
         document.getElementById('cropForm').addEventListener('submit', function(e) {
-            const qty = parseFloat(document.getElementById('qty_kg').value);
+            const input = document.getElementById('calcInput').value.trim();
             const submitBtn = document.getElementById('submitBtn');
             
-            if (qty <= 0) {
+            const numbers = input.split(',').filter(n => n.trim() !== '');
+            let total = 0;
+            numbers.forEach(num => {
+                let parsed = parseFloat(num);
+                if (!isNaN(parsed)) total += parsed;
+            });
+
+            if (total <= 0 || isNaN(total)) {
                 e.preventDefault();
-                showAlert('error', 'Please enter a valid quantity greater than 0');
-                document.getElementById('qty_kg').focus();
-                document.getElementById('qty_kg').style.borderColor = '#ef4444';
-                setTimeout(function() {
-                    document.getElementById('qty_kg').style.borderColor = '';
-                }, 3000);
+                showAlert('error', 'Please enter valid numbers to calculate a total greater than 0.');
+                document.getElementById('calcInput').focus();
                 return;
             }
             
@@ -635,9 +571,6 @@
             submitBtn.innerHTML = '<i class="fas fa-spinner spinner"></i> Saving...';
         });
 
-        // ============================================
-        // MANUAL ALERT TRIGGER (for validation errors)
-        // ============================================
         function showAlert(category, message) {
             const container = document.getElementById('alertContainer');
             const alertDiv = document.createElement('div');
@@ -661,41 +594,9 @@
             container.appendChild(alertDiv);
             alertDiv.style.setProperty('--duration', duration + 'ms');
             
-            let timer = setTimeout(function() {
-                closeAlert(alertDiv);
-            }, duration);
-            
+            let timer = setTimeout(function() { closeAlert(alertDiv); }, duration);
             alertDiv._timer = timer;
-            alertDiv._remaining = duration;
-            alertDiv._startTime = Date.now();
-            
-            alertDiv.addEventListener('mouseenter', function() {
-                clearTimeout(this._timer);
-                const elapsed = Date.now() - this._startTime;
-                this._remaining = Math.max(0, parseInt(this.dataset.duration) - elapsed);
-            });
-            
-            alertDiv.addEventListener('mouseleave', function() {
-                this._startTime = Date.now();
-                const self = this;
-                this._timer = setTimeout(function() {
-                    closeAlert(self);
-                }, this._remaining);
-            });
         }
-
-        // ============================================
-        // REMOVE ERROR STATE ON INPUT
-        // ============================================
-        document.querySelectorAll('.form-control').forEach(function(field) {
-            field.addEventListener('input', function() {
-                this.style.borderColor = '';
-            });
-        });
-
-        // Console welcome
-        console.log('%c🌾 Crop Production Entry', 'font-size: 20px; font-weight: bold; color: #3F6B33;');
-        console.log('%c📋 Form loaded successfully', 'font-size: 14px; color: #5B6350;');
     </script>
 </body>
 </html>

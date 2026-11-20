@@ -203,6 +203,10 @@
         .btn-pdf:hover { background: #b91c1c; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3); }
         .btn-print { background: var(--gold); color: white; }
         .btn-print:hover { background: #a67c0a; transform: translateY(-2px); }
+        
+        /* New WhatsApp Button Style */
+        .btn-whatsapp { background: #25D366; color: white; }
+        .btn-whatsapp:hover { background: #128C7E; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(37, 211, 102, 0.3); }
 
         /* ===== STATS ===== */
         .stats-grid {
@@ -689,6 +693,15 @@
                                 <button type="button" class="btn btn-upi" onclick="openPaymentModal('upi')">
                                     <i class="fas fa-qrcode"></i> UPI
                                 </button>
+                                
+                                <!-- WHATSAPP BUTTON ADDED HERE -->
+                                <a href="{{ url_for('send_whatsapp_tractor', farmer_name=selected_farmer) }}" 
+                                   target="_blank" 
+                                   class="btn btn-whatsapp">
+                                    <i class="fab fa-whatsapp"></i> Send WhatsApp
+                                </a>
+                                <!-- END WHATSAPP BUTTON -->
+                                
                                 <button type="button" class="btn btn-pdf" onclick="downloadPDF()">
                                     <i class="fas fa-file-pdf"></i> PDF
                                 </button>

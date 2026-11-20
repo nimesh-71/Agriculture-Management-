@@ -21,7 +21,7 @@
             box-shadow: 0 4px 20px rgba(0,0,0,0.08);
         }
 
-        /* ================= NEW HEADER ================= */
+        /* ================= HEADER ================= */
         .page-header {
             display: flex;
             align-items: center;
@@ -32,13 +32,11 @@
             margin-bottom: 24px;
             flex-wrap: wrap;
         }
-
         .page-header .header-left {
             display: flex;
             align-items: center;
             gap: 16px;
         }
-
         .page-header .header-icon {
             width: 56px;
             height: 56px;
@@ -50,13 +48,11 @@
             flex-shrink: 0;
             box-shadow: 0 4px 10px rgba(74, 124, 78, 0.25);
         }
-
         .page-header .header-icon svg {
             width: 30px;
             height: 30px;
             fill: #ffffff;
         }
-
         .page-header .header-text .header-title {
             font-size: 26px;
             font-weight: 700;
@@ -65,15 +61,12 @@
             line-height: 1.1;
             margin: 0;
         }
-
         .page-header .header-text .header-subtitle {
             font-size: 13px;
             color: #5a5a5a;
             margin-top: 4px;
             font-weight: 500;
         }
-
-        /* Dashboard pill button on the right */
         .btn-dashboard-pill {
             display: inline-flex;
             align-items: center;
@@ -89,67 +82,111 @@
             transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
             white-space: nowrap;
         }
-
         .btn-dashboard-pill:hover {
             background: #d4e0f2;
             box-shadow: 0 3px 10px rgba(31, 45, 36, 0.08);
         }
-
-        .btn-dashboard-pill:active {
-            transform: translateY(1px);
-        }
-
-        .btn-dashboard-pill svg {
-            width: 16px;
-            height: 16px;
-            fill: #1f2d24;
-        }
+        .btn-dashboard-pill:active { transform: translateY(1px); }
+        .btn-dashboard-pill svg { width: 16px; height: 16px; fill: #1f2d24; }
 
         /* ============================================= */
 
-        h2 {
-            color: #2E7D32;
-            margin-top: 30px;
-        }
-        h3 {
-            color: #1B5E20;
-            margin-top: 20px;
-        }
-        .form-group {
+        h2 { color: #2E7D32; margin-top: 30px; }
+        h3 { color: #1B5E20; margin-top: 20px; }
+
+        /* ============ INLINE FILTER BAR ============ */
+        .filter-bar {
+            display: flex;
+            align-items: flex-end;
+            gap: 14px;
+            flex-wrap: wrap;
             margin-bottom: 20px;
+            padding: 16px 20px;
+            background: #f9f5eb;
+            border: 1px solid #e8dfc8;
+            border-radius: 10px;
         }
-        label {
-            display: block;
-            font-weight: 600;
-            margin-bottom: 5px;
-            color: #555;
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
         }
-        select, input {
-            width: 100%;
-            max-width: 400px;
-            padding: 10px 15px;
-            border: 1px solid #ddd;
-            border-radius: 6px;
+
+        .filter-group label {
+            font-size: 12px;
+            font-weight: 700;
+            color: #5a4a3a;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin: 0;
+        }
+        .filter-group label svg {
+            width: 14px;
+            height: 14px;
+            fill: #4a7c4e;
+        }
+
+        /* --- Common style for all three inputs (farmer + dates) --- */
+        .filter-group select,
+        .filter-group input[type="date"] {
+            height: 44px;
+            padding: 0 12px;
+            border: 1.5px solid #d9ceb8;
+            border-radius: 8px;
             font-size: 15px;
-            background: #fafafa;
-            transition: border-color 0.3s;
-        }
-        select:focus, input:focus {
-            border-color: #4CAF50;
-            outline: none;
             background: white;
-            box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.1);
+            font-weight: 500;
+            color: #333;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            box-sizing: border-box;
         }
-        .btn {
-            padding: 10px 25px;
-            border: none;
-            border-radius: 6px;
-            font-size: 15px;
-            font-weight: 600;
+        .filter-group select:focus,
+        .filter-group input[type="date"]:focus {
+            border-color: #4a7c4e;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(74, 124, 78, 0.15);
+        }
+
+        /* Farmer dropdown */
+        .filter-group.farmer-group select {
+            width: 200px;
             cursor: pointer;
-            transition: all 0.3s;
-            display: inline-block;
+        }
+
+        /* Date inputs — same height as dropdown, compact width */
+        .filter-group.date-group input[type="date"] {
+            width: 165px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        /* Action buttons — aligned with the inputs */
+        .filter-actions {
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+        }
+        .filter-actions .btn {
+            height: 44px;
+            padding: 0 22px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: 700;
+            border-radius: 8px;
             text-decoration: none;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+            box-sizing: border-box;
+            white-space: nowrap;
         }
         .btn-primary {
             background: #4CAF50;
@@ -157,8 +194,7 @@
         }
         .btn-primary:hover {
             background: #388E3C;
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(76, 175, 80, 0.3);
+            box-shadow: 0 3px 10px rgba(76, 175, 80, 0.3);
         }
         .btn-success {
             background: #2196F3;
@@ -166,43 +202,10 @@
         }
         .btn-success:hover {
             background: #1976D2;
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(33, 150, 243, 0.3);
+            box-shadow: 0 3px 10px rgba(33, 150, 243, 0.3);
         }
-        .btn-warning {
-            background: #FF9800;
-            color: white;
-        }
-        .btn-warning:hover {
-            background: #F57C00;
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(255, 152, 0, 0.3);
-        }
-        .btn-danger {
-            background: #f44336;
-            color: white;
-        }
-        .btn-danger:hover {
-            background: #d32f2f;
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(244, 67, 54, 0.3);
-        }
-        .btn-dashboard {
-            background: #607D8B;
-            color: white;
-        }
-        .btn-dashboard:hover {
-            background: #455A64;
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(96, 125, 139, 0.3);
-        }
-        .actions {
-            display: flex;
-            gap: 10px;
-            flex-wrap: wrap;
-            margin: 20px 0;
-            align-items: center;
-        }
+        /* ============================================= */
+
         .flash-messages {
             margin: 15px 0;
             padding: 12px 18px;
@@ -237,12 +240,8 @@
             padding: 8px 12px;
             border-bottom: 1px solid #e0e0e0;
         }
-        table tr:nth-child(even) {
-            background: #f8f9fa;
-        }
-        table tr:hover {
-            background: #e8f5e9;
-        }
+        table tr:nth-child(even) { background: #f8f9fa; }
+        table tr:hover { background: #e8f5e9; }
         .summary-box {
             background: #f8f9fa;
             padding: 20px;
@@ -273,13 +272,8 @@
             color: #2E7D32;
             margin-top: 5px;
         }
-        .summary-item .value.negative {
-            color: #f44336;
-        }
-        .table-container {
-            overflow-x: auto;
-            margin: 15px 0;
-        }
+        .summary-item .value.negative { color: #f44336; }
+        .table-container { overflow-x: auto; margin: 15px 0; }
         .summary-grid-final {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
@@ -302,94 +296,40 @@
             font-weight: 700;
             margin-top: 5px;
         }
-        .summary-item-final .value.positive {
-            color: #2E7D32;
-        }
-        .summary-item-final .value.negative {
-            color: #d32f2f;
-        }
-        .text-center {
-            text-align: center;
-            padding: 40px 20px;
-            color: #888;
-        }
-        .text-center p {
-            font-size: 18px;
-        }
-        .font-large {
-            font-size: 24px;
-            font-weight: bold;
-        }
-        .mt-30 {
-            margin-top: 30px;
-        }
-        .pt-15 {
-            padding-top: 15px;
-        }
-        .border-top {
-            border-top: 2px solid #4CAF50;
-        }
-        .color-green {
-            color: #2E7D32;
-        }
-        .color-red {
-            color: #d32f2f;
-        }
-        .color-orange {
-            color: #FF9800;
-        }
-        .color-purple {
-            color: #9C27B0;
-        }
-        .bg-light-green {
-            background: #E8F5E9;
-        }
-        .bg-orange {
-            background: #FFF3E0;
-        }
-        .bg-purple {
-            background: #F3E5F5;
-        }
-        .text-right {
-            text-align: right;
-        }
-        .fw-bold {
-            font-weight: bold;
-        }
+        .summary-item-final .value.positive { color: #2E7D32; }
+        .summary-item-final .value.negative { color: #d32f2f; }
+        .text-center { text-align: center; padding: 40px 20px; color: #888; }
+        .text-center p { font-size: 18px; }
+        .font-large { font-size: 24px; font-weight: bold; }
+        .mt-30 { margin-top: 30px; }
+        .pt-15 { padding-top: 15px; }
+        .border-top { border-top: 2px solid #4CAF50; }
+        .color-orange { color: #FF9800; }
+        .color-purple { color: #9C27B0; }
+        .bg-light-green { background: #E8F5E9; }
+        .bg-orange { background: #FFF3E0; }
+        .bg-purple { background: #F3E5F5; }
+        .text-right { text-align: right; }
+        .fw-bold { font-weight: bold; }
+
         @media (max-width: 768px) {
-            .container {
-                padding: 15px;
-            }
-            .page-header {
-                flex-direction: column;
-                align-items: flex-start;
-            }
-            .btn-dashboard-pill {
-                align-self: flex-start;
-            }
-            .actions {
-                flex-direction: column;
-            }
-            .actions .btn {
-                width: 100%;
-                text-align: center;
-            }
-            select, input {
-                max-width: 100%;
-            }
-            .summary-grid {
-                grid-template-columns: 1fr;
-            }
-            .summary-grid-final {
-                grid-template-columns: 1fr;
-            }
+            .container { padding: 15px; }
+            .page-header { flex-direction: column; align-items: flex-start; }
+            .btn-dashboard-pill { align-self: flex-start; }
+            .filter-bar { flex-direction: column; align-items: stretch; }
+            .filter-group.farmer-group select,
+            .filter-group.date-group input[type="date"] { width: 100%; }
+            .filter-actions { flex-direction: column; }
+            .filter-actions .btn { width: 100%; }
+            .summary-grid { grid-template-columns: 1fr; }
+            .summary-grid-final { grid-template-columns: 1fr; }
         }
     </style>
 </head>
 <body>
     <div class="container">
 
-        <!-- ================= NEW HEADER ================= -->
+        <!-- ================= HEADER ================= -->
         <div class="page-header">
             <div class="header-left">
                 <div class="header-icon">
@@ -423,31 +363,80 @@
             {% endif %}
         {% endwith %}
 
-        <!-- Farmer Selection Form -->
+        <!-- ============ INLINE FILTER BAR ============ -->
         <form method="POST" action="{{ url_for('sugarcane_report') }}">
-            <div class="form-group">
-                <label for="farmer">Select Farmer</label>
-                <select name="farmer" id="farmer" required>
-                    <option value="">-- Select Farmer --</option>
-                    {% for farmer in farmers %}
-                        <option value="{{ farmer }}" {% if farmer == selected_farmer %}selected{% endif %}>
-                            {{ farmer }}
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="actions">
-                <button type="submit" class="btn btn-primary">Generate Report</button>
-                {% if selected_farmer %}
-                    <a href="{{ url_for('download_sugarcane_pdf') }}?farmer={{ selected_farmer|urlencode }}" class="btn btn-success">📄 Download PDF</a>
-                {% endif %}
+            <div class="filter-bar">
+
+                <!-- Farmer -->
+                <div class="filter-group farmer-group">
+                    <label for="farmer">
+                        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                        </svg>
+                        Farmer
+                    </label>
+                    <select name="farmer" id="farmer" required>
+                        <option value="">-- Select --</option>
+                        {% for farmer in farmers %}
+                            <option value="{{ farmer }}" {% if farmer == selected_farmer %}selected{% endif %}>
+                                {{ farmer }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- From Date -->
+                <div class="filter-group date-group">
+                    <label for="from_date">
+                        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z"/>
+                        </svg>
+                        From Date
+                    </label>
+                    <input type="date" name="from_date" id="from_date"
+                           value="{{ from_date if from_date else '' }}">
+                </div>
+
+                <!-- To Date -->
+                <div class="filter-group date-group">
+                    <label for="to_date">
+                        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z"/>
+                        </svg>
+                        To Date
+                    </label>
+                    <input type="date" name="to_date" id="to_date"
+                           value="{{ to_date if to_date else '' }}">
+                </div>
+
+                <!-- Actions -->
+                <div class="filter-actions">
+                    <button type="submit" class="btn btn-primary">Generate</button>
+                    {% if selected_farmer %}
+                        <a href="{{ url_for('download_sugarcane_pdf') }}?farmer={{ selected_farmer|urlencode }}{% if from_date %}&from_date={{ from_date }}{% endif %}{% if to_date %}&to_date={{ to_date }}{% endif %}"
+                           class="btn btn-success">📄 PDF</a>
+                    {% endif %}
+                </div>
             </div>
         </form>
+        <!-- ============================================== -->
 
         <!-- Report Content -->
         {% if selected_farmer %}
             <div class="report-section">
-                <h2>Report for: {{ selected_farmer }}</h2>
+                <h2>Report for: {{ selected_farmer }}
+                    {% if from_date or to_date %}
+                        <span style="font-size: 14px; color: #666; font-weight: 500;">
+                            {% if from_date and to_date %}
+                                ({{ from_date }} to {{ to_date }})
+                            {% elif from_date %}
+                                (From {{ from_date }})
+                            {% elif to_date %}
+                                (Up to {{ to_date }})
+                            {% endif %}
+                        </span>
+                    {% endif %}
+                </h2>
 
                 <!-- Summary Cards -->
                 <div class="summary-grid">
