@@ -1,23 +1,23 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang|default('en') }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Diesel Purchases</title>
+    <title>{{ t('diesel_list_title', 'Diesel Purchases') }}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         * { font-family: 'Noto Sans Devanagari', 'Mangal', sans-serif !important; }
         body { background: #f0f2f5; padding: 20px; }
-        .container { max-width: 1000px; margin: 0 auto; }
+        .container { max-width: 1120px; margin: 0 auto; }
         .header {
             background: linear-gradient(135deg, #2d6a4f 0%, #1b4332 100%);
             color: white; padding: 20px 30px; border-radius: 16px; margin-bottom: 25px;
             display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
         }
         .header h2 { font-weight: 700; font-size: 24px; margin: 0; }
-        .header .subtitle { opacity: 0.8; font-size: 14px; }
+        .header .subtitle { opacity: 0.85; font-size: 14px; }
         .header .btn-light-outline {
             background: rgba(255,255,255,0.2); color: white; border: none; padding: 8px 20px;
             border-radius: 8px; text-decoration: none; font-weight: 500; transition: all 0.3s;
@@ -34,7 +34,13 @@
             box-shadow: 0 2px 10px rgba(0,0,0,0.06); margin-top: 25px;
         }
         .table thead th { background: #e6f0ea; color: #1b4332; font-size: 13px; border: none; white-space: nowrap; }
-        .table td { vertical-align: middle; font-size: 14px; }
+        .table td { vertical-align: middle; font-size: 14px; white-space: nowrap; }
+        .user-badge {
+            display: inline-flex; align-items: center; gap: 5px;
+            background: #e6f0ea; color: #1b4332; padding: 3px 9px;
+            border-radius: 6px; font-size: 12px; font-weight: 600;
+        }
+        .time-cell { font-size: 12.5px; color: #4a5568; }
         .btn-primary {
             background: linear-gradient(135deg, #2d6a4f 0%, #1b4332 100%);
             border: none; border-radius: 10px; font-weight: 600;
@@ -42,38 +48,48 @@
         .flash-messages { position: fixed; top: 20px; right: 20px; z-index: 1000; min-width: 300px; max-width: 450px; }
         .flash-messages .alert { border-radius: 10px; border: none; box-shadow: 0 8px 25px rgba(0,0,0,0.1); }
         .num { text-align: right; white-space: nowrap; }
+        .is-hidden { display: none !important; }
     </style>
 </head>
 <body>
+    {% set can_edit_diesel = can_access('diesel_purchase') %}
+
     <div class="container">
         <div class="flash-messages">
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% for category, message in messages %}
-                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    <div class="alert alert-{{ 'success' if category == 'success' else 'danger' if category in ['error', 'danger'] else 'warning' }} alert-dismissible fade show" role="alert">
                         {{ message }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                     </div>
                 {% endfor %}
             {% endwith %}
         </div>
 
+        {% set cur_next = request.full_path.rstrip('?') if request.query_string else request.path %}
         <div class="header">
             <div>
-                <h2><i class="fas fa-gas-pump"></i> Diesel Purchases</h2>
-                <div class="subtitle">All diesel purchase records</div>
+                <h2><i class="fas fa-gas-pump"></i> {{ t('diesel_list_title', 'Diesel Purchases') }}</h2>
+                <div class="subtitle">{{ t('diesel_list_sub', 'All diesel purchase records') }}</div>
             </div>
-            <div class="d-flex gap-2">
-                <a href="{{ url_for('home') }}" class="btn-light-outline"><i class="fas fa-home"></i> Home</a>
-                <a href="{{ url_for('diesel_add') }}" class="btn btn-light fw-semibold" style="border-radius:8px;">
-                    <i class="fas fa-plus-circle"></i> Add Purchase
+            <div class="d-flex align-items-center flex-wrap gap-2">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Language">
+                    <a href="{{ url_for('set_language', lang_code='en', next=cur_next) }}" class="btn {% if lang != 'hi' %}btn-light fw-bold text-success{% else %}btn-outline-light{% endif %}">EN</a>
+                    <a href="{{ url_for('set_language', lang_code='hi', next=cur_next) }}" class="btn {% if lang == 'hi' %}btn-light fw-bold text-success{% else %}btn-outline-light{% endif %}">हिन्दी</a>
+                </div>
+                <a href="{{ url_for('home') }}" class="btn-light-outline"><i class="fas fa-home"></i> {{ t('home', 'Home') }}</a>
+                {% if can_edit_diesel %}
+                <a href="{{ url_for('diesel_add') }}" class="btn btn-light fw-semibold">
+                    <i class="fas fa-plus-circle"></i> {{ t('add_purchase', 'Add Purchase') }}
                 </a>
+                {% endif %}
             </div>
         </div>
 
         <div class="row g-3">
-            <div class="col-md-4"><div class="stat-card"><div class="label">Total Records</div><div class="value">{{ purchases|length }}</div></div></div>
-            <div class="col-md-4"><div class="stat-card"><div class="label">Total Amount</div><div class="value">₹ {{ '{:,.2f}'.format(total_amount) }}</div></div></div>
-            <div class="col-md-4"><div class="stat-card"><div class="label">Total Liters</div><div class="value">{{ '{:,.3f}'.format(total_liters) }} L</div></div></div>
+            <div class="col-md-4"><div class="stat-card"><div class="label">{{ t('total_records', 'Total Records') }}</div><div class="value">{{ purchases|length }}</div></div></div>
+            <div class="col-md-4"><div class="stat-card"><div class="label">{{ t('total_amount', 'Total Amount') }}</div><div class="value">₹ {{ '{:,.2f}'.format(total_amount or 0) }}</div></div></div>
+            <div class="col-md-4"><div class="stat-card"><div class="label">{{ t('total_liters', 'Total Liters') }}</div><div class="value">{{ '{:,.3f}'.format(total_liters or 0) }} L</div></div></div>
         </div>
 
         <div class="list-section">
@@ -81,44 +97,103 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead>
                         <tr>
-                            <th>#</th><th>Date</th><th>Product</th>
-                            <th class="num">Amount (₹)</th><th class="num">Rate (₹/L)</th>
-                            <th class="num">Liters</th><th>Bill</th><th class="text-end">Actions</th>
+                            <th>#</th>
+                            <th>{{ t('date_label', 'Date') }}</th>
+                            <th>{{ t('product_label', 'Product') }}</th>
+                            <th class="num">{{ t('amount_rs_label', 'Amount (₹)') }}</th>
+                            <th class="num">{{ t('rate_per_l_label', 'Rate (₹/L)') }}</th>
+                            <th class="num">{{ t('liters_label', 'Liters') }}</th>
+                            <th>{{ t('bill_image_label', 'Bill') }}</th>
+                            <th>{{ t('entered_by_label', 'Entered By') }}</th>
+                            <th>{{ t('entered_at_label', 'Entered At') }}</th>
+                            {% if can_edit_diesel %}
+                            <th class="text-end">{{ t('actions_label', 'Actions') }}</th>
+                            {% endif %}
                         </tr>
                     </thead>
                     <tbody>
                         {% for p in purchases %}
                         <tr>
                             <td>{{ loop.index }}</td>
-                            <td>{{ p.purchase_date.strftime('%d-%m-%Y') if p.purchase_date else '' }}</td>
+                            <td>{{ p.purchase_date.strftime('%d-%m-%Y') if p.purchase_date and p.purchase_date.strftime is defined else (p.purchase_date or '') }}</td>
                             <td>{{ p.product or '' }}</td>
-                            <td class="num">{{ '{:,.2f}'.format(p.amount or 0) }}</td>
-                            <td class="num">{{ '{:,.2f}'.format(p.rate or 0) }}</td>
-                            <td class="num">{{ '{:,.3f}'.format(p.total_liter or 0) }}</td>
+                            <td class="num">{{ '{:,.2f}'.format((p.amount or 0)|float) }}</td>
+                            <td class="num">{{ '{:,.2f}'.format((p.rate or 0)|float) }}</td>
+                            <td class="num">{{ '{:,.3f}'.format((p.total_liter or 0)|float) }}</td>
                             <td>
                                 {% if p.bill_image_path %}
                                 <a href="{{ url_for('uploaded_file', filename=p.bill_image_path.split('/')[-1]) }}"
-                                   target="_blank" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye"></i> View</a>
+                                   target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-eye"></i> {{ t('view_bill', 'View') }}
+                                </a>
                                 {% else %}<span class="text-muted">—</span>{% endif %}
                             </td>
+                            <td>
+                                {% if p.entered_by %}
+                                <span class="user-badge"><i class="fas fa-user-check"></i> {{ p.entered_by }}</span>
+                                {% else %}<span class="text-muted">—</span>{% endif %}
+                            </td>
+                            <td class="time-cell">{{ p.entered_at or '—' }}</td>
+                            {% if can_edit_diesel %}
                             <td class="text-end">
-                                <a href="{{ url_for('diesel_edit', purchase_id=p.id) }}" class="btn btn-sm btn-outline-secondary">
+                                <a href="{{ url_for('diesel_edit', purchase_id=p.id) }}" class="btn btn-sm btn-outline-secondary" aria-label="{{ t('tractor_edit_btn', 'Edit') }}">
                                     <i class="fas fa-edit"></i>
                                 </a>
-                                <form method="POST" action="{{ url_for('diesel_delete', purchase_id=p.id) }}" class="d-inline"
-                                      onsubmit="return confirm('Delete this purchase?');">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                                <button type="button" class="btn btn-sm btn-outline-danger js-del-open" data-id="{{ p.id }}" aria-label="{{ t('delete', 'Delete') }}">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                                <form method="POST" action="{{ url_for('diesel_delete', purchase_id=p.id) }}" class="d-inline is-hidden" data-del-form="{{ p.id }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                    <button type="submit" class="btn btn-sm btn-danger">{{ t('confirm', 'Confirm') }}</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary js-del-cancel" data-id="{{ p.id }}">{{ t('cancel', 'Cancel') }}</button>
                                 </form>
                             </td>
+                            {% endif %}
                         </tr>
                         {% else %}
-                        <tr><td colspan="8" class="text-center text-muted py-4">No diesel purchases yet.</td></tr>
+                        <tr>
+                            <td colspan="{% if can_edit_diesel %}10{% else %}9{% endif %}" class="text-center text-muted py-4">{{ t('no_diesel_yet', 'No diesel purchases yet.') }}</td>
+                        </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
         </div>
     </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        (function () {
+            document.addEventListener('click', function (e) {
+                var openBtn = e.target.closest('.js-del-open');
+                if (openBtn) {
+                    var id = openBtn.getAttribute('data-id');
+                    var form = document.querySelector('[data-del-form="' + id + '"]');
+                    if (form) {
+                        openBtn.classList.add('is-hidden');
+                        form.classList.remove('is-hidden');
+                    }
+                    return;
+                }
+                var cancelBtn = e.target.closest('.js-del-cancel');
+                if (cancelBtn) {
+                    var cid = cancelBtn.getAttribute('data-id');
+                    var delForm = document.querySelector('[data-del-form="' + cid + '"]');
+                    var trigger = document.querySelector('.js-del-open[data-id="' + cid + '"]');
+                    if (delForm) delForm.classList.add('is-hidden');
+                    if (trigger) trigger.classList.remove('is-hidden');
+                }
+            });
+
+            document.querySelectorAll('.alert').forEach(function (alertEl) {
+                setTimeout(function () {
+                    alertEl.classList.remove('show');
+                    setTimeout(function () {
+                        if (alertEl.parentNode) alertEl.parentNode.removeChild(alertEl);
+                    }, 300);
+                }, 5000);
+            });
+        })();
+    </script>
 </body>
 </html>

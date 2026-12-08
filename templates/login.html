@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="{{ lang|default('en') }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0F291E">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="AgriLedger">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/pwa-icon/180.png">
+    <link rel="icon" type="image/png" href="/pwa-icon/192.png">
+    <title>
+        {% if mode == 'signup' %}{{ t('first_admin', 'Create Account') }}
+        {% elif mode == 'forgot' %}{{ t('reset_pw_btn', 'Reset Password') }}
+        {% else %}{{ t('sign_in', 'Sign In') }}{% endif %} — {{ t('agri_mgmt', 'Agriculture Management') }}
+    </title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-canvas: #F4F6F4;
+            --bg-surface: #FFFFFF;
+            --bg-subtle: #F1F4F1;
+            --bg-input: #F9FBF9;
+            --forest: #0F291E;
+            --forest-soft: rgba(255, 255, 255, 0.08);
+            --forest-border: rgba(255, 255, 255, 0.14);
+            --text-primary: #111815;
+            --text-secondary: #4B5750;
+            --text-muted: #707D75;
+            --border: #E2E7E2;
+            --border-input: #CBD4CC;
+            --accent: #15803D;
+            --accent-hover: #166534;
+            --accent-bright: #22C55E;
+            --accent-soft: #ECFDF3;
+            --amber: #B45309;
+            --amber-soft: #FFFBEB;
+            --rust: #B91C1C;
+            --rust-soft: #FEF2F2;
+            --shadow-shell: 0 24px 60px -18px rgba(15, 41, 30, 0.16), 0 4px 14px rgba(15, 41, 30, 0.05);
+            --radius-lg: 16px;
+            --radius-md: 10px;
+            --radius-sm: 8px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.001ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.001ms !important;
+            }
+        }
+
+        body {
+            font-family: 'DM Sans', 'Noto Sans Devanagari', sans-serif;
+            color: var(--text-primary);
+            background-color: var(--bg-canvas);
+            background-image:
+                radial-gradient(at 15% 12%, rgba(21, 128, 61, 0.07) 0px, transparent 52%),
+                radial-gradient(at 88% 88%, rgba(15, 41, 30, 0.06) 0px, transparent 48%);
+            min-height: 100vh;
+            padding: 28px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .auth-container {
+            width: 100%;
+            max-width: 960px;
+            animation: shellEnter 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes shellEnter {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .auth-shell {
+            display: grid;
+            grid-template-columns: 390px 1fr;
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-shell);
+            overflow: hidden;
+        }
+
+        /* ===== LEFT BRAND PANEL ===== */
+        .brand-panel {
+            background: var(--forest);
+            color: #EEF4F0;
+            padding: 36px 32px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 28px;
+            position: relative;
+        }
+
+        .brand-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .brand-mark-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 11px;
+        }
+
+        .brand-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: var(--accent-bright);
+            color: var(--forest);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 17px;
+            flex-shrink: 0;
+        }
+
+        .brand-name {
+            font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif;
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: #FFFFFF;
+            white-space: nowrap;
+        }
+
+        .lang-switch {
+            display: inline-flex;
+            align-items: center;
+            background: var(--forest-soft);
+            border: 1px solid var(--forest-border);
+            border-radius: var(--radius-sm);
+            padding: 3px;
+            gap: 2px;
+        }
+
+        .lang-btn {
+            font-family: 'JetBrains Mono', 'Noto Sans Devanagari', monospace;
+            font-size: 11px;
+            font-weight: 600;
+            color: #B4C6BB;
+            text-decoration: none;
+            padding: 5px 10px;
+            border-radius: 6px;
+            transition: background 0.15s ease, color 0.15s ease;
+            white-space: nowrap;
+        }
+
+        .lang-btn:hover {
+            color: #FFFFFF;
+        }
+
+        .lang-btn.active {
+            background: #FFFFFF;
+            color: var(--forest);
+        }
+
+        .brand-copy {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .brand-kicker {
+            font-size: 12.5px;
+            font-weight: 500;
+            color: #93D9AA;
+            letter-spacing: 0.01em;
+        }
+
+        .brand-copy h1 {
+            font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif;
+            font-size: 28px;
+            font-weight: 700;
+            line-height: 1.2;
+            letter-spacing: -0.025em;
+            color: #FFFFFF;
+            text-wrap: balance;
+        }
+
+        .brand-copy p {
+            font-size: 14px;
+            color: #B7C9BE;
+            line-height: 1.6;
+        }
+
+        .feature-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding-top: 16px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .feature-list li {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            font-size: 13.5px;
+            color: #DCE7DF;
+        }
+
+        .feature-list li i {
+            width: 26px;
+            height: 26px;
+            border-radius: 7px;
+            background: rgba(34, 197, 94, 0.14);
+            color: #86EFAC;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            flex-shrink: 0;
+        }
+
+        .brand-footer {
+            padding-top: 16px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            font-family: 'JetBrains Mono', 'Noto Sans Devanagari', monospace;
+            font-variant-numeric: tabular-nums;
+            font-size: 11.5px;
+            color: #9EB3A7;
+        }
+
+        .db-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 600;
+        }
+
+        .db-status.online { color: #86EFAC; }
+        .db-status.offline { color: #FCA5A5; }
+
+        /* ===== RIGHT FORM PANEL ===== */
+        .form-panel {
+            padding: 36px 42px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .mode-tabs {
+            display: inline-grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            background: var(--bg-subtle);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 4px;
+            gap: 4px;
+            margin-bottom: 24px;
+            width: 100%;
+        }
+
+        .mode-tabs.two-cols {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .mode-tab {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 9px 10px;
+            border: none;
+            background: transparent;
+            border-radius: 7px;
+            font-family: 'DM Sans', 'Noto Sans Devanagari', sans-serif;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .mode-tab:hover {
+            color: var(--text-primary);
+        }
+
+        .mode-tab.active {
+            background: var(--bg-surface);
+            color: var(--accent);
+            box-shadow: 0 1px 3px rgba(17, 24, 21, 0.08);
+        }
+
+        .form-head {
+            margin-bottom: 20px;
+        }
+
+        .form-head h2 {
+            font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+            text-wrap: balance;
+        }
+
+        .form-head p {
+            font-size: 13.5px;
+            color: var(--text-secondary);
+        }
+
+        .flash-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+
+        .flash-msg {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 11px 14px;
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            font-weight: 500;
+            border: 1px solid;
+        }
+
+        .flash-msg.error, .flash-msg.danger {
+            background: var(--rust-soft);
+            border-color: rgba(185, 28, 28, 0.25);
+            color: var(--rust);
+        }
+
+        .flash-msg.success {
+            background: var(--accent-soft);
+            border-color: rgba(21, 128, 61, 0.25);
+            color: var(--accent-hover);
+        }
+
+        .flash-msg.warning {
+            background: var(--amber-soft);
+            border-color: rgba(180, 83, 9, 0.25);
+            color: var(--amber);
+        }
+
+        .flash-msg i {
+            margin-top: 3px;
+            font-size: 13.5px;
+            flex-shrink: 0;
+        }
+
+        .setup-note {
+            background: var(--amber-soft);
+            border: 1px solid rgba(180, 83, 9, 0.25);
+            border-radius: var(--radius-md);
+            padding: 11px 14px;
+            margin-bottom: 18px;
+            font-size: 13px;
+            color: var(--text-primary);
+            line-height: 1.5;
+        }
+
+        .setup-note.info {
+            background: var(--accent-soft);
+            border-color: rgba(21, 128, 61, 0.25);
+        }
+
+        .setup-note strong {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--amber);
+            margin-bottom: 3px;
+        }
+
+        .setup-note.info strong {
+            color: var(--accent-hover);
+        }
+
+        .auth-panel {
+            display: none;
+        }
+
+        .auth-panel.active {
+            display: block;
+            animation: panelFade 0.18s ease-out;
+        }
+
+        @keyframes panelFade {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .form-grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-label {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 6px;
+        }
+
+        .form-hint {
+            font-size: 11.5px;
+            color: var(--text-muted);
+            margin-top: 5px;
+        }
+
+        .input-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-icon {
+            position: absolute;
+            left: 14px;
+            color: var(--text-muted);
+            font-size: 14px;
+            pointer-events: none;
+            transition: color 0.15s ease;
+        }
+
+        .form-control {
+            width: 100%;
+            height: 46px;
+            padding: 0 42px 0 40px;
+            font-family: 'DM Sans', 'Noto Sans Devanagari', sans-serif;
+            font-size: 14.5px;
+            color: var(--text-primary);
+            background: var(--bg-input);
+            border: 1px solid var(--border-input);
+            border-radius: var(--radius-md);
+            transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .form-control.no-right-pad {
+            padding-right: 14px;
+        }
+
+        .form-control[readonly] {
+            background: var(--bg-subtle);
+            color: var(--text-secondary);
+            cursor: not-allowed;
+        }
+
+        .form-control::placeholder {
+            color: var(--text-muted);
+            font-size: 13.5px;
+        }
+
+        .form-control:focus {
+            outline: none;
+            background: var(--bg-surface);
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.12);
+        }
+
+        .input-wrap:focus-within .input-icon {
+            color: var(--accent);
+        }
+
+        .toggle-pw {
+            position: absolute;
+            right: 4px;
+            width: 38px;
+            height: 38px;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 14px;
+            border-radius: 7px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.15s ease, background 0.15s ease;
+        }
+
+        .toggle-pw:hover {
+            color: var(--text-primary);
+            background: rgba(17, 24, 21, 0.05);
+        }
+
+        .toggle-pw:focus-visible,
+        .mode-tab:focus-visible,
+        .btn-submit:focus-visible,
+        .inline-link:focus-visible,
+        .lang-btn:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        .form-options {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 2px 0 20px;
+            font-size: 13px;
+            color: var(--text-secondary);
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .checkbox-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .checkbox-label input[type="checkbox"] {
+            accent-color: var(--accent);
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+        }
+
+        .inline-link {
+            font-family: 'DM Sans', 'Noto Sans Devanagari', sans-serif;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--accent);
+            background: none;
+            border: none;
+            cursor: pointer;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            padding: 2px 0;
+        }
+
+        .inline-link:hover {
+            color: var(--accent-hover);
+        }
+
+        .btn-submit {
+            width: 100%;
+            height: 46px;
+            padding: 0 20px;
+            background: var(--accent);
+            color: #FFFFFF;
+            border: none;
+            border-radius: var(--radius-md);
+            font-family: 'DM Sans', 'Noto Sans Devanagari', sans-serif;
+            font-size: 14.5px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            white-space: nowrap;
+            transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .btn-submit:hover {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px -6px rgba(21, 128, 61, 0.45);
+        }
+
+        .btn-submit:active {
+            transform: translateY(0);
+        }
+
+        .sub-switch {
+            margin-top: 18px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border);
+            text-align: center;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .page-copyright {
+            text-align: center;
+            margin-top: 16px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        @media (max-width: 860px) {
+            .auth-shell {
+                grid-template-columns: 1fr;
+                max-width: 520px;
+                margin: 0 auto;
+            }
+            .brand-panel {
+                padding: 24px;
+                gap: 18px;
+            }
+            .brand-copy h1 {
+                font-size: 23px;
+            }
+            .feature-list {
+                display: none;
+            }
+            .form-panel {
+                padding: 28px 24px;
+            }
+        }
+
+        @media (max-width: 520px) {
+            body {
+                padding: 16px 12px;
+            }
+            .form-grid-2 {
+                grid-template-columns: 1fr;
+                gap: 0;
+            }
+            .form-panel {
+                padding: 24px 18px;
+            }
+            .mode-tab {
+                font-size: 12px;
+                padding: 8px 6px;
+                gap: 5px;
+            }
+        }
+    </style>
+</head>
+<body>
+    {% set cur_next = request.full_path.rstrip('?') if request.query_string else request.path %}
+    <main class="auth-container">
+        <div id="authCard"
+             class="auth-shell"
+             data-first-signup="{{ 'true' if first_signup else 'false' }}"
+             data-title-signin="{{ t('sign_in', 'Sign In') }}"
+             data-title-signup="{{ t('first_admin', 'First Admin') }}"
+             data-title-forgot="{{ t('reset_pw_btn', 'Reset Password') }}"
+             data-sub-signin="{{ t('auth_sub_signin', 'Authorized user sign-in for field records & reports.') }}"
+             data-sub-forgot="{{ t('auth_sub_forgot', 'Verify your registered username & 10-digit phone to reset your password.') }}"
+             data-sub-signup-admin="{{ t('auth_sub_signup_admin', 'Create the first Admin account in the ledger directory.') }}"
+             data-sub-signup-user="{{ t('auth_sub_signup_admin', 'Create a User account in the ledger directory.') }}">
+
+            <!-- LEFT SIDEBAR BRAND SHOWCASE -->
+            <aside class="brand-panel">
+                <div class="brand-top">
+                    <div class="brand-mark-row">
+                        <div class="brand-icon"><i class="fas fa-seedling"></i></div>
+                        <span class="brand-name">{{ t('brand_name', 'AgriLedger') }}</span>
+                    </div>
+                    <div class="lang-switch" role="group" aria-label="Language switch">
+                        <a href="{{ url_for('set_language', lang_code='en', next=cur_next) }}" class="lang-btn {% if lang != 'hi' %}active{% endif %}">EN</a>
+                        <a href="{{ url_for('set_language', lang_code='hi', next=cur_next) }}" class="lang-btn {% if lang == 'hi' %}active{% endif %}">हिन्दी</a>
+                    </div>
+                </div>
+
+                <div class="brand-copy">
+                    <span class="brand-kicker">{{ t('agri_mgmt', 'Agriculture Management') }}</span>
+                    <h1>{{ t('hero_title', 'Farm Operations & Financial Ledger') }}</h1>
+                    <p>{{ t('hero_sub', 'Every harvest, purchase, tractor log, and settlement organized in one workspace.') }}</p>
+
+                    <ul class="feature-list">
+                        <li>
+                            <i class="fas fa-chart-line"></i>
+                            <span>{{ t('pillar_reports', 'Crop, sugarcane & P&L ledgers') }}</span>
+                        </li>
+                        <li>
+                            <i class="fas fa-gas-pump"></i>
+                            <span>{{ t('pillar_inputs', 'Fertilizer, diesel & purchase bills') }}</span>
+                        </li>
+                        <li>
+                            <i class="fas fa-tractor"></i>
+                            <span>{{ t('pillar_machinery', 'Tractor logs, thresher & labour pay') }}</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="brand-footer">
+                    <span class="db-status {% if db_connected %}online{% else %}offline{% endif %}">
+                        <i class="fas {% if db_connected %}fa-circle-check{% else %}fa-circle-exclamation{% endif %}"></i>
+                        {% if db_connected %}{{ t('db_connected', 'DB: Connected') }}{% else %}{{ t('db_offline', 'DB: Offline') }}{% endif %}
+                    </span>
+                    <span>{{ datetime.now().strftime('%d %b %Y') }}</span>
+                </div>
+            </aside>
+
+            <!-- RIGHT AUTH FORM SURFACE -->
+            <section class="form-panel">
+                <div class="mode-tabs {% if not first_signup %}two-cols{% endif %}" role="tablist" aria-label="Authentication modes">
+                    <button type="button"
+                            class="mode-tab {% if (mode != 'signup' or not first_signup) and mode != 'forgot' %}active{% endif %}"
+                            data-mode-tab="signin">
+                        <i class="fas fa-right-to-bracket"></i>
+                        <span>{{ t('sign_in', 'Sign In') }}</span>
+                    </button>
+                    {% if first_signup %}
+                    <button type="button"
+                            class="mode-tab {% if mode == 'signup' %}active{% endif %}"
+                            data-mode-tab="signup">
+                        <i class="fas fa-user-plus"></i>
+                        <span>{{ t('first_admin', 'First Admin') }}</span>
+                    </button>
+                    {% endif %}
+                    <button type="button"
+                            class="mode-tab {% if mode == 'forgot' %}active{% endif %}"
+                            data-mode-tab="forgot">
+                        <i class="fas fa-key"></i>
+                        <span>{{ t('reset_pw', 'Reset PW') }}</span>
+                    </button>
+                </div>
+
+                <div class="form-head">
+                    <h2 id="authHeading">
+                        {% if mode == 'signup' and first_signup %}
+                            {{ t('first_admin', 'First Admin') }}
+                        {% elif mode == 'forgot' %}
+                            {{ t('reset_pw_btn', 'Reset Password') }}
+                        {% else %}
+                            {{ t('sign_in', 'Sign In') }}
+                        {% endif %}
+                    </h2>
+                    <p id="authSubtitle">
+                        {% if mode == 'signup' %}
+                            {% if first_signup %}
+                                {{ t('auth_sub_signup_admin', 'Create the first Admin account in the ledger directory.') }}
+                            {% else %}
+                                Create a User account in the ledger directory.
+                            {% endif %}
+                        {% elif mode == 'forgot' %}
+                            {{ t('auth_sub_forgot', 'Verify your registered username & 10-digit phone to reset your password.') }}
+                        {% else %}
+                            {{ t('auth_sub_signin', 'Authorized user sign-in for field records & reports.') }}
+                        {% endif %}
+                    </p>
+                </div>
+
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        <div class="flash-list">
+                            {% for category, message in messages %}
+                                <div class="flash-msg {{ category }}">
+                                    <i class="fas {% if category == 'success' %}fa-circle-check{% elif category == 'warning' %}fa-triangle-exclamation{% else %}fa-circle-exclamation{% endif %}"></i>
+                                    <span>{{ message }}</span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% endwith %}
+
+                <!-- PANEL 1: SIGN IN -->
+                <div id="panel-signin" class="auth-panel {% if (mode != 'signup' or not first_signup) and mode != 'forgot' %}active{% endif %}">
+                    {% if first_signup %}
+                        <div class="setup-note">
+                            <strong><i class="fas fa-user-shield"></i> {{ t('first_admin', 'No Admin Account Yet') }}</strong>
+                            No Admin exists in <code>public.user_name</code> yet. Open the <strong>{{ t('first_admin', 'First Admin') }}</strong> tab to create the initial Admin account.
+                        </div>
+                    {% endif %}
+
+                    <form method="POST" action="{{ url_for('login') }}" autocomplete="on">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="next" value="{{ next_url or url_for('home') }}">
+
+                        <div class="form-group">
+                            <label class="form-label" for="signin_username">{{ t('username', 'Username') }}</label>
+                            <div class="input-wrap">
+                                <i class="fas fa-user input-icon"></i>
+                                <input type="text" id="signin_username" name="username" class="form-control no-right-pad"
+                                       value="{{ entered_username or '' }}"
+                                       placeholder="{{ t('username', 'Enter your user_name') }}" required autofocus autocomplete="username">
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="signin_password">{{ t('password', 'Password') }}</label>
+                            <div class="input-wrap">
+                                <i class="fas fa-lock input-icon"></i>
+                                <input type="password" id="signin_password" name="password" class="form-control"
+                                       placeholder="{{ t('password', 'Enter your password') }}" required autocomplete="current-password">
+                                <button type="button" class="toggle-pw" aria-label="Show password" data-toggle-pw="signin_password">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="form-options">
+                            <label class="checkbox-label">
+                                <input type="checkbox" name="remember">
+                                <span>{{ t('keep_signed_in', 'Keep signed in (12h)') }}</span>
+                            </label>
+                            <button type="button" class="inline-link" data-switch-mode="forgot">
+                                {{ t('forgot_pw', 'Forgot password?') }}
+                            </button>
+                        </div>
+
+                        <button type="submit" class="btn-submit">
+                            <span>{{ t('sign_in_btn', 'Sign In to Dashboard') }}</span>
+                            <i class="fas fa-arrow-right"></i>
+                        </button>
+                    </form>
+
+                    <div class="sub-switch">
+                        {% if first_signup %}
+                            <button type="button" class="inline-link" data-switch-mode="signup">{{ t('first_admin', 'Create First Admin') }}</button>
+                        {% else %}
+                            {{ t('admin_only_note', 'New user accounts are created by an Admin only.') }}
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% if first_signup %}
+                <!-- PANEL 2: FIRST ADMIN BOOTSTRAP ONLY -->
+                <div id="panel-signup" class="auth-panel {% if mode == 'signup' %}active{% endif %}">
+                    <div class="setup-note">
+                        <strong><i class="fas fa-crown"></i> {{ t('first_admin', 'Create First Admin') }}</strong>
+                        No Admin exists in <code>public.user_name</code> yet. This initial account will receive <strong>Admin</strong> category and <strong>all</strong> permissions.
+                    </div>
+
+                    <form method="POST" action="{{ url_for('signup') }}" autocomplete="on">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                        <div class="form-grid-2">
+                            <div class="form-group">
+                                <label class="form-label" for="signup_user_name">{{ t('username', 'Username') }}</label>
+                                <div class="input-wrap">
+                                    <i class="fas fa-user input-icon"></i>
+                                    <input type="text" id="signup_user_name" name="user_name" class="form-control no-right-pad"
+                                           value="{{ entered_username or '' }}"
+                                           placeholder="e.g. ramesh_patel" minlength="3" maxlength="200"
+                                           required autocomplete="username">
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="signup_phone">{{ t('mobile_number', 'Mobile Number (10 digits)') }}</label>
+                                <div class="input-wrap">
+                                    <i class="fas fa-phone input-icon"></i>
+                                    <input type="tel" id="signup_phone" name="phone" class="form-control no-right-pad"
+                                           value="{{ entered_phone or '' }}"
+                                           placeholder="10-digit mobile"
+                                           inputmode="numeric" pattern="[0-9+\-\s]{10,15}" required autocomplete="tel">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="signup_category">User Category</label>
+                            <div class="input-wrap">
+                                <i class="fas fa-id-badge input-icon"></i>
+                                {% if first_signup %}
+                                    <input type="text" id="signup_category" name="user_category" class="form-control no-right-pad"
+                                           value="Admin" readonly>
+                                {% else %}
+                                    <select id="signup_category" name="user_category" class="form-control no-right-pad">
+                                        <option value="User" {% if entered_category != 'Admin' %}selected{% endif %}>User</option>
+                                        <option value="Admin" disabled>Admin (assigned by Admin only)</option>
+                                    </select>
+                                {% endif %}
+                            </div>
+                            <div class="form-hint" id="categoryPermHint">
+                                {% if first_signup %}
+                                    Default permissions: all (full admin &amp; user management)
+                                {% else %}
+                                    User &rarr; entries,reports (Admins can promote to Admin in Manage Users)
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="form-grid-2">
+                            <div class="form-group">
+                                <label class="form-label" for="signup_password">{{ t('password', 'Password') }}</label>
+                                <div class="input-wrap">
+                                    <i class="fas fa-lock input-icon"></i>
+                                    <input type="password" id="signup_password" name="password_u" class="form-control"
+                                           placeholder="Min 6 chars" minlength="6" required autocomplete="new-password">
+                                    <button type="button" class="toggle-pw" aria-label="Show password" data-toggle-pw="signup_password">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="signup_confirm">{{ t('confirm_password', 'Confirm Password') }}</label>
+                                <div class="input-wrap">
+                                    <i class="fas fa-shield-halved input-icon"></i>
+                                    <input type="password" id="signup_confirm" name="confirm_password" class="form-control"
+                                           placeholder="Re-enter password" minlength="6" required autocomplete="new-password">
+                                    <button type="button" class="toggle-pw" aria-label="Show password" data-toggle-pw="signup_confirm">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn-submit">
+                            <span>{% if first_signup %}{{ t('first_admin', 'Create First Admin') }}{% else %}Create Account{% endif %} &amp; {{ t('sign_in', 'Sign In') }}</span>
+                            <i class="fas fa-arrow-right"></i>
+                        </button>
+                    </form>
+
+                    <div class="sub-switch">
+                        <button type="button" class="inline-link" data-switch-mode="signin">{{ t('back_to_signin', 'Back to Sign In') }}</button>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- PANEL 3: FORGOT / RESET PASSWORD (DIRECT VERIFICATION) -->
+                <div id="panel-forgot" class="auth-panel {% if mode == 'forgot' %}active{% endif %}">
+                    <div class="setup-note info">
+                        <strong><i class="fas fa-key"></i> {{ t('reset_pw_btn', 'Verify & Reset Password') }}</strong>
+                        {{ t('auth_sub_forgot', 'Enter your registered user_name and 10-digit mobile number to set a new password directly.') }}
+                    </div>
+
+                    <form method="POST" action="{{ url_for('forgot_password') }}" autocomplete="off">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                        <div class="form-grid-2">
+                            <div class="form-group">
+                                <label class="form-label" for="forgot_username">{{ t('username', 'Registered Username') }}</label>
+                                <div class="input-wrap">
+                                    <i class="fas fa-user input-icon"></i>
+                                    <input type="text" id="forgot_username" name="user_name" class="form-control no-right-pad"
+                                           value="{{ entered_username or '' }}"
+                                           placeholder="{{ t('username', 'Enter your user_name') }}" required autocomplete="username">
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="forgot_phone">{{ t('mobile_number', 'Registered 10-Digit Phone') }}</label>
+                                <div class="input-wrap">
+                                    <i class="fas fa-phone input-icon"></i>
+                                    <input type="tel" id="forgot_phone" name="phone" class="form-control no-right-pad"
+                                           value="{{ entered_phone or '' }}"
+                                           placeholder="10-digit mobile"
+                                           inputmode="numeric" pattern="[0-9+\-\s]{10,15}" required autocomplete="tel">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-grid-2">
+                            <div class="form-group">
+                                <label class="form-label" for="forgot_new_pw">{{ t('new_pw_label', 'New Password') }}</label>
+                                <div class="input-wrap">
+                                    <i class="fas fa-lock input-icon"></i>
+                                    <input type="password" id="forgot_new_pw" name="new_password" class="form-control"
+                                           placeholder="Min 6 chars" minlength="6" required autocomplete="new-password">
+                                    <button type="button" class="toggle-pw" aria-label="Show password" data-toggle-pw="forgot_new_pw">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="forgot_confirm_pw">{{ t('confirm_password', 'Confirm New Password') }}</label>
+                                <div class="input-wrap">
+                                    <i class="fas fa-shield-halved input-icon"></i>
+                                    <input type="password" id="forgot_confirm_pw" name="confirm_password" class="form-control"
+                                           placeholder="{{ t('confirm_password', 'Re-enter password') }}" minlength="6" required autocomplete="new-password">
+                                    <button type="button" class="toggle-pw" aria-label="Show password" data-toggle-pw="forgot_confirm_pw">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn-submit">
+                            <span>{{ t('reset_pw_btn', 'Reset Password') }}</span>
+                            <i class="fas fa-check"></i>
+                        </button>
+                    </form>
+
+                    <div class="sub-switch">
+                        <button type="button" class="inline-link" data-switch-mode="signin">{{ t('back_to_signin', 'Back to Sign In') }}</button>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div class="page-copyright">
+            &copy; {{ now().year }} {{ t('agri_ops', 'Agriculture Management Operations') }}
+        </div>
+    </main>
+
+    <script>
+        var authCardEl = document.getElementById('authCard');
+        var FIRST_SIGNUP = Boolean(authCardEl && authCardEl.getAttribute('data-first-signup') === 'true');
+
+        function switchAuthMode(targetMode) {
+            var panels = document.querySelectorAll('.auth-panel');
+            for (var i = 0; i < panels.length; i++) {
+                panels[i].classList.remove('active');
+            }
+            var activePanel = document.getElementById('panel-' + targetMode);
+            if (activePanel) {
+                activePanel.classList.add('active');
+            }
+
+            var tabs = document.querySelectorAll('[data-mode-tab]');
+            for (var j = 0; j < tabs.length; j++) {
+                if (tabs[j].getAttribute('data-mode-tab') === targetMode) {
+                    tabs[j].classList.add('active');
+                } else {
+                    tabs[j].classList.remove('active');
+                }
+            }
+
+            var heading = document.getElementById('authHeading');
+            var subtitle = document.getElementById('authSubtitle');
+            if (heading && authCardEl) {
+                if (targetMode === 'signup') {
+                    heading.textContent = authCardEl.getAttribute('data-title-signup') || 'First Admin';
+                } else if (targetMode === 'forgot') {
+                    heading.textContent = authCardEl.getAttribute('data-title-forgot') || 'Reset Password';
+                } else {
+                    heading.textContent = authCardEl.getAttribute('data-title-signin') || 'Sign In';
+                }
+            }
+            if (subtitle && authCardEl) {
+                if (targetMode === 'signup') {
+                    subtitle.textContent = FIRST_SIGNUP
+                        ? (authCardEl.getAttribute('data-sub-signup-admin') || 'Create the first Admin account in the ledger directory.')
+                        : (authCardEl.getAttribute('data-sub-signup-user') || 'Create a User account in the ledger directory.');
+                } else if (targetMode === 'forgot') {
+                    subtitle.textContent = authCardEl.getAttribute('data-sub-forgot') || 'Verify your registered username & 10-digit phone to reset your password.';
+                } else {
+                    subtitle.textContent = authCardEl.getAttribute('data-sub-signin') || 'Authorized user sign-in for field records & reports.';
+                }
+            }
+        }
+
+        function updateCategoryPermHint() {
+            var sel = document.getElementById('signup_category');
+            var hint = document.getElementById('categoryPermHint');
+            if (!sel || !hint) return;
+            var map = {
+                'Admin': 'Default permissions: all (full admin & user management)',
+                'User': 'Default permissions: entries,reports (add entries & view reports)'
+            };
+            hint.textContent = map[sel.value] || '';
+        }
+
+        function togglePassword(inputId, btn) {
+            var input = document.getElementById(inputId);
+            var icon = btn.querySelector('i');
+            if (!input || !icon) return;
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.remove('fa-eye');
+                icon.classList.add('fa-eye-slash');
+                btn.setAttribute('aria-label', 'Hide password');
+            } else {
+                input.type = 'password';
+                icon.classList.remove('fa-eye-slash');
+                icon.classList.add('fa-eye');
+                btn.setAttribute('aria-label', 'Show password');
+            }
+        }
+
+        document.querySelectorAll('[data-mode-tab]').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                switchAuthMode(btn.getAttribute('data-mode-tab'));
+            });
+        });
+
+        document.querySelectorAll('[data-switch-mode]').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                switchAuthMode(btn.getAttribute('data-switch-mode'));
+            });
+        });
+
+        document.querySelectorAll('[data-toggle-pw]').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                togglePassword(btn.getAttribute('data-toggle-pw'), btn);
+            });
+        });
+
+        var signupCategorySel = document.getElementById('signup_category');
+        if (signupCategorySel && signupCategorySel.tagName === 'SELECT') {
+            signupCategorySel.addEventListener('change', updateCategoryPermHint);
+        }
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register('/sw.js').catch(function() {});
+            });
+        }
+    </script>
+</body>
+</html>

@@ -5,41 +5,291 @@
 {% block subheader %}Track sugarcane transportation details{% endblock %}
 
 {% block content %}
-<form action="/insert/sugarcane_transport" method="POST">
+<style>
+    .form-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 15px;
+        margin-bottom: 15px;
+    }
+    .form-group {
+        margin-bottom: 15px;
+    }
+    .form-group label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 5px;
+        font-size: 13px;
+        color: #26301E;
+    }
+    .form-group label .required {
+        color: #ef4444;
+    }
+    .form-group label .optional {
+        color: #999;
+        font-weight: 400;
+        font-size: 11px;
+    }
+    .form-group input,
+    .form-group select {
+        width: 100%;
+        padding: 8px 12px;
+        border: 2px solid #d9d0ae;
+        border-radius: 6px;
+        font-size: 13px;
+        font-family: 'Inter', sans-serif;
+        transition: all 0.3s ease;
+        background: white;
+        color: #26301E;
+    }
+    .form-group input:focus,
+    .form-group select:focus {
+        outline: none;
+        border-color: #7c3aed;
+        box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1);
+    }
+    .form-group input.readonly-audit {
+        background: #f4f1e6;
+        color: #4b5542;
+        font-weight: 600;
+        cursor: not-allowed;
+    }
+    .entered-audit-banner {
+        margin-bottom: 15px;
+        padding: 10px 14px;
+        background: #eef3ea;
+        border: 1px solid #C7BC94;
+        border-left: 4px solid #3F6B33;
+        border-radius: 6px;
+        font-size: 12.5px;
+        color: #26301E;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .entered-audit-banner .audit-user {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .entered-audit-banner .audit-user i {
+        color: #3F6B33;
+    }
+    .entered-audit-banner .audit-meta {
+        font-size: 11px;
+        color: #5B6350;
+    }
+    .submit-btn {
+        background: #7c3aed;
+        color: white;
+        border: none;
+        padding: 12px 30px;
+        border-radius: 8px;
+        font-size: 16px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        width: 100%;
+        margin-top: 10px;
+        font-family: 'Inter', sans-serif;
+    }
+    .submit-btn:hover {
+        background: #6d28d9;
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(124, 58, 237, 0.3);
+    }
+    .actions-bar {
+        display: flex;
+        gap: 10px;
+        margin-top: 15px;
+        flex-wrap: wrap;
+    }
+    .actions-bar .btn {
+        padding: 8px 18px;
+        border: none;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 13px;
+        cursor: pointer;
+        font-family: 'Inter', sans-serif;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        transition: 0.3s;
+    }
+    .actions-bar .btn-secondary {
+        background: #f1f5f9;
+        color: #5B6350;
+    }
+    .actions-bar .btn-secondary:hover {
+        background: #e2e8f0;
+    }
+    .alert-container {
+        position: fixed;
+        top: 12px;
+        right: 12px;
+        z-index: 10500;
+        max-width: 360px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .alert {
+        padding: 10px 14px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 500;
+        font-size: 13px;
+        border-left: 4px solid;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+        animation: slideIn 0.4s ease-out;
+        backdrop-filter: blur(8px);
+    }
+    .alert-success {
+        background: rgba(240, 253, 244, 0.95);
+        border-color: #3F6B33;
+        color: #294A20;
+    }
+    .alert-error {
+        background: rgba(254, 242, 242, 0.95);
+        border-color: #ef4444;
+        color: #991b1b;
+    }
+    .alert .close {
+        background: none;
+        border: none;
+        font-size: 16px;
+        cursor: pointer;
+        color: inherit;
+        opacity: 0.5;
+        padding: 0 4px;
+        margin-left: auto;
+    }
+    .alert .close:hover {
+        opacity: 1;
+    }
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateX(50px);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    }
+    @media (max-width: 768px) {
+        .form-row {
+            grid-template-columns: 1fr;
+            gap: 0;
+        }
+        .submit-btn {
+            padding: 10px 20px;
+            font-size: 14px;
+        }
+    }
+</style>
+
+<!-- Flash Messages -->
+<div class="alert-container" id="alertContainer">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">
+                    <i class="fas fa-{% if category == 'success' %}check-circle{% else %}exclamation-circle{% endif %}"></i>
+                    <span>{{ message }}</span>
+                    <button type="button" class="close" onclick="this.parentElement.remove()">&times;</button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+</div>
+
+<form action="{{ url_for('insert_sugarcane_transport') }}" method="POST" id="sugarcaneTransportForm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div class="entered-audit-banner">
+        <span class="audit-user"><i class="fas fa-user-check"></i> <strong>Entered By:</strong> {{ current_user.username if current_user else 'System' }}</span>
+        <span class="audit-meta">Recorded automatically in <code>entered_by</code> &amp; <code>entered_at</code> (CURRENT_TIMESTAMP)</span>
+    </div>
+
     <div class="form-row">
         <div class="form-group">
-            <label for="i_date">Transport Date:</label>
-            <input type="date" id="i_date" name="i_date" required>
+            <label for="i_date">Transport Date <span class="required">*</span></label>
+            <input type="date" id="i_date" name="i_date" value="{{ request.form.get('i_date', '') }}" required>
         </div>
-        
+
         <div class="form-group">
-            <label for="slip_no">Slip Number:</label>
-            <input type="text" id="slip_no" name="slip_no" required placeholder="Enter slip number">
+            <label for="slip_no">Slip Number <span class="required">*</span></label>
+            <input type="text" id="slip_no" name="slip_no" required placeholder="Enter slip number" value="{{ request.form.get('slip_no', '') }}">
         </div>
     </div>
-    
+
     <div class="form-row">
         <div class="form-group">
-            <!-- CHANGED: Transporter Name to Farmer Name -->
-            <label for="i_name">Farmer Name:</label>
-            <input type="text" id="i_name" name="i_name" required placeholder="Enter farmer name">
+            <label for="i_name">Farmer Name <span class="required">*</span></label>
+            <input type="text" id="i_name" name="i_name" required placeholder="Enter farmer name" value="{{ request.form.get('i_name', '') }}">
         </div>
-        
+
         <div class="form-group">
-            <label for="wet">Weight (Quintal):</label>
-            <input type="number" id="wet" name="wet" step="0.01" min="0" required placeholder="Enter weight">
+            <label for="wet">Weight (Quintal) <span class="required">*</span></label>
+            <input type="number" id="wet" name="wet" step="0.01" min="0" required placeholder="Enter weight" value="{{ request.form.get('wet', '') }}">
         </div>
     </div>
-    
+
     <div class="form-group">
-        <label for="transport_charge">Transport Charge:</label>
-        <input type="number" id="transport_charge" name="transport_charge" step="0.01" min="0" required placeholder="Enter transport charge">
+        <label for="transport_charge">Transport Charge <span class="required">*</span></label>
+        <input type="number" id="transport_charge" name="transport_charge" step="0.01" min="0" required placeholder="Enter transport charge" value="{{ request.form.get('transport_charge', '') }}">
     </div>
-    
+
+    <!-- Audit Info (Auto-recorded on Server) -->
+    <div class="form-row">
+        <div class="form-group">
+            <label for="entered_by_display">Entered By <span class="optional">(auto from login)</span></label>
+            <input type="text" id="entered_by_display" class="readonly-audit" value="{{ current_user.username if current_user else 'System' }}" readonly disabled>
+        </div>
+        <div class="form-group">
+            <label for="entered_at_display">Entry Timestamp <span class="optional">(auto server time)</span></label>
+            <input type="text" id="entered_at_display" class="readonly-audit" value="Auto-recorded on save (CURRENT_TIMESTAMP)" readonly disabled>
+        </div>
+    </div>
+
     <button type="submit" class="submit-btn">
-        <span>Save Transport Entry</span>
+        <i class="fas fa-save"></i> <span>Save Transport Entry</span>
     </button>
 </form>
 
-<a href="/" class="back-btn">← Back to Main Menu</a>
+<div class="actions-bar">
+    <a href="{{ url_for('sugarcane_transport_report') }}" class="btn btn-secondary">
+        <i class="fas fa-list"></i> View Transport Report
+    </a>
+    <a href="/" class="btn btn-secondary">
+        <i class="fas fa-home"></i> Back to Main Menu
+    </a>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('.alert').forEach(function(el) {
+            setTimeout(function() {
+                el.style.opacity = '0';
+                setTimeout(function() { el.remove(); }, 400);
+            }, 4000);
+        });
+
+        var dateInput = document.getElementById('i_date');
+        if (dateInput && !dateInput.value) {
+            var today = new Date();
+            var year = today.getFullYear();
+            var month = String(today.getMonth() + 1).padStart(2, '0');
+            var day = String(today.getDate()).padStart(2, '0');
+            dateInput.value = year + '-' + month + '-' + day;
+        }
+    });
+</script>
 {% endblock %}

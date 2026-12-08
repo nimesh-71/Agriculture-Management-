@@ -151,9 +151,13 @@
             box-shadow: 0 0 0 3px rgba(74, 124, 78, 0.15);
         }
 
-        /* Farmer dropdown */
+        /* Farmer & FY dropdowns */
         .filter-group.farmer-group select {
             width: 200px;
+            cursor: pointer;
+        }
+        .filter-group.fy-group select {
+            width: 220px;
             cursor: pointer;
         }
 
@@ -318,6 +322,7 @@
             .btn-dashboard-pill { align-self: flex-start; }
             .filter-bar { flex-direction: column; align-items: stretch; }
             .filter-group.farmer-group select,
+            .filter-group.fy-group select,
             .filter-group.date-group input[type="date"] { width: 100%; }
             .filter-actions { flex-direction: column; }
             .filter-actions .btn { width: 100%; }
@@ -339,7 +344,12 @@
                 </div>
                 <div class="header-text">
                     <div class="header-title">Sugarcane Report</div>
-                    <div class="header-subtitle">View sugarcane transactions, expenses, and farmer final share</div>
+                    <div class="header-subtitle">
+                        View sugarcane transactions, expenses, and farmer final share
+                        {% if current_sugarcane_fy and current_sugarcane_fy.sc_fy_mode == 'harvest_offset' and current_sugarcane_fy.last_harvest_str %}
+                            &middot; FY starts {{ current_sugarcane_fy.offset_days }} days after last harvest ({{ current_sugarcane_fy.last_harvest_str }})
+                        {% endif %}
+                    </div>
                 </div>
             </div>
 
@@ -365,6 +375,7 @@
 
         <!-- ============ INLINE FILTER BAR ============ -->
         <form method="POST" action="{{ url_for('sugarcane_report') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <div class="filter-bar">
 
                 <!-- Farmer -->
@@ -380,6 +391,25 @@
                         {% for farmer in farmers %}
                             <option value="{{ farmer }}" {% if farmer == selected_farmer %}selected{% endif %}>
                                 {{ farmer }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Sugarcane Financial Year -->
+                <div class="filter-group fy-group">
+                    <label for="fy">
+                        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/>
+                        </svg>
+                        Sugarcane FY ({{ fy_settings.sc_label }})
+                    </label>
+                    <select name="fy" id="fy">
+                        <option value="all" {% if selected_fy == 'all' %}selected{% endif %}>-- All Time --</option>
+                        <option value="" {% if not selected_fy %}selected{% endif %}>-- Custom Dates --</option>
+                        {% for o in fy_options_sugarcane %}
+                            <option value="{{ o.value }}" data-from="{{ o.from }}" data-to="{{ o.to }}" {% if selected_fy|string == o.value|string %}selected{% endif %}>
+                                {{ o.label }}
                             </option>
                         {% endfor %}
                     </select>
@@ -446,7 +476,7 @@
                     </div>
                     <div class="summary-item">
                         <div class="label">Total Net Weight</div>
-                        <div class="value">{{ s_net_wet|format_number }} kg</div>
+                        <div class="value">{{ s_net_wet|format_number }} Quintal</div>
                     </div>
                     <div class="summary-item">
                         <div class="label">Total Expenses</div>
@@ -475,7 +505,7 @@
                                     <th>Slip No</th>
                                     <th>Vehicle</th>
                                     <th>Contractor</th>
-                                    <th>Net Wet (kg)</th>
+                                    <th>Net Wet (Quintal)</th>
                                     <th>Rate</th>
                                     <th>Amount</th>
                                     <th>Transport</th>
@@ -626,5 +656,24 @@
             </div>
         {% endif %}
     </div>
+    <script>
+        (function () {
+            var fySelect = document.getElementById('fy');
+            var fromInput = document.getElementById('from_date');
+            var toInput = document.getElementById('to_date');
+            if (fySelect && fromInput && toInput) {
+                fySelect.addEventListener('change', function () {
+                    var opt = fySelect.options[fySelect.selectedIndex];
+                    fromInput.value = opt && opt.dataset && opt.dataset.from ? opt.dataset.from : '';
+                    toInput.value = opt && opt.dataset && opt.dataset.to ? opt.dataset.to : '';
+                });
+                [fromInput, toInput].forEach(function (inp) {
+                    inp.addEventListener('input', function () {
+                        fySelect.value = '';
+                    });
+                });
+            }
+        })();
+    </script>
 </body>
 </html>

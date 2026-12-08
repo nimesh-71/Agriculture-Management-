@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang|default('en') }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% if edit_mode %}Edit{% else %}Add{% endif %} Diesel Purchase</title>
+    <title>{% if edit_mode %}{{ t('diesel_edit_title', 'Edit Diesel Purchase') }}{% else %}{{ t('diesel_add_title', 'Add Diesel Purchase') }}{% endif %}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -11,18 +11,18 @@
         * {
             font-family: 'Noto Sans Devanagari', 'Mangal', sans-serif !important;
         }
-        
+
         body {
             font-family: 'Noto Sans Devanagari', 'Mangal', sans-serif !important;
             background: #f0f2f5;
             padding: 20px;
         }
-        
+
         .container {
             max-width: 800px;
             margin: 0 auto;
         }
-        
+
         .header {
             background: linear-gradient(135deg, #2d6a4f 0%, #1b4332 100%);
             color: white;
@@ -33,19 +33,20 @@
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
+            gap: 10px;
         }
-        
+
         .header h2 {
             font-weight: 700;
             font-size: 24px;
             margin: 0;
         }
-        
+
         .header .subtitle {
-            opacity: 0.8;
+            opacity: 0.85;
             font-size: 14px;
         }
-        
+
         .header .btn-back {
             background: rgba(255,255,255,0.2);
             color: white;
@@ -56,12 +57,12 @@
             font-weight: 500;
             transition: all 0.3s;
         }
-        
+
         .header .btn-back:hover {
             background: rgba(255,255,255,0.3);
             color: white;
         }
-        
+
         .form-section {
             background: white;
             border-radius: 16px;
@@ -69,30 +70,30 @@
             box-shadow: 0 2px 10px rgba(0,0,0,0.06);
             margin-bottom: 25px;
         }
-        
+
         .form-section .section-title {
             font-size: 18px;
             font-weight: 600;
             margin-bottom: 20px;
             color: #2d3748;
         }
-        
+
         .form-section .section-title i {
             color: #2d6a4f;
             margin-right: 10px;
         }
-        
+
         .form-label {
             font-weight: 500;
             font-size: 13px;
             color: #4a5568;
             margin-bottom: 5px;
         }
-        
+
         .form-label .required {
             color: #e53e3e;
         }
-        
+
         .form-control, .form-select {
             border-radius: 10px;
             border: 2px solid #e2e8f0;
@@ -100,16 +101,16 @@
             font-size: 14px;
             transition: all 0.3s;
         }
-        
+
         .form-control:focus, .form-select:focus {
             border-color: #2d6a4f;
             box-shadow: 0 0 0 0.2rem rgba(45, 106, 79, 0.15);
         }
-        
+
         .form-control[readonly] {
             background: #f7fafc;
         }
-        
+
         .btn-primary {
             background: linear-gradient(135deg, #2d6a4f 0%, #1b4332 100%);
             border: none;
@@ -118,24 +119,24 @@
             border-radius: 10px;
             transition: all 0.3s;
         }
-        
+
         .btn-primary:hover {
             transform: translateY(-2px);
             box-shadow: 0 8px 25px rgba(45, 106, 79, 0.3);
         }
-        
+
         .btn-outline-secondary {
             border-radius: 10px;
             padding: 10px 25px;
             font-weight: 500;
             border: 2px solid #e2e8f0;
         }
-        
+
         .btn-outline-secondary:hover {
             background: #f7fafc;
             border-color: #2d6a4f;
         }
-        
+
         .file-upload-wrapper {
             position: relative;
             border: 2px dashed #e2e8f0;
@@ -146,12 +147,12 @@
             transition: all 0.3s;
             background: #fafbfc;
         }
-        
+
         .file-upload-wrapper:hover {
             border-color: #2d6a4f;
             background: #f7fafc;
         }
-        
+
         .file-upload-wrapper input[type="file"] {
             position: absolute;
             top: 0;
@@ -161,52 +162,43 @@
             opacity: 0;
             cursor: pointer;
         }
-        
+
         .file-upload-wrapper .icon {
             font-size: 32px;
             color: #a0aec0;
         }
-        
+
         .file-upload-wrapper .text {
             color: #718096;
             font-size: 14px;
             margin-top: 8px;
         }
-        
+
         .file-upload-wrapper .text strong {
             color: #2d6a4f;
         }
-        
+
         .file-upload-wrapper .small-text {
             font-size: 12px;
             color: #a0aec0;
         }
-        
+
         .flash-messages {
             position: fixed;
-            top: 80px;
+            top: 20px;
             right: 20px;
             z-index: 1000;
             min-width: 300px;
             max-width: 450px;
         }
-        
+
         .flash-messages .alert {
             border-radius: 10px;
             border: none;
             box-shadow: 0 8px 25px rgba(0,0,0,0.1);
             padding: 12px 18px;
         }
-        
-        .btn-group-vertical {
-            gap: 10px;
-        }
-        
-        .btn-group-vertical .btn {
-            width: 100%;
-            border-radius: 10px !important;
-        }
-        
+
         @media (max-width: 768px) {
             .header {
                 flex-direction: column;
@@ -228,16 +220,20 @@
     </style>
 </head>
 <body>
+    {% set active_user = (purchase.entered_by if purchase and purchase.entered_by else (current_user.username if current_user and current_user.username else 'Unknown')) %}
+    {% set active_timestamp = (purchase.entered_at if purchase and purchase.entered_at else now.strftime('%d-%m-%Y %I:%M %p')) %}
+    {% set has_register_access = can_access('diesel_register') %}
+
     <div class="container">
         <!-- Flash Messages -->
         <div class="flash-messages">
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
                     {% for category, message in messages %}
-                        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-                            <i class="fas fa-{% if category == 'success' %}check-circle{% elif category == 'danger' %}exclamation-circle{% else %}info-circle{% endif %} me-2"></i>
+                        <div class="alert alert-{{ 'success' if category == 'success' else 'danger' if category in ['error', 'danger'] else 'warning' }} alert-dismissible fade show" role="alert">
+                            <i class="fas fa-{% if category == 'success' %}check-circle{% elif category in ['error', 'danger'] %}exclamation-circle{% else %}info-circle{% endif %} me-2"></i>
                             {{ message }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                         </div>
                     {% endfor %}
                 {% endif %}
@@ -245,91 +241,109 @@
         </div>
 
         <!-- Header -->
+        {% set cur_next = request.full_path.rstrip('?') if request.query_string else request.path %}
         <div class="header">
             <div>
-                <h2><i class="fas fa-gas-pump"></i> {% if edit_mode %}Edit{% else %}Add{% endif %} Diesel Purchase</h2>
-                <div class="subtitle">{% if edit_mode %}Update purchase details{% else %}Enter new diesel purchase details{% endif %}</div>
+                <h2><i class="fas fa-gas-pump"></i> {% if edit_mode %}{{ t('diesel_edit_title', 'Edit Diesel Purchase') }}{% else %}{{ t('diesel_add_title', 'Add Diesel Purchase') }}{% endif %}</h2>
+                <div class="subtitle">{% if edit_mode %}{{ t('diesel_edit_sub', 'Update purchase details') }}{% else %}{{ t('diesel_add_sub', 'Enter new diesel purchase details') }}{% endif %}</div>
             </div>
-            <a href="{{ url_for('diesel_index') }}" class="btn-back">
-                <i class="fas fa-arrow-left"></i> Back to List
-            </a>
+            <div class="d-flex align-items-center flex-wrap gap-2">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Language">
+                    <a href="{{ url_for('set_language', lang_code='en', next=cur_next) }}" class="btn {% if lang != 'hi' %}btn-light fw-bold text-success{% else %}btn-outline-light{% endif %}">EN</a>
+                    <a href="{{ url_for('set_language', lang_code='hi', next=cur_next) }}" class="btn {% if lang == 'hi' %}btn-light fw-bold text-success{% else %}btn-outline-light{% endif %}">हिन्दी</a>
+                </div>
+                {% if has_register_access %}
+                <a href="{{ url_for('diesel_index') }}" class="btn-back">
+                    <i class="fas fa-arrow-left"></i> {{ t('back_to_list', 'Back to List') }}
+                </a>
+                {% endif %}
+                <a href="{{ url_for('home') }}" class="btn-back">
+                    <i class="fas fa-home"></i> {{ t('home', 'Home') }}
+                </a>
+            </div>
         </div>
 
         <!-- Form -->
         <div class="form-section">
             <div class="section-title">
-                <i class="fas fa-{% if edit_mode %}edit{% else %}plus-circle{% endif %}"></i> 
-                {% if edit_mode %}Edit Purchase{% else %}Add New Purchase{% endif %}
+                <i class="fas fa-{% if edit_mode %}edit{% else %}plus-circle{% endif %}"></i>
+                {% if edit_mode %}{{ t('diesel_edit_title', 'Edit Diesel Purchase') }}{% else %}{{ t('diesel_add_title', 'Add Diesel Purchase') }}{% endif %}
             </div>
-            
+
             <form method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label for="purchase_date" class="form-label">Date <span class="required">*</span></label>
-                        <input type="date" class="form-control" id="purchase_date" name="purchase_date" 
-                               value="{{ purchase.purchase_date if purchase else now.strftime('%Y-%m-%d') }}" required>
+                        <label for="purchase_date" class="form-label">{{ t('date_label', 'Date') }} <span class="required">*</span></label>
+                        <input type="date" class="form-control" id="purchase_date" name="purchase_date"
+                               value="{{ purchase.purchase_date.strftime('%Y-%m-%d') if purchase and purchase.purchase_date and purchase.purchase_date.strftime is defined else (purchase.purchase_date if purchase and purchase.purchase_date else now.strftime('%Y-%m-%d')) }}" required>
                     </div>
-                    
+
                     <div class="col-md-6">
-                        <label for="product" class="form-label">Product</label>
-                        <input type="text" class="form-control" id="product" name="product" 
+                        <label for="product" class="form-label">{{ t('product_label', 'Product') }}</label>
+                        <input type="text" class="form-control" id="product" name="product"
                                value="{{ purchase.product if purchase else 'Diesel' }}">
                     </div>
-                    
+
                     <div class="col-md-6">
-                        <label for="amount" class="form-label">Amount (₹) <span class="required">*</span></label>
-                        <input type="number" step="0.01" class="form-control" id="amount" name="amount" 
-                               value="{{ purchase.amount if purchase else '' }}" 
-                               placeholder="Enter total amount" required>
+                        <label for="amount" class="form-label">{{ t('amount_rs_label', 'Amount (₹)') }} <span class="required">*</span></label>
+                        <input type="number" step="0.01" min="0.01" class="form-control" id="amount" name="amount"
+                               value="{{ purchase.amount if purchase else '' }}"
+                               placeholder="0.00" required>
                     </div>
-                    
+
                     <div class="col-md-6">
-                        <label for="rate" class="form-label">Rate (₹/L) <span class="required">*</span></label>
-                        <input type="number" step="0.01" class="form-control" id="rate" name="rate" 
-                               value="{{ purchase.rate if purchase else '' }}" 
-                               placeholder="Enter price per liter" required>
+                        <label for="rate" class="form-label">{{ t('rate_per_l_label', 'Rate (₹/L)') }} <span class="required">*</span></label>
+                        <input type="number" step="0.01" min="0.01" class="form-control" id="rate" name="rate"
+                               value="{{ purchase.rate if purchase else '' }}"
+                               placeholder="0.00" required>
                     </div>
-                    
+
                     <div class="col-md-12">
-                        <label class="form-label">Total Liters (Auto-calculated)</label>
-                        <input type="text" class="form-control" id="total_liters" 
+                        <label for="total_liters" class="form-label">{{ t('auto_liters_label', 'Total Liters (Auto-calculated)') }}</label>
+                        <input type="text" class="form-control" id="total_liters"
                                value="{% if purchase and purchase.total_liter %}{{ '%.3f'|format(purchase.total_liter) }} L{% else %}0.000 L{% endif %}" readonly>
-                        <div class="mt-1">
-                            <small class="text-muted">
-                                <i class="fas fa-info-circle"></i> Liters will be calculated automatically when you enter Amount and Rate
-                            </small>
-                        </div>
                     </div>
-                    
+
+                    <div class="col-md-6">
+                        <label for="entered_by_display" class="form-label">{{ t('entered_by_label', 'Entered By') }}</label>
+                        <input type="text" class="form-control" id="entered_by_display" value="{{ active_user }}" readonly>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="entered_at_display" class="form-label">{{ t('entered_at_label', 'Entered At') }}</label>
+                        <input type="text" class="form-control" id="entered_at_display" value="{{ active_timestamp }}" readonly>
+                    </div>
+
                     <div class="col-md-12">
-                        <label class="form-label">Bill Image</label>
+                        <label class="form-label">{{ t('bill_image_label', 'Bill Image') }}</label>
                         <div class="file-upload-wrapper">
                             <div class="icon"><i class="fas fa-cloud-upload-alt"></i></div>
-                            <div class="text">
+                            <div class="text" id="fileUploadText">
                                 <strong>Choose file</strong> or drag and drop<br>
                                 <span class="small-text">PNG, JPG, JPEG, GIF, PDF (Max 16MB)</span>
                             </div>
-                            <input type="file" name="bill_image" accept=".png,.jpg,.jpeg,.gif,.pdf">
+                            <input type="file" id="billImageInput" name="bill_image" accept=".png,.jpg,.jpeg,.gif,.pdf">
                         </div>
                         {% if purchase and purchase.bill_image_path %}
                         <div class="mt-2">
                             <small class="text-success">
                                 <i class="fas fa-check-circle"></i> Current bill uploaded
                             </small>
-                            <a href="{{ url_for('uploaded_file', filename=purchase.bill_image_path.split('/')[-1]) }}" 
-                               target="_blank" class="btn btn-sm btn-outline-primary ms-2">
-                                <i class="fas fa-eye"></i> View Bill
+                            <a href="{{ url_for('uploaded_file', filename=purchase.bill_image_path.split('/')[-1]) }}"
+                               target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary ms-2">
+                                <i class="fas fa-eye"></i> {{ t('view_bill', 'View') }}
                             </a>
                         </div>
                         {% endif %}
                     </div>
-                    
-                    <div class="col-12">
+
+                    <div class="col-12 mt-4">
                         <button type="submit" class="btn btn-primary">
-                            <i class="fas fa-save"></i> {% if edit_mode %}Update{% else %}Add{% endif %} Purchase
+                            <i class="fas fa-save"></i> {% if edit_mode %}{{ t('update_purchase', 'Update Purchase') }}{% else %}{{ t('add_purchase', 'Add Purchase') }}{% endif %}
                         </button>
-                        <a href="{{ url_for('diesel_index') }}" class="btn btn-outline-secondary ms-2">
-                            <i class="fas fa-times"></i> Cancel
+                        <a href="{{ url_for('diesel_index') if has_register_access else url_for('home') }}" class="btn btn-outline-secondary ms-2">
+                            <i class="fas fa-times"></i> {{ t('cancel', 'Cancel') }}
                         </a>
                     </div>
                 </div>
@@ -339,54 +353,63 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        // Auto-calculate liters
-        const amountInput = document.getElementById('amount');
-        const rateInput = document.getElementById('rate');
-        const litersField = document.getElementById('total_liters');
-        
-        if (amountInput && rateInput) {
-            amountInput.addEventListener('input', calculateLiters);
-            rateInput.addEventListener('input', calculateLiters);
-        }
-        
-        function calculateLiters() {
-            const amount = parseFloat(amountInput.value);
-            const rate = parseFloat(rateInput.value);
-            
-            if (amount && rate && rate > 0) {
-                const liters = amount / rate;
-                litersField.value = liters.toFixed(3) + ' L';
-            } else {
-                litersField.value = '0.000 L';
+        (function () {
+            var amountInput = document.getElementById('amount');
+            var rateInput = document.getElementById('rate');
+            var litersField = document.getElementById('total_liters');
+            var fileInput = document.getElementById('billImageInput');
+            var fileText = document.getElementById('fileUploadText');
+
+            function calculateLiters() {
+                if (!amountInput || !rateInput || !litersField) return;
+                var amount = parseFloat(amountInput.value);
+                var rate = parseFloat(rateInput.value);
+                if (amount && rate && rate > 0) {
+                    litersField.value = (amount / rate).toFixed(3) + ' L';
+                } else {
+                    litersField.value = '0.000 L';
+                }
             }
-        }
-        
-        // File upload preview
-        document.querySelector('.file-upload-wrapper input[type="file"]')?.addEventListener('change', function(e) {
-            const fileName = this.files[0] ? this.files[0].name : 'No file chosen';
-            const textElement = this.parentElement.querySelector('.text');
-            if (this.files[0]) {
-                const fileSize = (this.files[0].size / 1024 / 1024).toFixed(2);
-                textElement.innerHTML = `<strong>${fileName}</strong><br><span class="small-text">${fileSize} MB</span>`;
-            } else {
-                textElement.innerHTML = `<strong>Choose file</strong> or drag and drop<br><span class="small-text">PNG, JPG, JPEG, GIF, PDF (Max 16MB)</span>`;
+
+            if (amountInput && rateInput) {
+                amountInput.addEventListener('input', calculateLiters);
+                rateInput.addEventListener('input', calculateLiters);
+                calculateLiters();
             }
-        });
-        
-        // Auto dismiss flash messages
-        setTimeout(function() {
-            var alerts = document.querySelectorAll('.alert');
-            for (var i = 0; i < alerts.length; i++) {
-                (function(alert) {
-                    setTimeout(function() {
-                        alert.classList.remove('show');
-                        setTimeout(function() {
-                            alert.remove();
-                        }, 300);
-                    }, 5000);
-                })(alerts[i]);
+
+            if (fileInput && fileText) {
+                fileInput.addEventListener('change', function () {
+                    fileText.textContent = '';
+                    var titleEl = document.createElement('strong');
+                    var subEl = document.createElement('span');
+                    subEl.className = 'small-text';
+                    if (fileInput.files && fileInput.files[0]) {
+                        var f = fileInput.files[0];
+                        titleEl.textContent = f.name;
+                        subEl.textContent = (f.size / 1024 / 1024).toFixed(2) + ' MB';
+                        fileText.appendChild(titleEl);
+                        fileText.appendChild(document.createElement('br'));
+                        fileText.appendChild(subEl);
+                    } else {
+                        titleEl.textContent = 'Choose file';
+                        subEl.textContent = 'PNG, JPG, JPEG, GIF, PDF (Max 16MB)';
+                        fileText.appendChild(titleEl);
+                        fileText.appendChild(document.createTextNode(' or drag and drop'));
+                        fileText.appendChild(document.createElement('br'));
+                        fileText.appendChild(subEl);
+                    }
+                });
             }
-        }, 1000);
+
+            document.querySelectorAll('.alert').forEach(function (alertEl) {
+                setTimeout(function () {
+                    alertEl.classList.remove('show');
+                    setTimeout(function () {
+                        if (alertEl.parentNode) alertEl.parentNode.removeChild(alertEl);
+                    }, 300);
+                }, 5000);
+            });
+        })();
     </script>
 </body>
 </html>

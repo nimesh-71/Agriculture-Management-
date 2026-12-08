@@ -42,6 +42,17 @@
         }
         .form-label { font-weight: 600; color: #5a4a3a; font-size: 0.85rem; margin-bottom: 5px; }
         .form-label .required { color: #dc3545; }
+        .required-badge {
+            display: inline-block;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: #b91c1c;
+            background: #fee2e2;
+            padding: 1px 6px;
+            border-radius: 4px;
+            margin-left: 4px;
+            vertical-align: middle;
+        }
         .form-control, .form-select {
             border: 1px solid #d9ceb8; border-radius: 8px;
             padding: 10px 12px; font-size: 0.95rem; background: white;
@@ -52,6 +63,88 @@
             box-shadow: 0 0 0 3px rgba(74, 124, 78, 0.15);
             outline: none;
         }
+        .form-control.missing-error {
+            border-color: #dc3545;
+            background: #fef2f2;
+        }
+
+        /* Bill upload + Camera row */
+        .bill-upload-row {
+            display: flex;
+            align-items: stretch;
+            gap: 8px;
+        }
+        .bill-upload-row input[type="file"] {
+            flex: 1;
+            min-width: 0;
+        }
+        .btn-bill-camera {
+            background: linear-gradient(135deg, #4a7c4e, #3d6640);
+            color: white;
+            border: none;
+            padding: 0 16px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+        .btn-bill-camera:hover {
+            background: linear-gradient(135deg, #3d6640, #2e4d30);
+            transform: translateY(-1px);
+        }
+
+        .bill-preview {
+            margin-top: 8px;
+            padding: 8px 10px;
+            background: #fff3e0;
+            border-radius: 8px;
+            border: 1px solid #ffcc80;
+            display: none;
+            font-size: 0.82rem;
+            align-items: center;
+            gap: 10px;
+        }
+        .bill-preview.show { display: flex; }
+        .bill-preview .thumb {
+            width: 38px;
+            height: 38px;
+            border-radius: 6px;
+            object-fit: cover;
+            border: 1px solid #ffb74d;
+            display: none;
+            flex-shrink: 0;
+        }
+        .bill-preview .thumb.show { display: block; }
+        .bill-preview .file-meta {
+            min-width: 0;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        .bill-preview .file-name {
+            font-weight: 600;
+            color: #e65100;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .bill-preview .file-size { color: #6c757d; font-size: 0.75rem; }
+        .bill-preview .remove-file {
+            background: none;
+            border: none;
+            color: #dc3545;
+            cursor: pointer;
+            font-size: 1.1rem;
+            line-height: 1;
+            padding: 0 4px;
+        }
+
         .medicine-row {
             background: #f9f5eb; border: 1px solid #e8dfc8;
             border-radius: 10px; padding: 18px;
@@ -90,6 +183,7 @@
             display: flex; justify-content: space-between; align-items: center;
             background: #e8f5e9; border: 1px solid #b8d8b9;
             border-radius: 10px; padding: 15px 20px; margin-bottom: 20px;
+            flex-wrap: wrap; gap: 10px;
         }
         .total-item {
             display: flex; align-items: center; gap: 8px;
@@ -127,7 +221,7 @@
         }
         .file-hint { font-size: 0.8rem; color: #7a6a5a; margin-top: 5px; }
 
-        /* NEW: OCR Button Styles */
+        /* OCR Button Styles */
         .input-group-med {
             display: flex;
             gap: 6px;
@@ -176,6 +270,147 @@
             border-radius: 6px;
             max-height: 100px;
         }
+
+        /* Camera Modal */
+        .camera-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 12, 0.78);
+            backdrop-filter: blur(4px);
+            z-index: 10000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .camera-modal.open { display: flex; }
+        .camera-box {
+            width: 100%;
+            max-width: 560px;
+            background: #fdfcf8;
+            border: 2px solid #2c3e50;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+        }
+        .camera-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            background: #f0f4ee;
+            border-bottom: 1px solid #d9ceb8;
+        }
+        .camera-head h2 {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #2c3e50;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .camera-close {
+            background: none;
+            border: none;
+            font-size: 1.4rem;
+            line-height: 1;
+            color: #5a4a3a;
+            cursor: pointer;
+            padding: 2px 6px;
+        }
+        .camera-stage {
+            position: relative;
+            background: #111810;
+            aspect-ratio: 4 / 3;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .camera-stage video,
+        .camera-stage img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .camera-stage video.mirrored { transform: scaleX(-1); }
+        .camera-stage .hidden { display: none; }
+        .camera-error {
+            padding: 24px;
+            text-align: center;
+            color: #fef2f2;
+            font-size: 0.88rem;
+            line-height: 1.5;
+        }
+        .camera-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 12px 16px;
+            background: #f0f4ee;
+            border-top: 1px solid #d9ceb8;
+        }
+        .cam-btn {
+            flex: 1;
+            min-width: 110px;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid #d9ceb8;
+            background: #fff;
+            color: #2c3e50;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .cam-btn:hover { background: #f8fafc; }
+        .cam-btn.primary {
+            background: #4a7c4e;
+            border-color: #4a7c4e;
+            color: #fff;
+        }
+        .cam-btn.primary:hover { background: #3d6640; }
+        .cam-btn.confirm {
+            background: #7c3aed;
+            border-color: #7c3aed;
+            color: #fff;
+        }
+        .cam-btn.hidden { display: none; }
+        .entered-audit-banner {
+            margin-bottom: 16px;
+            padding: 10px 14px;
+            background: #eef3ea;
+            border: 1px solid #d9ceb8;
+            border-left: 4px solid #4a7c4e;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            color: #2c3e50;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .entered-audit-banner .audit-user {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .entered-audit-banner .audit-user i { color: #4a7c4e; }
+        .entered-audit-banner .audit-meta {
+            font-size: 0.78rem;
+            color: #5a4a3a;
+        }
+        .form-control.readonly-audit {
+            background: #f4f1e6;
+            color: #4b5542;
+            font-weight: 600;
+            cursor: not-allowed;
+        }
     </style>
 </head>
 <body>
@@ -188,7 +423,7 @@
                 </div>
                 <div>
                     <h1>Medicine Purchase</h1>
-                    <p>Record medicine purchases with bill upload</p>
+                    <p>Record medicine purchases with required bill upload or camera photo</p>
                 </div>
             </div>
             <a href="{{ url_for('home') }}" class="btn-home">
@@ -208,20 +443,44 @@
             {% endif %}
         {% endwith %}
 
+        <div id="clientAlertArea"></div>
+
         <form method="POST" action="{{ url_for('insert_medicine_purchase') }}" enctype="multipart/form-data" id="medicineForm">
-            <!-- Top Form Card: Date + Bill Upload -->
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+            <div class="entered-audit-banner">
+                <span class="audit-user"><i class="bi bi-person-check-fill"></i> <strong>Entered By:</strong> {{ current_user.username if current_user else 'System' }}</span>
+                <span class="audit-meta">Recorded automatically in <code>entered_by</code> &amp; <code>entered_at</code> (CURRENT_TIMESTAMP)</span>
+            </div>
+
+            <!-- Top Form Card: Date + Required Bill Upload & Camera -->
             <div class="form-card">
                 <div class="row">
-                    <div class="col-md-6 mb-3">
+                    <div class="col-md-5 mb-3">
                         <label for="p_date" class="form-label">Date <span class="required">*</span></label>
-                        <input type="date" class="form-control" id="p_date" name="p_date" required>
+                        <input type="date" class="form-control" id="p_date" name="p_date" value="{{ request.form.get('p_date', '') }}" required>
                     </div>
-                    <div class="col-md-6 mb-3">
-                        <label for="bill_file" class="form-label">Bill/Photo (optional)</label>
-                        <input type="file" class="form-control" id="bill_file" name="bill_file"
-                               accept=".pdf,.jpg,.jpeg,.png">
+                    <div class="col-md-7 mb-3">
+                        <label for="bill_file" class="form-label">Bill/Photo <span class="required">*</span> <span class="required-badge">Required</span></label>
+                        <div class="bill-upload-row">
+                            <input type="file" class="form-control" id="bill_file" name="bill_file"
+                                   accept=".pdf,.jpg,.jpeg,.png" required onchange="previewBill(this)">
+                            <button type="button" class="btn-bill-camera" onclick="openBillCamera()" title="Take Bill Photo with Camera">
+                                <i class="bi bi-camera-fill"></i> Camera
+                            </button>
+                        </div>
+                        <input type="file" id="mobile_camera_input" accept="image/*" capture="environment" style="display:none;" onchange="handleMobileBillCamera(this)">
                         <div class="file-hint">
-                            <i class="bi bi-info-circle"></i> PDF, JPG, JPEG, PNG (max 5MB)
+                            <i class="bi bi-info-circle"></i> Upload PDF/Photo or snap with Camera (max 5MB, required)
+                        </div>
+                        <div class="bill-preview" id="bill_preview">
+                            <img id="bill_thumb" class="thumb" alt="Bill preview">
+                            <i class="bi bi-file-earmark-pdf-fill" id="bill_icon" style="color:#e65100; font-size:1.3rem;"></i>
+                            <div class="file-meta">
+                                <span class="file-name" id="file_name"></span>
+                                <span class="file-size" id="file_size"></span>
+                            </div>
+                            <button type="button" class="remove-file" onclick="removeBill()" title="Remove bill">&times;</button>
                         </div>
                     </div>
                 </div>
@@ -333,6 +592,20 @@
                 </div>
             </div>
 
+            <!-- Audit Info (Auto-recorded on Server) -->
+            <div class="form-card mb-3">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="entered_by_display" class="form-label">Entered By <span class="text-muted fw-normal">(auto from login)</span></label>
+                        <input type="text" id="entered_by_display" class="form-control readonly-audit" value="{{ current_user.username if current_user else 'System' }}" readonly disabled>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="entered_at_display" class="form-label">Entry Timestamp <span class="text-muted fw-normal">(auto server time)</span></label>
+                        <input type="text" id="entered_at_display" class="form-control readonly-audit" value="Auto-recorded on save (CURRENT_TIMESTAMP)" readonly disabled>
+                    </div>
+                </div>
+            </div>
+
             <!-- Action Buttons -->
             <div class="row g-3 mb-3">
                 <div class="col-md-6">
@@ -354,32 +627,423 @@
         </form>
     </div>
 
+    <!-- Live Camera Capture Modal (Shared: Bill Photo & Medicine OCR) -->
+    <div class="camera-modal" id="billCameraModal" role="dialog" aria-modal="true" aria-labelledby="billCameraTitle">
+        <div class="camera-box">
+            <div class="camera-head">
+                <h2 id="billCameraTitle"><i class="bi bi-camera-fill" style="color:#4a7c4e;"></i> <span id="billCameraTitleText">Capture Bill Photo</span></h2>
+                <button type="button" class="camera-close" onclick="closeBillCamera()" aria-label="Close camera">&times;</button>
+            </div>
+            <div class="camera-stage">
+                <video id="cameraVideo" autoplay playsinline muted></video>
+                <img id="cameraCapturedImg" class="hidden" alt="Captured photo">
+                <div id="cameraError" class="camera-error hidden"></div>
+                <canvas id="cameraCanvas" class="hidden"></canvas>
+            </div>
+            <div class="camera-controls">
+                <button type="button" class="cam-btn" id="btnSwitchCam" onclick="switchCameraFacing()">
+                    <i class="bi bi-arrow-repeat"></i> Switch Camera
+                </button>
+                <button type="button" class="cam-btn primary" id="btnSnapPhoto" onclick="snapCameraPhoto()">
+                    <i class="bi bi-camera-fill"></i> Capture Photo
+                </button>
+                <button type="button" class="cam-btn primary hidden" id="btnRetryCam" onclick="startCameraStream()">
+                    <i class="bi bi-arrow-clockwise"></i> Retry Camera
+                </button>
+                <button type="button" class="cam-btn hidden" id="btnRetakePhoto" onclick="retakeCameraPhoto()">
+                    <i class="bi bi-arrow-counterclockwise"></i> Retake
+                </button>
+                <button type="button" class="cam-btn confirm hidden" id="btnUsePhoto" onclick="useCapturedPhoto()">
+                    <i class="bi bi-check-lg"></i> <span id="btnUsePhotoText">Use This Photo</span>
+                </button>
+                <button type="button" class="cam-btn" id="btnNativeCamFallback" onclick="triggerNativeCamera()">
+                    <i class="bi bi-phone"></i> <span id="btnNativeCamText">Device Camera</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Tesseract.js for client-side OCR -->
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         let rowCounter = 1;
+        const MAX_BILL_BYTES = 5 * 1024 * 1024;
+        let activeStream = null;
+        let currentFacingMode = 'environment';
+        let isCameraMirrored = true;
+        let capturedBlob = null;
+        let currentPreviewObjectUrl = null;
+        let cameraMode = 'bill';
+        let activeOcrRow = null;
+
+        function showClientAlert(message, type) {
+            const area = document.getElementById('clientAlertArea');
+            if (!area) return;
+            area.innerHTML = '';
+            const wrapper = document.createElement('div');
+            wrapper.className = 'alert alert-' + (type === 'success' ? 'success' : 'danger') + ' alert-dismissible fade show';
+            const textSpan = document.createElement('span');
+            textSpan.textContent = message;
+            const closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.className = 'btn-close';
+            closeBtn.onclick = function () { wrapper.remove(); };
+            wrapper.appendChild(textSpan);
+            wrapper.appendChild(closeBtn);
+            area.appendChild(wrapper);
+            setTimeout(() => {
+                if (wrapper.parentNode) wrapper.remove();
+            }, 5000);
+        }
 
         /* =============================================
-           OCR — Photo-to-Text for Medicine Name
+           BILL UPLOAD & LIVE CAMERA CAPTURE
            ============================================= */
-        let currentOCRRow = null;
+        function previewBill(input) {
+            const preview = document.getElementById('bill_preview');
+            const fileName = document.getElementById('file_name');
+            const fileSize = document.getElementById('file_size');
+            const thumb = document.getElementById('bill_thumb');
+            const icon = document.getElementById('bill_icon');
 
+            if (currentPreviewObjectUrl) {
+                URL.revokeObjectURL(currentPreviewObjectUrl);
+                currentPreviewObjectUrl = null;
+            }
+
+            if (input.files && input.files[0]) {
+                const file = input.files[0];
+                const ext = (file.name.split('.').pop() || '').toLowerCase();
+                if (!['pdf', 'jpg', 'jpeg', 'png'].includes(ext)) {
+                    showClientAlert('Invalid file type. Please select PDF, JPG, JPEG, or PNG.', 'error');
+                    input.value = '';
+                    preview.classList.remove('show');
+                    return;
+                }
+                if (file.size <= 0 || file.size > MAX_BILL_BYTES) {
+                    showClientAlert('Bill/Photo file must be non-empty and under 5 MB.', 'error');
+                    input.value = '';
+                    preview.classList.remove('show');
+                    return;
+                }
+
+                input.classList.remove('missing-error');
+                const sizeKB = (file.size / 1024).toFixed(2);
+                const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+                const sizeText = file.size > 1024 * 1024 ? sizeMB + ' MB' : sizeKB + ' KB';
+
+                fileName.textContent = file.name;
+                fileSize.textContent = '(' + sizeText + ')';
+
+                if (file.type.startsWith('image/') || ['jpg', 'jpeg', 'png'].includes(ext)) {
+                    currentPreviewObjectUrl = URL.createObjectURL(file);
+                    thumb.src = currentPreviewObjectUrl;
+                    thumb.classList.add('show');
+                    icon.style.display = 'none';
+                } else {
+                    thumb.classList.remove('show');
+                    thumb.removeAttribute('src');
+                    icon.style.display = 'inline-block';
+                }
+                preview.classList.add('show');
+            } else {
+                thumb.classList.remove('show');
+                thumb.removeAttribute('src');
+                icon.style.display = 'inline-block';
+                preview.classList.remove('show');
+            }
+        }
+
+        function removeBill() {
+            const billInput = document.getElementById('bill_file');
+            const mobileCamInput = document.getElementById('mobile_camera_input');
+            if (billInput) billInput.value = '';
+            if (mobileCamInput) mobileCamInput.value = '';
+            if (currentPreviewObjectUrl) {
+                URL.revokeObjectURL(currentPreviewObjectUrl);
+                currentPreviewObjectUrl = null;
+            }
+            const thumb = document.getElementById('bill_thumb');
+            if (thumb) {
+                thumb.classList.remove('show');
+                thumb.removeAttribute('src');
+            }
+            const preview = document.getElementById('bill_preview');
+            if (preview) preview.classList.remove('show');
+        }
+
+        function attachFileToBillInput(file) {
+            const billInput = document.getElementById('bill_file');
+            if (!billInput) return false;
+            try {
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                billInput.files = dt.files;
+                previewBill(billInput);
+                return true;
+            } catch (err) {
+                showClientAlert('Could not attach camera photo in this browser. Please select a file manually.', 'error');
+                return false;
+            }
+        }
+
+        function handleMobileBillCamera(input) {
+            if (input.files && input.files[0]) {
+                attachFileToBillInput(input.files[0]);
+                closeBillCamera();
+            }
+        }
+
+        function triggerNativeCamera() {
+            if (cameraMode === 'ocr' && activeOcrRow !== null) {
+                const ocrInput = document.getElementById(`ocr_file_${activeOcrRow}`);
+                if (ocrInput) ocrInput.click();
+                return;
+            }
+            const mobileCamInput = document.getElementById('mobile_camera_input');
+            if (mobileCamInput) mobileCamInput.click();
+        }
+
+        function stopCameraStream() {
+            if (activeStream) {
+                activeStream.getTracks().forEach(track => track.stop());
+                activeStream = null;
+            }
+        }
+
+        async function getCameraStreamWithFallback() {
+            const attempts = [
+                { video: { facingMode: { ideal: currentFacingMode }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+                { video: { facingMode: currentFacingMode }, audio: false },
+                { video: true, audio: false }
+            ];
+            let lastErr = null;
+            for (let i = 0; i < attempts.length; i++) {
+                try {
+                    return await navigator.mediaDevices.getUserMedia(attempts[i]);
+                } catch (err) {
+                    lastErr = err;
+                    if (err && err.name === 'NotAllowedError') {
+                        throw err;
+                    }
+                }
+            }
+            throw lastErr;
+        }
+
+        function applyAutoUnmirror(stream) {
+            const video = document.getElementById('cameraVideo');
+            const track = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+            const settings = track && track.getSettings ? track.getSettings() : {};
+            isCameraMirrored = settings.facingMode !== 'environment';
+            if (video) video.classList.toggle('mirrored', isCameraMirrored);
+        }
+
+        async function startCameraStream() {
+            const video = document.getElementById('cameraVideo');
+            const capturedImg = document.getElementById('cameraCapturedImg');
+            const errBox = document.getElementById('cameraError');
+            const btnSnap = document.getElementById('btnSnapPhoto');
+            const btnRetake = document.getElementById('btnRetakePhoto');
+            const btnUse = document.getElementById('btnUsePhoto');
+            const btnSwitch = document.getElementById('btnSwitchCam');
+            const btnRetry = document.getElementById('btnRetryCam');
+
+            capturedBlob = null;
+            video.classList.remove('hidden');
+            capturedImg.classList.add('hidden');
+            errBox.classList.add('hidden');
+            btnSnap.classList.remove('hidden');
+            btnSwitch.classList.remove('hidden');
+            btnRetry.classList.add('hidden');
+            btnRetake.classList.add('hidden');
+            btnUse.classList.add('hidden');
+
+            stopCameraStream();
+
+            if (!window.isSecureContext) {
+                video.classList.add('hidden');
+                btnSnap.classList.add('hidden');
+                btnSwitch.classList.add('hidden');
+                btnRetry.classList.remove('hidden');
+                errBox.textContent = 'Browser webcam requires HTTPS or http://localhost. Open via http://localhost:5000 or use "Device Camera" below.';
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                video.classList.add('hidden');
+                btnSnap.classList.add('hidden');
+                btnSwitch.classList.add('hidden');
+                btnRetry.classList.remove('hidden');
+                errBox.textContent = 'Live browser camera preview is unavailable here. Use "Device Camera" below or upload a photo.';
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            try {
+                activeStream = await getCameraStreamWithFallback();
+                applyAutoUnmirror(activeStream);
+                video.srcObject = activeStream;
+                await video.play();
+            } catch (err) {
+                video.classList.add('hidden');
+                btnSnap.classList.add('hidden');
+                btnSwitch.classList.add('hidden');
+                btnRetry.classList.remove('hidden');
+                const errName = (err && err.name) ? err.name : 'CameraError';
+                const errMsg = (err && err.message) ? (': ' + err.message) : '';
+                if (errName === 'NotAllowedError' || errName === 'SecurityError') {
+                    errBox.textContent = 'Camera access blocked (' + errName + errMsg + '). Allow camera permission in browser settings and click Retry Camera.';
+                } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
+                    errBox.textContent = 'Your webcam is currently in use by another app or tab. Close the other app and click Retry Camera.';
+                } else {
+                    errBox.textContent = 'Could not start webcam (' + errName + errMsg + '). Click Retry Camera or use "Device Camera" below.';
+                }
+                errBox.classList.remove('hidden');
+            }
+        }
+
+        function openCameraModalFor(mode, rowNum) {
+            cameraMode = mode;
+            activeOcrRow = rowNum || null;
+            const titleEl = document.getElementById('billCameraTitleText');
+            const useTextEl = document.getElementById('btnUsePhotoText');
+            const nativeTextEl = document.getElementById('btnNativeCamText');
+            if (mode === 'ocr') {
+                if (titleEl) titleEl.textContent = 'Scan Medicine Name (Camera / Photo)';
+                if (useTextEl) useTextEl.textContent = 'Extract Name to Box';
+                if (nativeTextEl) nativeTextEl.textContent = 'Choose / Device Photo';
+            } else {
+                if (titleEl) titleEl.textContent = 'Capture Bill Photo';
+                if (useTextEl) useTextEl.textContent = 'Use This Photo';
+                if (nativeTextEl) nativeTextEl.textContent = 'Device Camera';
+            }
+            const modal = document.getElementById('billCameraModal');
+            if (!modal) return;
+            modal.classList.add('open');
+            startCameraStream();
+        }
+
+        function openBillCamera() {
+            openCameraModalFor('bill', null);
+        }
+
+        function closeBillCamera() {
+            stopCameraStream();
+            const modal = document.getElementById('billCameraModal');
+            if (modal) modal.classList.remove('open');
+            capturedBlob = null;
+        }
+
+        function switchCameraFacing() {
+            currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+            startCameraStream();
+        }
+
+        function snapCameraPhoto() {
+            const video = document.getElementById('cameraVideo');
+            const canvas = document.getElementById('cameraCanvas');
+            const capturedImg = document.getElementById('cameraCapturedImg');
+            const btnSnap = document.getElementById('btnSnapPhoto');
+            const btnRetake = document.getElementById('btnRetakePhoto');
+            const btnUse = document.getElementById('btnUsePhoto');
+            const btnSwitch = document.getElementById('btnSwitchCam');
+
+            if (!video || !video.videoWidth || !video.videoHeight) {
+                showClientAlert('Camera feed is not ready yet.', 'error');
+                return;
+            }
+
+            const maxDim = 1600;
+            let w = video.videoWidth;
+            let h = video.videoHeight;
+            if (w > maxDim || h > maxDim) {
+                const ratio = Math.min(maxDim / w, maxDim / h);
+                w = Math.round(w * ratio);
+                h = Math.round(h * ratio);
+            }
+
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.save();
+            if (isCameraMirrored) {
+                ctx.translate(w, 0);
+                ctx.scale(-1, 1);
+            }
+            ctx.drawImage(video, 0, 0, w, h);
+            ctx.restore();
+
+            canvas.toBlob(function (blob) {
+                if (!blob) {
+                    showClientAlert('Failed to capture photo from camera.', 'error');
+                    return;
+                }
+                capturedBlob = blob;
+                capturedImg.src = URL.createObjectURL(blob);
+                video.classList.add('hidden');
+                capturedImg.classList.remove('hidden');
+                btnSnap.classList.add('hidden');
+                btnSwitch.classList.add('hidden');
+                btnRetake.classList.remove('hidden');
+                btnUse.classList.remove('hidden');
+            }, 'image/jpeg', 0.88);
+        }
+
+        function retakeCameraPhoto() {
+            startCameraStream();
+        }
+
+        function useCapturedPhoto() {
+            if (!capturedBlob) return;
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+
+            if (cameraMode === 'ocr' && activeOcrRow !== null) {
+                const targetRow = activeOcrRow;
+                const ocrFile = new File([capturedBlob], `med_name_cam_${stamp}.jpg`, {
+                    type: 'image/jpeg',
+                    lastModified: Date.now()
+                });
+                closeBillCamera();
+                runOCRScan(ocrFile, targetRow);
+                return;
+            }
+
+            const fname = `med_bill_cam_${stamp}.jpg`;
+            const file = new File([capturedBlob], fname, { type: 'image/jpeg', lastModified: Date.now() });
+            if (attachFileToBillInput(file)) {
+                showClientAlert('Camera bill photo attached.', 'success');
+                closeBillCamera();
+            }
+        }
+
+        /* =============================================
+           OCR — Photo / Camera-to-Text for Medicine Name
+           ============================================= */
         function triggerOCR(rowNum) {
-            currentOCRRow = rowNum;
-            document.getElementById(`ocr_file_${rowNum}`).click();
+            openCameraModalFor('ocr', rowNum);
         }
 
         async function processOCR(event, rowNum) {
             const file = event.target.files[0];
             if (!file) return;
+            closeBillCamera();
+            await runOCRScan(file, rowNum);
+            event.target.value = '';
+        }
 
+        async function runOCRScan(file, rowNum) {
             const statusEl = document.getElementById(`ocr_status_${rowNum}`);
             const previewEl = document.getElementById(`ocr_preview_${rowNum}`);
             const nameInput = document.getElementById(`m_name_${rowNum}`);
-            const ocrBtn = document.querySelector(`#m_name_${rowNum}`).parentElement.querySelector('.btn-ocr');
+            const ocrBtn = nameInput?.parentElement?.querySelector('.btn-ocr');
 
-            // Show image preview
+            if (!nameInput || !statusEl || !previewEl) return;
+
             const reader = new FileReader();
             reader.onload = (e) => {
                 previewEl.src = e.target.result;
@@ -387,16 +1051,17 @@
             };
             reader.readAsDataURL(file);
 
-            // Disable button + show status
-            ocrBtn.disabled = true;
+            if (ocrBtn) ocrBtn.disabled = true;
             statusEl.className = 'ocr-status';
-            statusEl.textContent = '⏳ Scanning image... please wait';
+            statusEl.textContent = '⏳ Scanning image for medicine name...';
 
             try {
-                // Run Tesseract OCR (supports English + Hindi)
+                if (typeof Tesseract === 'undefined') {
+                    throw new Error('OCR engine is still loading. Please try again in a moment.');
+                }
                 const result = await Tesseract.recognize(
                     file,
-                    'eng+hin',   // English + Hindi
+                    'eng+hin',
                     {
                         logger: (m) => {
                             if (m.status === 'recognizing text') {
@@ -407,17 +1072,16 @@
                     }
                 );
 
-                let text = (result.data.text || '').trim();
-
-                // Clean up: take first meaningful line only
-                let cleaned = cleanOCRText(text);
+                const text = (result.data.text || '').trim();
+                const cleaned = cleanOCRText(text);
 
                 if (cleaned) {
                     nameInput.value = cleaned;
+                    nameInput.focus();
                     statusEl.textContent = `✓ Detected: "${cleaned}"`;
                     statusEl.className = 'ocr-status';
                 } else {
-                    statusEl.textContent = '⚠ No text detected. Try a clearer photo.';
+                    statusEl.textContent = '⚠ No readable text detected. Try a closer, clearer photo.';
                     statusEl.className = 'ocr-status error';
                 }
             } catch (err) {
@@ -425,34 +1089,27 @@
                 statusEl.textContent = '❌ OCR failed: ' + (err.message || 'Unknown error');
                 statusEl.className = 'ocr-status error';
             } finally {
-                ocrBtn.disabled = false;
-                // Reset the file input so the same file can be re-selected
-                event.target.value = '';
+                if (ocrBtn) ocrBtn.disabled = false;
             }
         }
 
         function cleanOCRText(raw) {
             if (!raw) return '';
-            // Split into lines, remove empty/short ones
             const lines = raw
                 .split(/\r?\n/)
-                .map(l => l.trim())
+                .map(l => l.replace(/\s+/g, ' ').trim())
                 .filter(l => l.length >= 2);
 
             if (lines.length === 0) return '';
 
-            // Heuristic: pick the first line that has at least 3 letters
-            // and is not a pure number/date
             for (const line of lines) {
                 const letterCount = (line.match(/[A-Za-z\u0900-\u097F]/g) || []).length;
                 const isNumeric = /^[\d\s\.\-\/%,₹Rs]+$/i.test(line);
                 if (letterCount >= 3 && !isNumeric) {
-                    // Trim to a reasonable length (max 100 chars)
                     return line.substring(0, 100);
                 }
             }
 
-            // Fallback: return the first line
             return lines[0].substring(0, 100);
         }
 
@@ -460,15 +1117,17 @@
            Row Totals & Grand Totals
            ============================================= */
         function updateRowTotals(rowNum) {
-            const qty = parseFloat(document.getElementById(`qty_${rowNum}`).value) || 0;
-            const unitQty = parseFloat(document.getElementById(`unit_qty_${rowNum}`).value) || 0;
-            const price = parseFloat(document.getElementById(`price_${rowNum}`).value) || 0;
+            const qty = parseFloat(document.getElementById(`qty_${rowNum}`)?.value) || 0;
+            const unitQty = parseFloat(document.getElementById(`unit_qty_${rowNum}`)?.value) || 0;
+            const price = parseFloat(document.getElementById(`price_${rowNum}`)?.value) || 0;
 
             const totalQty = qty * unitQty;
             const amount = qty * price;
 
-            document.getElementById(`total_qty_${rowNum}`).textContent = totalQty.toFixed(2);
-            document.getElementById(`amount_${rowNum}`).textContent = amount.toFixed(2);
+            const totalEl = document.getElementById(`total_qty_${rowNum}`);
+            const amountEl = document.getElementById(`amount_${rowNum}`);
+            if (totalEl) totalEl.textContent = totalQty.toFixed(2);
+            if (amountEl) amountEl.textContent = amount.toFixed(2);
 
             updateGrandTotals();
         }
@@ -579,33 +1238,63 @@
                 </div>
             `;
             container.appendChild(newRow);
-            updateGrandTotals();
             renumberRows();
+            updateGrandTotals();
         }
 
         function removeMedicine(btn) {
             const rows = document.querySelectorAll('.medicine-row');
             if (rows.length <= 1) {
-                alert('At least one medicine row is required.');
+                showClientAlert('At least one medicine row is required.', 'error');
                 return;
             }
             btn.closest('.medicine-row').remove();
-            updateGrandTotals();
             renumberRows();
+            updateGrandTotals();
         }
 
         function renumberRows() {
             const rows = document.querySelectorAll('.medicine-row');
             rows.forEach((row, idx) => {
-                row.querySelector('.row-num').textContent = idx + 1;
+                const num = idx + 1;
+                row.dataset.row = num;
+                row.querySelector('.row-num').textContent = num;
+
+                row.querySelectorAll('[name]').forEach(el => {
+                    if (el.name) {
+                        const newName = el.name.replace(/_\d+$/, '_' + num);
+                        el.name = newName;
+                        el.id = newName;
+                        if (el.classList.contains('med-qty') || el.classList.contains('med-unit-qty') || el.classList.contains('med-price')) {
+                            el.setAttribute('oninput', `updateRowTotals(${num})`);
+                        }
+                    }
+                });
+
+                const ocrBtn = row.querySelector('.btn-ocr');
+                if (ocrBtn) ocrBtn.setAttribute('onclick', `triggerOCR(${num})`);
+
+                const ocrFile = row.querySelector('input[type="file"]');
+                if (ocrFile && ocrFile.id) {
+                    ocrFile.id = `ocr_file_${num}`;
+                    ocrFile.setAttribute('onchange', `processOCR(event, ${num})`);
+                }
+
+                const ocrStatus = row.querySelector('.ocr-status');
+                if (ocrStatus) ocrStatus.id = `ocr_status_${num}`;
+
+                const ocrPreview = row.querySelector('.ocr-preview');
+                if (ocrPreview) ocrPreview.id = `ocr_preview_${num}`;
+
+                row.querySelectorAll('[id^="total_qty_"], [id^="amount_"]').forEach(el => {
+                    el.id = el.id.replace(/_\d+$/, '_' + num);
+                });
             });
+            rowCounter = rows.length;
             document.getElementById('itemCount').textContent = rows.length;
         }
 
         function resetForm() {
-            if (!confirm('Are you sure you want to reset the form? All entered data will be lost.')) {
-                return;
-            }
             document.getElementById('medicineForm').reset();
             const container = document.getElementById('medicineContainer');
             const rows = container.querySelectorAll('.medicine-row');
@@ -624,11 +1313,46 @@
                     el.src = '';
                 });
             }
+            const dateInput = document.getElementById('p_date');
+            if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
+            removeBill();
             document.getElementById('total_qty_1').textContent = '0.00';
             document.getElementById('amount_1').textContent = '0.00';
             updateGrandTotals();
             renumberRows();
         }
+
+        document.getElementById('medicineForm').addEventListener('submit', function(e) {
+            const billInput = document.getElementById('bill_file');
+            if (!billInput || !billInput.files || billInput.files.length === 0) {
+                e.preventDefault();
+                if (billInput) {
+                    billInput.classList.add('missing-error');
+                    billInput.focus();
+                }
+                showClientAlert('Bill/Photo is required. Please upload a file or capture one with the Camera.', 'error');
+                return;
+            }
+            if (billInput.files[0].size > MAX_BILL_BYTES) {
+                e.preventDefault();
+                showClientAlert('Bill/Photo file must be 5 MB or smaller.', 'error');
+                return;
+            }
+
+            let valid = false;
+            document.querySelectorAll('.medicine-row').forEach(row => {
+                const num = row.dataset.row;
+                const name = document.getElementById(`m_name_${num}`)?.value?.trim();
+                const qty = parseFloat(document.getElementById(`qty_${num}`)?.value) || 0;
+                const unitQty = parseFloat(document.getElementById(`unit_qty_${num}`)?.value) || 0;
+                const price = parseFloat(document.getElementById(`price_${num}`)?.value) || 0;
+                if (name && qty > 0 && unitQty > 0 && price > 0) valid = true;
+            });
+            if (!valid) {
+                e.preventDefault();
+                showClientAlert('Please fill at least one complete medicine entry.', 'error');
+            }
+        });
 
         document.addEventListener('DOMContentLoaded', function() {
             const dateInput = document.getElementById('p_date');

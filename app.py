@@ -1,10 +1,17 @@
 import os
 import io
 import uuid
+import hmac
+import secrets
 import random
 import string
+import time
+import calendar
 import unicodedata
 import urllib.parse
+import struct
+import zlib
+from decimal import Decimal, InvalidOperation
 
 # ================================================
 # QR CODE SETUP
@@ -32,11 +39,11 @@ except Exception as e:
     PLAYWRIGHT_AVAILABLE = False
     print(f"⚠️  Playwright not available: {e}")
 
-from flask import Flask, render_template, request, flash, jsonify, redirect, url_for, send_file, send_from_directory
+from flask import Flask, render_template, request, flash, jsonify, redirect, url_for, send_file, send_from_directory, session, Response
 import psycopg2
 from psycopg2.extras import RealDictCursor
 from io import BytesIO
-from datetime import datetime, date as date_cls
+from datetime import datetime, date as date_cls, timedelta
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.platypus import (
     SimpleDocTemplate, Table, TableStyle, Spacer, Paragraph, Image as RLImage
@@ -51,6 +58,7 @@ import logging
 import re
 from flask_cors import CORS
 from werkzeug.utils import secure_filename
+from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
 
@@ -64,14 +72,24 @@ except Exception as e:
 # ================================================
 # CONFIGURATION
 # ================================================
-app.secret_key = os.environ.get("SECRET_KEY", "agriculture-secret-key-2024")
-app.config['SECRET_KEY'] = 'your-secret-key-here-2024'
+# (FIX) one secret key only - read from env with strong ephemeral fallback
+app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_SECURE'] = os.environ.get("SESSION_COOKIE_SECURE", "false").lower() == "true"
+app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(hours=12)
+
+ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin").strip() or "admin"
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 
 CORS(app, origins=["http://localhost:5000", "http://127.0.0.1:5000"], supports_credentials=True)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+DB_SSLMODE = os.environ.get("DB_SSLMODE", "").strip()
 
 DB_CONFIG = {
     "host": os.environ.get("DB_HOST", "localhost"),
@@ -276,57 +294,875 @@ def sanitize_filename(text):
 # ================================================
 # FINANCIAL YEAR SETTINGS
 #   Agriculture (everything except sugarcane): 1 June  -> 31 May  (next year)
-#   Sugarcane                                : 1 Nov   -> 31 Dec  (next year)
-# Change the (month, day) pairs below if the rules change.
+#   Sugarcane                                : Starts 5 days after last harvest date
+#                                              (fallback: 1 Nov -> 31 Dec next year)
+# Persisted in public.app_fy_settings (id=1); auto-applied on reports by default.
 # ================================================
 AGRI_FY_START = (6, 1)
 AGRI_FY_END = (5, 31)            # falls in the following calendar year
 SUGARCANE_FY_START = (11, 1)
 SUGARCANE_FY_END = (12, 31)      # falls in the following calendar year
+SUGARCANE_AFTER_HARVEST_DAYS = 5
+SUGARCANE_SEASON_GAP_DAYS = 45
 
-def _fy_bounds(kind):
-    if kind == 'sugarcane':
-        return SUGARCANE_FY_START, SUGARCANE_FY_END
-    return AGRI_FY_START, AGRI_FY_END
+FY_MONTHS = [
+    (1, 'Jan'), (2, 'Feb'), (3, 'Mar'), (4, 'Apr'),
+    (5, 'May'), (6, 'Jun'), (7, 'Jul'), (8, 'Aug'),
+    (9, 'Sep'), (10, 'Oct'), (11, 'Nov'), (12, 'Dec'),
+]
 
-def fy_range(kind, start_year):
-    """(start_date, end_date) of the financial year that begins in start_year."""
-    (sm, sd), (em, ed) = _fy_bounds(kind)
-    return date_cls(start_year, sm, sd), date_cls(start_year + 1, em, ed)
+DEFAULT_FY_SETTINGS = {
+    'agri_start_month': AGRI_FY_START[0],
+    'agri_start_day': AGRI_FY_START[1],
+    'agri_end_month': AGRI_FY_END[0],
+    'agri_end_day': AGRI_FY_END[1],
+    'agri_end_next_year': True,
+    'sc_fy_mode': 'harvest_offset',
+    'sc_after_harvest_days': SUGARCANE_AFTER_HARVEST_DAYS,
+    'sc_season_gap_days': SUGARCANE_SEASON_GAP_DAYS,
+    'sc_last_harvest_date': '',
+    'sc_last_sale_date': '',
+    'sc_start_month': SUGARCANE_FY_START[0],
+    'sc_start_day': SUGARCANE_FY_START[1],
+    'sc_end_month': SUGARCANE_FY_END[0],
+    'sc_end_day': SUGARCANE_FY_END[1],
+    'sc_end_next_year': True,
+    'active_fy_mode': 'auto',
+    'pinned_agri_year': None,
+    'pinned_sc_year': None,
+    'pinned_sc_cycle': '',
+    'auto_apply_fy': True,
+}
 
-def current_fy_start_year(kind, today=None):
+_FY_SETTINGS_CACHE = {'ts': 0.0, 'data': None}
+_FY_CYCLE_RE = re.compile(r'^(\d{4}-\d{2}-\d{2})__(\d{4}-\d{2}-\d{2})$')
+
+def _clamp_month(val, fallback):
+    try:
+        m = int(val)
+        return m if 1 <= m <= 12 else fallback
+    except Exception:
+        return fallback
+
+def _clamp_day(year, month, day):
+    try:
+        d = int(day)
+    except Exception:
+        d = 1
+    max_d = calendar.monthrange(year, month)[1]
+    return max(1, min(d, max_d))
+
+def _safe_date(year, month, day):
+    m = _clamp_month(month, 1)
+    return date_cls(year, m, _clamp_day(year, m, day))
+
+def _parse_iso_date(val):
+    if isinstance(val, datetime):
+        return val.date()
+    if isinstance(val, date_cls):
+        return val
+    s = str(val or '').strip()
+    if not s:
+        return None
+    try:
+        return date_cls.fromisoformat(s[:10])
+    except Exception:
+        return None
+
+def _parse_fy_cycle_value(val):
+    m = _FY_CYCLE_RE.match(str(val or '').strip())
+    if not m:
+        return None
+    s_d = _parse_iso_date(m.group(1))
+    e_d = _parse_iso_date(m.group(2))
+    if not s_d or not e_d or e_d < s_d:
+        return None
+    return s_d, e_d
+
+def _format_fy_rule_labels(cfg):
+    mnames = dict(FY_MONTHS)
+    agri_s = f"{cfg['agri_start_day']} {mnames.get(cfg['agri_start_month'], 'Jun')}"
+    agri_e = f"{cfg['agri_end_day']} {mnames.get(cfg['agri_end_month'], 'May')}"
+    cfg['agri_label'] = f"{agri_s} - {agri_e}"
+
+    if cfg.get('sc_fy_mode', 'harvest_offset') == 'harvest_offset':
+        off = int(cfg.get('sc_after_harvest_days', SUGARCANE_AFTER_HARVEST_DAYS) or 0)
+        day_word = "day" if off == 1 else "days"
+        cfg['sc_label'] = f"Last Harvest + {off} {day_word} → Last Sale Date"
+    else:
+        sc_s = f"{cfg['sc_start_day']} {mnames.get(cfg['sc_start_month'], 'Nov')}"
+        sc_e = f"{cfg['sc_end_day']} {mnames.get(cfg['sc_end_month'], 'Dec')}"
+        cfg['sc_label'] = f"{sc_s} - {sc_e}" + (" (next yr)" if cfg.get('sc_end_next_year') else "")
+    return cfg
+
+def ensure_fy_settings_table(conn):
+    cur = conn.cursor()
+    cur.execute("""CREATE TABLE IF NOT EXISTS public.app_fy_settings (
+                    id INTEGER PRIMARY KEY,
+                    agri_start_month INTEGER NOT NULL DEFAULT 6,
+                    agri_start_day INTEGER NOT NULL DEFAULT 1,
+                    agri_end_month INTEGER NOT NULL DEFAULT 5,
+                    agri_end_day INTEGER NOT NULL DEFAULT 31,
+                    agri_end_next_year BOOLEAN NOT NULL DEFAULT TRUE,
+                    sc_fy_mode VARCHAR(20) NOT NULL DEFAULT 'harvest_offset',
+                    sc_after_harvest_days INTEGER NOT NULL DEFAULT 5,
+                    sc_season_gap_days INTEGER NOT NULL DEFAULT 45,
+                    sc_last_harvest_date DATE,
+                    sc_last_sale_date DATE,
+                    sc_start_month INTEGER NOT NULL DEFAULT 11,
+                    sc_start_day INTEGER NOT NULL DEFAULT 1,
+                    sc_end_month INTEGER NOT NULL DEFAULT 12,
+                    sc_end_day INTEGER NOT NULL DEFAULT 31,
+                    sc_end_next_year BOOLEAN NOT NULL DEFAULT TRUE,
+                    active_fy_mode VARCHAR(20) NOT NULL DEFAULT 'auto',
+                    pinned_agri_year INTEGER,
+                    pinned_sc_year INTEGER,
+                    pinned_sc_cycle VARCHAR(30),
+                    auto_apply_fy BOOLEAN NOT NULL DEFAULT TRUE,
+                    updated_by VARCHAR(200),
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+    cur.execute("ALTER TABLE public.app_fy_settings ADD COLUMN IF NOT EXISTS sc_fy_mode VARCHAR(20) NOT NULL DEFAULT 'harvest_offset'")
+    cur.execute("ALTER TABLE public.app_fy_settings ADD COLUMN IF NOT EXISTS sc_after_harvest_days INTEGER NOT NULL DEFAULT 5")
+    cur.execute("ALTER TABLE public.app_fy_settings ADD COLUMN IF NOT EXISTS sc_season_gap_days INTEGER NOT NULL DEFAULT 45")
+    cur.execute("ALTER TABLE public.app_fy_settings ADD COLUMN IF NOT EXISTS sc_last_harvest_date DATE")
+    cur.execute("ALTER TABLE public.app_fy_settings ADD COLUMN IF NOT EXISTS sc_last_sale_date DATE")
+    cur.execute("ALTER TABLE public.app_fy_settings ADD COLUMN IF NOT EXISTS pinned_sc_cycle VARCHAR(30)")
+    cur.execute("""INSERT INTO public.app_fy_settings (id)
+                   VALUES (1)
+                   ON CONFLICT (id) DO NOTHING""")
+    conn.commit()
+    cur.close()
+
+def invalidate_fy_settings_cache():
+    _FY_SETTINGS_CACHE['ts'] = 0.0
+    _FY_SETTINGS_CACHE['data'] = None
+
+def get_fy_settings():
+    now_ts = time.monotonic()
+    cached = _FY_SETTINGS_CACHE.get('data')
+    if cached is not None and (now_ts - _FY_SETTINGS_CACHE.get('ts', 0.0)) < 5.0:
+        return dict(cached)
+
+    cfg = dict(DEFAULT_FY_SETTINGS)
+    conn = None
+    try:
+        conn = get_db_connection()
+        if conn:
+            ensure_fy_settings_table(conn)
+            cur = conn.cursor()
+            cur.execute("""SELECT agri_start_month, agri_start_day, agri_end_month, agri_end_day, agri_end_next_year,
+                                  sc_start_month, sc_start_day, sc_end_month, sc_end_day, sc_end_next_year,
+                                  active_fy_mode, pinned_agri_year, pinned_sc_year, auto_apply_fy,
+                                  sc_fy_mode, sc_after_harvest_days, sc_season_gap_days,
+                                  sc_last_harvest_date, sc_last_sale_date, pinned_sc_cycle
+                           FROM public.app_fy_settings
+                           WHERE id = 1 LIMIT 1""")
+            row = cur.fetchone()
+            cur.close()
+            if row:
+                cfg['agri_start_month'] = _clamp_month(row[0], 6)
+                cfg['agri_start_day'] = max(1, min(int(row[1] or 1), 31))
+                cfg['agri_end_month'] = _clamp_month(row[2], 5)
+                cfg['agri_end_day'] = max(1, min(int(row[3] or 31), 31))
+                cfg['agri_end_next_year'] = bool(row[4])
+                cfg['sc_start_month'] = _clamp_month(row[5], 11)
+                cfg['sc_start_day'] = max(1, min(int(row[6] or 1), 31))
+                cfg['sc_end_month'] = _clamp_month(row[7], 12)
+                cfg['sc_end_day'] = max(1, min(int(row[8] or 31), 31))
+                cfg['sc_end_next_year'] = bool(row[9])
+                mode_val = (row[10] or 'auto').strip().lower()
+                cfg['active_fy_mode'] = mode_val if mode_val in ('auto', 'pinned') else 'auto'
+                cfg['pinned_agri_year'] = int(row[11]) if row[11] is not None else None
+                cfg['pinned_sc_year'] = int(row[12]) if row[12] is not None else None
+                cfg['auto_apply_fy'] = bool(True if row[13] is None else row[13])
+                sc_mode = (row[14] or 'harvest_offset').strip().lower()
+                cfg['sc_fy_mode'] = sc_mode if sc_mode in ('harvest_offset', 'fixed') else 'harvest_offset'
+                cfg['sc_after_harvest_days'] = max(0, min(int(SUGARCANE_AFTER_HARVEST_DAYS if row[15] is None else row[15]), 90))
+                cfg['sc_season_gap_days'] = max(10, min(int(SUGARCANE_SEASON_GAP_DAYS if row[16] is None else row[16]), 180))
+                manual_h = _parse_iso_date(row[17])
+                manual_s = _parse_iso_date(row[18])
+                cfg['sc_last_harvest_date'] = manual_h.isoformat() if manual_h else ''
+                cfg['sc_last_sale_date'] = manual_s.isoformat() if manual_s else ''
+                cfg['pinned_sc_cycle'] = (row[19] or '').strip()
+    except Exception as e:
+        logger.debug(f"Using default FY settings: {e}")
+    finally:
+        if conn:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+    _format_fy_rule_labels(cfg)
+    _FY_SETTINGS_CACHE['ts'] = now_ts
+    _FY_SETTINGS_CACHE['data'] = dict(cfg)
+    return cfg
+
+def _get_distinct_sugarcane_harvest_dates():
+    conn = None
+    try:
+        conn = get_db_connection()
+        if not conn:
+            return []
+        cur = conn.cursor()
+        cur.execute("""SELECT DISTINCT s_date
+                       FROM sugarcane_n
+                       WHERE s_date IS NOT NULL
+                       ORDER BY s_date ASC""")
+        dates = []
+        for r in cur.fetchall():
+            d = _parse_iso_date(r[0])
+            if d:
+                dates.append(d)
+        cur.close()
+        return sorted(set(dates))
+    except Exception as e:
+        logger.debug(f"Could not read sugarcane_n harvest dates: {e}")
+        return []
+    finally:
+        if conn:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+def _get_distinct_sugarcane_sale_dates():
+    """Return distinct sugarcane sale dates from sugarcane_n and sugarcane entries in sold_crop."""
+    conn = None
+    dates = set()
+    try:
+        conn = get_db_connection()
+        if not conn:
+            return []
+        cur = conn.cursor()
+        try:
+            cur.execute("""SELECT DISTINCT s_date
+                           FROM sugarcane_n
+                           WHERE s_date IS NOT NULL
+                           ORDER BY s_date ASC""")
+            for r in cur.fetchall():
+                d = _parse_iso_date(r[0])
+                if d:
+                    dates.add(d)
+        except Exception:
+            cur.connection.rollback()
+        try:
+            cur.execute("""SELECT DISTINCT idate
+                           FROM sold_crop
+                           WHERE idate IS NOT NULL
+                             AND (LOWER(COALESCE(crop, '')) LIKE '%sugarcane%'
+                                  OR LOWER(COALESCE(crop, '')) LIKE '%ganna%'
+                                  OR COALESCE(crop, '') LIKE '%गन्ना%')
+                           ORDER BY idate ASC""")
+            for r in cur.fetchall():
+                d = _parse_iso_date(r[0])
+                if d:
+                    dates.add(d)
+        except Exception:
+            cur.connection.rollback()
+        cur.close()
+        return sorted(dates)
+    except Exception as e:
+        logger.debug(f"Could not read sugarcane sale dates: {e}")
+        return []
+    finally:
+        if conn:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+def _season_last_sale_date(first_h, last_h, next_first_h, sale_dates):
+    """Find the last sugarcane sale date associated with harvest season [first_h, last_h]."""
+    upper_bound = next_first_h if next_first_h else (last_h + timedelta(days=45))
+    matched = [
+        sd for sd in sale_dates
+        if sd >= first_h and sd < upper_bound and sd <= last_h + timedelta(days=45)
+    ]
+    return max([last_h] + matched)
+
+def _build_cycle_dict(cy_start, cy_end, last_harvest=None, last_sale=None):
+    val = f"{cy_start.isoformat()}__{cy_end.isoformat()}"
+    return {
+        'value': val,
+        'year': cy_start.year,
+        'from': cy_start.isoformat(),
+        'to': cy_end.isoformat(),
+        'start_date': cy_start,
+        'end_date': cy_end,
+        'last_harvest_date': last_harvest.isoformat() if last_harvest else '',
+        'last_harvest_str': last_harvest.strftime('%d %b %Y') if last_harvest else '',
+        'last_sale_date': last_sale.isoformat() if last_sale else '',
+        'last_sale_str': last_sale.strftime('%d %b %Y') if last_sale else '',
+        'label': f"{cy_start.strftime('%d %b %Y')} to {cy_end.strftime('%d %b %Y')}",
+        'short_label': f"{cy_start.strftime('%d %b %Y')} – {cy_end.strftime('%d %b %Y')}",
+    }
+
+def get_sugarcane_harvest_cycles(today=None, settings=None, harvest_dates=None, sale_dates=None):
+    """Build chronological Sugarcane FY cycles starting N days after last harvest and ending on last sugarcane sale."""
     t = today or date_cls.today()
-    (sm, sd), _ = _fy_bounds(kind)
+    cfg = settings or get_fy_settings()
+    offset_days = max(0, min(int(cfg.get('sc_after_harvest_days', SUGARCANE_AFTER_HARVEST_DAYS) or 0), 90))
+    gap_days = max(10, min(int(cfg.get('sc_season_gap_days', SUGARCANE_SEASON_GAP_DAYS) or SUGARCANE_SEASON_GAP_DAYS), 180))
+
+    manual_h = _parse_iso_date(cfg.get('sc_last_harvest_date'))
+    manual_s = _parse_iso_date(cfg.get('sc_last_sale_date'))
+
+    if manual_h:
+        base_start = manual_h + timedelta(days=offset_days)
+        cycles = []
+        if manual_s and manual_s >= base_start:
+            for shift in range(-6, 1):
+                st = _safe_date(base_start.year + shift, base_start.month, base_start.day)
+                en = _safe_date(manual_s.year + shift, manual_s.month, manual_s.day)
+                if en >= st:
+                    lh = _safe_date(manual_h.year + shift, manual_h.month, manual_h.day)
+                    cycles.append(_build_cycle_dict(st, en, last_harvest=lh, last_sale=en))
+            return cycles
+        for shift in range(-6, 1):
+            st = _safe_date(base_start.year + shift, base_start.month, base_start.day)
+            lh = _safe_date(manual_h.year + shift, manual_h.month, manual_h.day)
+            if shift == 0:
+                if manual_s and manual_s < base_start:
+                    prev_st = _safe_date(base_start.year - 1, base_start.month, base_start.day)
+                    if manual_s >= prev_st and (not cycles or cycles[-1]['start_date'] != prev_st):
+                        pass
+                    elif cycles:
+                        prev_lh = _safe_date(manual_h.year - 1, manual_h.month, manual_h.day)
+                        cycles[-1] = _build_cycle_dict(cycles[-1]['start_date'], manual_s, last_harvest=prev_lh, last_sale=manual_s)
+                en = max(t, st) if st <= t else _safe_date(st.year + 1, st.month, st.day) - timedelta(days=1)
+                cycles.append(_build_cycle_dict(st, en, last_harvest=lh, last_sale=None))
+            else:
+                next_st = _safe_date(st.year + 1, st.month, st.day)
+                en = _safe_date(lh.year + 1, lh.month, lh.day)
+                if en < st:
+                    en = next_st - timedelta(days=1)
+                cycles.append(_build_cycle_dict(st, en, last_harvest=lh, last_sale=en))
+        return cycles
+
+    if harvest_dates is None:
+        harvest_dates = _get_distinct_sugarcane_harvest_dates()
+    else:
+        harvest_dates = sorted({_parse_iso_date(d) for d in harvest_dates if _parse_iso_date(d)})
+
+    if sale_dates is None:
+        if harvest_dates:
+            db_sales = _get_distinct_sugarcane_sale_dates()
+            sale_dates = sorted(set(db_sales) | set(harvest_dates))
+        else:
+            sale_dates = []
+    else:
+        sale_dates = sorted({_parse_iso_date(d) for d in sale_dates if _parse_iso_date(d)})
+
+    if not harvest_dates:
+        if manual_s:
+            st = _safe_date(manual_s.year - 1, manual_s.month, manual_s.day) + timedelta(days=offset_days)
+            if st <= manual_s:
+                return [_build_cycle_dict(st, manual_s, last_harvest=None, last_sale=manual_s)]
+        return []
+
+    seasons = []
+    for d in harvest_dates:
+        if not seasons or (d - seasons[-1][1]).days > gap_days:
+            seasons.append([d, d])
+        else:
+            seasons[-1][1] = d
+
+    k = len(seasons)
+    season_last_sales = []
+    for i, (first_h, last_h) in enumerate(seasons):
+        next_first_h = seasons[i + 1][0] if i + 1 < k else None
+        ls = _season_last_sale_date(first_h, last_h, next_first_h, sale_dates)
+        season_last_sales.append(ls)
+
+    cycles = []
+    first_season_start, first_season_end = seasons[0]
+    first_cy_start = first_season_end + timedelta(days=offset_days)
+    pre_end = season_last_sales[0]
+    pre_start_guess = _safe_date(first_cy_start.year - 1, first_cy_start.month, first_cy_start.day)
+    pre_start = min(first_season_start, pre_start_guess)
+    if pre_start <= pre_end:
+        cycles.append(_build_cycle_dict(pre_start, pre_end, last_harvest=None, last_sale=pre_end))
+
+    for i, (_, last_h) in enumerate(seasons):
+        cy_start = last_h + timedelta(days=offset_days)
+        if i + 1 < k:
+            cy_end = season_last_sales[i + 1]
+            last_sale_d = cy_end
+        else:
+            post_sales = [sd for sd in sale_dates if sd >= cy_start]
+            if manual_s and manual_s >= cy_start:
+                cy_end = manual_s
+                last_sale_d = manual_s
+            elif post_sales:
+                cy_end = max(post_sales)
+                last_sale_d = cy_end
+            elif cy_start <= t:
+                cy_end = max(t, cy_start)
+                last_sale_d = None
+            else:
+                cy_end = _safe_date(cy_start.year + 1, cy_start.month, cy_start.day) - timedelta(days=1)
+                last_sale_d = None
+        if cy_end >= cy_start:
+            cycles.append(_build_cycle_dict(cy_start, cy_end, last_harvest=last_h, last_sale=last_sale_d))
+
+    return cycles
+
+def _pick_active_sugarcane_cycle(cycles, today=None, settings=None):
+    if not cycles:
+        return None
+    t = today or date_cls.today()
+    cfg = settings or get_fy_settings()
+    if cfg.get('active_fy_mode') == 'pinned':
+        pin_cycle = (cfg.get('pinned_sc_cycle') or '').strip()
+        if pin_cycle:
+            for c in cycles:
+                if c['value'] == pin_cycle:
+                    return c
+        pin_year = cfg.get('pinned_sc_year')
+        if pin_year:
+            for c in reversed(cycles):
+                if c['year'] == int(pin_year):
+                    return c
+
+    eligible = [c for c in cycles if c['start_date'] <= t]
+    return eligible[-1] if eligible else cycles[0]
+
+def _fy_bounds(kind, settings=None):
+    cfg = settings or get_fy_settings()
+    if kind == 'sugarcane':
+        return (
+            (cfg['sc_start_month'], cfg['sc_start_day']),
+            (cfg['sc_end_month'], cfg['sc_end_day']),
+            cfg['sc_end_next_year'],
+        )
+    return (
+        (cfg['agri_start_month'], cfg['agri_start_day']),
+        (cfg['agri_end_month'], cfg['agri_end_day']),
+        cfg['agri_end_next_year'],
+    )
+
+def fy_range(kind, start_year, settings=None):
+    """(start_date, end_date) of the financial year that begins in start_year."""
+    (sm, sd), (em, ed), end_next_year = _fy_bounds(kind, settings=settings)
+    end_year = start_year + 1 if end_next_year else start_year
+    return _safe_date(start_year, sm, sd), _safe_date(end_year, em, ed)
+
+def _calendar_fy_start_year(kind, today=None, settings=None):
+    t = today or date_cls.today()
+    (sm, sd), _, _ = _fy_bounds(kind, settings=settings)
     return t.year if (t.month, t.day) >= (sm, sd) else t.year - 1
 
-def fy_options(kind, back=7):
-    """Dropdown options, newest first: value = start year."""
-    cur_year = current_fy_start_year(kind)
+def current_fy_start_year(kind, today=None, settings=None):
+    cfg = settings or get_fy_settings()
+    if cfg.get('active_fy_mode') == 'pinned':
+        pinned = cfg.get('pinned_sc_year') if kind == 'sugarcane' else cfg.get('pinned_agri_year')
+        if pinned:
+            return int(pinned)
+    return _calendar_fy_start_year(kind, today=today, settings=cfg)
+
+def fy_summary(kind, today=None, settings=None, harvest_dates=None, sale_dates=None):
+    cfg = settings or get_fy_settings()
+    t = today or date_cls.today()
+    if kind == 'sugarcane' and cfg.get('sc_fy_mode', 'harvest_offset') == 'harvest_offset':
+        cycles = get_sugarcane_harvest_cycles(today=t, settings=cfg, harvest_dates=harvest_dates, sale_dates=sale_dates)
+        active = _pick_active_sugarcane_cycle(cycles, today=t, settings=cfg)
+        if active:
+            if harvest_dates is None and not cfg.get('sc_last_harvest_date'):
+                hd = _get_distinct_sugarcane_harvest_dates()
+            else:
+                hd = sorted({_parse_iso_date(d) for d in (harvest_dates or []) if _parse_iso_date(d)})
+            latest_db_h = hd[-1] if hd else _parse_iso_date(cfg.get('sc_last_harvest_date'))
+            off = int(cfg.get('sc_after_harvest_days', SUGARCANE_AFTER_HARVEST_DAYS) or 0)
+            return {
+                'value': active['value'],
+                'year': active['year'],
+                'label': active['short_label'],
+                'range_label': active['label'],
+                'from': active['from'],
+                'to': active['to'],
+                'mode': cfg.get('active_fy_mode', 'auto'),
+                'auto_apply': bool(cfg.get('auto_apply_fy', True)),
+                'sc_fy_mode': 'harvest_offset',
+                'offset_days': off,
+                'last_harvest_date': active.get('last_harvest_date') or '',
+                'last_harvest_str': active.get('last_harvest_str') or '',
+                'last_sale_date': active.get('last_sale_date') or '',
+                'last_sale_str': active.get('last_sale_str') or '',
+                'latest_harvest_date': latest_db_h.isoformat() if latest_db_h else '',
+                'latest_harvest_str': latest_db_h.strftime('%d %b %Y') if latest_db_h else '',
+                'latest_harvest_fy_start': (latest_db_h + timedelta(days=off)).strftime('%d %b %Y') if latest_db_h else '',
+            }
+
+    y = current_fy_start_year(kind, today=t, settings=cfg)
+    start, end = fy_range(kind, y, settings=cfg)
+    _, _, end_next_year = _fy_bounds(kind, settings=cfg)
+    if kind == 'sugarcane':
+        short_label = f"{start.strftime('%b %Y')} – {end.strftime('%b %Y')}"
+    elif end_next_year:
+        short_label = f"FY {y}-{str(y + 1)[-2:]}"
+    else:
+        short_label = f"FY {y}"
+    return {
+        'value': str(y),
+        'year': y,
+        'label': short_label,
+        'range_label': f"{start.strftime('%d %b %Y')} to {end.strftime('%d %b %Y')}",
+        'from': start.isoformat(),
+        'to': end.isoformat(),
+        'mode': cfg.get('active_fy_mode', 'auto'),
+        'auto_apply': bool(cfg.get('auto_apply_fy', True)),
+        'sc_fy_mode': cfg.get('sc_fy_mode', 'harvest_offset') if kind == 'sugarcane' else 'fixed',
+        'offset_days': int(cfg.get('sc_after_harvest_days', SUGARCANE_AFTER_HARVEST_DAYS) or 0),
+        'last_harvest_date': '',
+        'last_harvest_str': '',
+        'last_sale_date': '',
+        'last_sale_str': '',
+        'latest_harvest_date': '',
+        'latest_harvest_str': '',
+        'latest_harvest_fy_start': '',
+    }
+
+def fy_options(kind, back=7, today=None, settings=None, harvest_dates=None, sale_dates=None):
+    """Dropdown options, newest first: value = start year or YYYY-MM-DD__YYYY-MM-DD cycle."""
+    cfg = settings or get_fy_settings()
+    t = today or date_cls.today()
+    if kind == 'sugarcane' and cfg.get('sc_fy_mode', 'harvest_offset') == 'harvest_offset':
+        cycles = get_sugarcane_harvest_cycles(today=t, settings=cfg, harvest_dates=harvest_dates, sale_dates=sale_dates)
+        if cycles:
+            out = []
+            for c in reversed(cycles):
+                lbl = c['label']
+                if c.get('last_sale_str'):
+                    lbl = f"{c['label']} (Sale end: {c['last_sale_str']})"
+                elif c.get('last_harvest_str'):
+                    lbl = f"{c['label']} (Harvest start after: {c['last_harvest_str']})"
+                out.append({
+                    'value': c['value'],
+                    'label': lbl,
+                    'from': c['from'],
+                    'to': c['to'],
+                })
+            return out
+
+    cal_year = _calendar_fy_start_year(kind, today=t, settings=cfg)
+    cur_year = current_fy_start_year(kind, today=t, settings=cfg)
+    years = list(range(cal_year, cal_year - back - 1, -1))
+    if cur_year not in years:
+        years.insert(0, cur_year)
+        years = sorted(set(years), reverse=True)
+    _, _, end_next_year = _fy_bounds(kind, settings=cfg)
     out = []
-    for y in range(cur_year, cur_year - back - 1, -1):
-        start, end = fy_range(kind, y)
+    for y in years:
+        start, end = fy_range(kind, y, settings=cfg)
         if kind == 'sugarcane':
             label = f"{start.strftime('%b %Y')} to {end.strftime('%b %Y')}"
-        else:
+        elif end_next_year:
             label = f"{y}-{str(y + 1)[-2:]}  ({start.strftime('%b %Y')} to {end.strftime('%b %Y')})"
-        out.append({'value': y, 'label': label,
+        else:
+            label = f"{y}  ({start.strftime('%b %Y')} to {end.strftime('%b %Y')})"
+        out.append({'value': str(y), 'label': label,
                     'from': start.isoformat(), 'to': end.isoformat()})
     return out
 
-def resolve_fy_dates(kind, from_date, to_date, fy_value):
-    """If a financial year is chosen and no manual dates were typed, use the FY range."""
+def resolve_fy_state(kind, from_date, to_date, fy_value, allow_auto=True, today=None, settings=None, harvest_dates=None, sale_dates=None):
+    """Resolve (from_date, to_date, selected_fy), auto-setting active FY when requested."""
+    from_date = (from_date or '').strip()
+    to_date = (to_date or '').strip()
     fy_value = str(fy_value or '').strip()
+
+    if fy_value.lower() == 'all':
+        return '', '', 'all'
+
+    parsed_cycle = _parse_fy_cycle_value(fy_value)
+    if parsed_cycle and not from_date and not to_date:
+        return parsed_cycle[0].isoformat(), parsed_cycle[1].isoformat(), fy_value
+
     if fy_value.isdigit() and not from_date and not to_date:
-        start, end = fy_range(kind, int(fy_value))
-        return start.isoformat(), end.isoformat()
-    return from_date, to_date
+        start, end = fy_range(kind, int(fy_value), settings=settings)
+        return start.isoformat(), end.isoformat(), fy_value
+
+    if from_date or to_date:
+        if parsed_cycle:
+            return from_date, to_date, fy_value
+        return from_date, to_date, (fy_value if fy_value.isdigit() else '')
+
+    if allow_auto:
+        cfg = settings or get_fy_settings()
+        if cfg.get('auto_apply_fy', True):
+            summary = fy_summary(kind, today=today, settings=cfg, harvest_dates=harvest_dates, sale_dates=sale_dates)
+            return summary['from'], summary['to'], str(summary['value'])
+
+    return '', '', ''
+
+def resolve_fy_dates(kind, from_date, to_date, fy_value, allow_auto=False):
+    """If a financial year is chosen and no manual dates were typed, use the FY range."""
+    f, t, _ = resolve_fy_state(kind, from_date, to_date, fy_value, allow_auto=allow_auto)
+    return f, t
 
 app.jinja_env.filters['format_currency'] = format_currency
 app.jinja_env.filters['format_number'] = format_number
 app.jinja_env.filters['fmt_time_12h'] = fmt_time_12h
 
+def get_csrf_token():
+    token = session.get('_csrf_token')
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session['_csrf_token'] = token
+    return token
+
+def verify_csrf_token():
+    expected = session.get('_csrf_token') or ''
+    provided = request.form.get('csrf_token') or ''
+    return bool(expected and provided and hmac.compare_digest(expected, provided))
+
+SUPPORTED_LANGUAGES = ('en', 'hi')
+
+TRANSLATIONS = {
+    # Brand & Navigation
+    'brand_name': {'en': 'AgriLedger', 'hi': 'एग्रीलेजर'},
+    'workspace': {'en': 'Workspace', 'hi': 'कार्यक्षेत्र'},
+    'agri_mgmt': {'en': 'Agriculture Management', 'hi': 'कृषि प्रबंधन'},
+    'agri_ops': {'en': 'Agriculture Management Operations', 'hi': 'कृषि प्रबंधन संचालन'},
+    'overview': {'en': 'Overview', 'hi': 'सारांश'},
+    'reports': {'en': 'Reports', 'hi': 'रिपोर्ट्स'},
+    'entry_forms': {'en': 'Entry Forms', 'hi': 'प्रविष्टि फॉर्म'},
+    'entries': {'en': 'Entries', 'hi': 'प्रविष्टियाँ'},
+    'registers': {'en': 'Registers', 'hi': 'रजिस्टर'},
+    'registers_dues': {'en': 'Registers & Dues', 'hi': 'रजिस्टर और बकाया'},
+    'administration': {'en': 'Administration', 'hi': 'प्रशासन'},
+    'manage_users': {'en': 'Manage Users', 'hi': 'उपयोगकर्ता प्रबंधन'},
+    'password': {'en': 'Password', 'hi': 'पासवर्ड'},
+    'sign_out': {'en': 'Sign Out', 'hi': 'लॉग आउट'},
+    'install_app': {'en': 'Install App', 'hi': 'ऐप इंस्टॉल करें'},
+    'home': {'en': 'Home', 'hi': 'होम'},
+    'dashboard': {'en': 'Dashboard', 'hi': 'डैशबोर्ड'},
+    'back_to_home': {'en': 'Back to Home', 'hi': 'होम पर वापस जाएँ'},
+    'back_to_list': {'en': 'Back to List', 'hi': 'सूची पर वापस जाएँ'},
+    'all_rights_reserved': {'en': 'All rights reserved', 'hi': 'सर्वाधिकार सुरक्षित'},
+
+    # Home Hero & KPIs
+    'hero_title': {'en': 'Farm Operations & Financial Ledger', 'hi': 'कृषि संचालन एवं वित्तीय खाता'},
+    'hero_sub': {'en': 'Every harvest, purchase, tractor log, and settlement organized in one workspace.', 'hi': 'सभी फसल, खरीद, ट्रैक्टर लॉग और भुगतान एक ही स्थान पर।'},
+    'all_modules': {'en': 'All Modules', 'hi': 'सभी मॉड्यूल'},
+    'search_modules_ph': {'en': 'Find report, entry form, or register...', 'hi': 'रिपोर्ट, फॉर्म या रजिस्टर खोजें...'},
+    'no_matching_modules': {'en': 'No matching reports, forms, or registers found for your search.', 'hi': 'आपकी खोज से मेल खाने वाला कोई मॉड्यूल नहीं मिला।'},
+    'no_permissions_yet': {'en': 'No module permissions assigned to your account yet. Contact an Admin to grant access.', 'hi': 'आपके खाते को अभी कोई अनुमति नहीं दी गई है। कृपया एडमिन से संपर्क करें।'},
+    'system_date': {'en': 'System Date', 'hi': 'सिस्टम दिनांक'},
+    'local_time': {'en': 'Local Time', 'hi': 'स्थानीय समय'},
+    'active_farmers': {'en': 'Active Farmers', 'hi': 'सक्रिय किसान'},
+    'permitted_modules': {'en': 'Permitted Modules', 'hi': 'अनुमत मॉड्यूल'},
+    'sec_reports_title': {'en': '01. Analytics & Reports', 'hi': '01. विश्लेषण और रिपोर्ट्स'},
+    'sec_entries_title': {'en': '02. Field & Purchase Entry Forms', 'hi': '02. खेत एवं खरीद प्रविष्टि फॉर्म'},
+    'sec_registers_title': {'en': '03. Master Registers & Farmer Dues', 'hi': '03. मुख्य रजिस्टर और किसान बकाया'},
+    'modules_count': {'en': 'modules', 'hi': 'मॉड्यूल'},
+    'forms_count': {'en': 'forms', 'hi': 'फॉर्म'},
+    'registers_count': {'en': 'registers', 'hi': 'रजिस्टर'},
+    'view_report': {'en': 'View report', 'hi': 'रिपोर्ट देखें'},
+    'open_form': {'en': 'Open form', 'hi': 'फॉर्म खोलें'},
+    'view_register': {'en': 'View register', 'hi': 'रजिस्टर देखें'},
+    'open_page': {'en': 'Open page', 'hi': 'पेज खोलें'},
+    'tag_new': {'en': 'New', 'hi': 'नया'},
+
+    # Module Titles & Descriptions
+    'mod_crop_report_t': {'en': 'Crop Report', 'hi': 'फसल रिपोर्ट'},
+    'mod_crop_report_d': {'en': 'Detailed crop-wise analytics, yields, and complete transaction history.', 'hi': 'फसल-वार विश्लेषण, उपज और संपूर्ण लेन-देन इतिहास।'},
+    'mod_sugarcane_report_t': {'en': 'Sugarcane Report', 'hi': 'गन्ना रिपोर्ट'},
+    'mod_sugarcane_report_d': {'en': 'Advanced sugarcane financials and intelligent partner share calculations.', 'hi': 'गन्ना आय-व्यय और बटाईदार हिस्से का विस्तृत हिसाब।'},
+    'mod_labour_report_t': {'en': 'Labour Payment Report', 'hi': 'मजदूरी भुगतान रिपोर्ट'},
+    'mod_labour_report_d': {'en': 'Complete labour payment history with filters and summaries.', 'hi': 'फ़िल्टर और सारांश के साथ संपूर्ण मजदूरी भुगतान इतिहास।'},
+    'mod_expenses_report_t': {'en': 'Expenses Report', 'hi': 'खर्च रिपोर्ट'},
+    'mod_expenses_report_d': {'en': 'Complete expense history with filters and summaries.', 'hi': 'फ़िल्टर और सारांश के साथ संपूर्ण खर्च इतिहास।'},
+    'mod_daily_tractor_report_t': {'en': 'Daily Tractor Report', 'hi': 'दैनिक ट्रैक्टर रिपोर्ट'},
+    'mod_daily_tractor_report_d': {'en': 'View tractor records, payments, and generate reports with filters.', 'hi': 'ट्रैक्टर रिकॉर्ड, भुगतान देखें और फ़िल्टर से रिपोर्ट बनाएँ।'},
+    'mod_sugarcane_transport_report_t': {'en': 'Sugarcane Transport Report', 'hi': 'गन्ना परिवहन रिपोर्ट'},
+    'mod_sugarcane_transport_report_d': {'en': 'Complete sugarcane transport records with wet weight and charges.', 'hi': 'वजन और भाड़े सहित गन्ना परिवहन का पूरा रिकॉर्ड।'},
+    'mod_tractor_running_t': {'en': 'Tractor Running Time', 'hi': 'ट्रैक्टर चलने का समय'},
+    'mod_tractor_running_d': {'en': 'Total tractor running hours from Daily Tractor and Tractor records, farmer-wise.', 'hi': 'किसान-वार दैनिक और सामान्य ट्रैक्टर के कुल घंटे।'},
+    'mod_profit_loss_t': {'en': 'Profit & Loss', 'hi': 'लाभ एवं हानि'},
+    'mod_profit_loss_d': {'en': 'Total income against total expenses, with net profit or loss for any financial year or date range.', 'hi': 'किसी भी वित्तीय वर्ष या अवधि के लिए कुल आय, खर्च और शुद्ध लाभ-हानि।'},
+
+    'mod_tractor_entry_t': {'en': 'Tractor Entry', 'hi': 'ट्रैक्टर संचालन'},
+    'mod_tractor_entry_d': {'en': 'Log standard tractor operations, timing, and dynamic rates.', 'hi': 'ट्रैक्टर संचालन, समय और दर की प्रविष्टि दर्ज करें।'},
+    'mod_daily_tractor_t': {'en': 'Daily Tractor', 'hi': 'दैनिक ट्रैक्टर'},
+    'mod_daily_tractor_d': {'en': 'Lightning-fast entry for daily tractor usage and financial advances.', 'hi': 'दैनिक ट्रैक्टर उपयोग और अग्रिम भुगतान की त्वरित प्रविष्टि।'},
+    'mod_threshar_entry_t': {'en': 'Thresher Entry', 'hi': 'थ्रेशर प्रविष्टि'},
+    'mod_threshar_entry_d': {'en': 'Record heavy thresher machinery usage and process timing.', 'hi': 'थ्रेशर मशीन के उपयोग और समय का रिकॉर्ड दर्ज करें।'},
+    'mod_seed_dist_t': {'en': 'Seed Distribution', 'hi': 'बीज वितरण'},
+    'mod_seed_dist_d': {'en': 'Manage and track seed allocations directly to sharecroppers.', 'hi': 'बटाईदारों को दिए गए बीज का वितरण और हिसाब रखें।'},
+    'mod_crop_prod_t': {'en': 'Crop Production', 'hi': 'फसल उत्पादन'},
+    'mod_crop_prod_d': {'en': 'Log finalized harvest yields securely by agricultural partner.', 'hi': 'किसान-वार अंतिम फसल उपज सुरक्षित रूप से दर्ज करें।'},
+    'mod_fert_purchase_t': {'en': 'Fertilizer Purchase', 'hi': 'खाद खरीद'},
+    'mod_fert_purchase_d': {'en': 'Track inward inventory of complex fertilizers with bill upload.', 'hi': 'बिल अपलोड के साथ खाद खरीद का स्टॉक रिकॉर्ड करें।'},
+    'mod_fert_usage_t': {'en': 'Fertilizer Usage', 'hi': 'खाद उपयोग'},
+    'mod_fert_usage_d': {'en': 'Record precision application of fertilizers to specific fields.', 'hi': 'खेतों में खाद के उपयोग का सटीक विवरण दर्ज करें।'},
+    'mod_med_purchase_t': {'en': 'Medicine Purchase', 'hi': 'दवाई खरीद'},
+    'mod_med_purchase_d': {'en': 'Log inward inventory for specialized agricultural medicines with bill upload.', 'hi': 'बिल अपलोड के साथ कृषि दवाई की खरीद दर्ज करें।'},
+    'mod_med_usage_t': {'en': 'Medicine Usage', 'hi': 'दवाई उपयोग'},
+    'mod_med_usage_d': {'en': 'Track application of plant medicines to protect specific crops.', 'hi': 'फसलों पर दवाई छिड़काव का पूरा विवरण रखें।'},
+    'mod_weed_purchase_t': {'en': 'Weedicide Purchase', 'hi': 'खरपतवारनाशी खरीद'},
+    'mod_weed_purchase_d': {'en': 'Record inward inventory for weed control agents with bill upload.', 'hi': 'बिल अपलोड के साथ खरपतवारनाशी खरीद दर्ज करें।'},
+    'mod_weed_usage_t': {'en': 'Weedicide Usage', 'hi': 'खरपतवारनाशी उपयोग'},
+    'mod_weed_usage_d': {'en': 'Track application times and amounts of weedicides on fields.', 'hi': 'खेतों में खरपतवारनाशी के उपयोग की मात्रा और समय दर्ज करें।'},
+    'mod_sold_crop_t': {'en': 'Sold Crop', 'hi': 'फसल बिक्री'},
+    'mod_sold_crop_d': {'en': 'Record crop sales with quantity in quintals and rate per quintal.', 'hi': 'क्विंटल मात्रा और दर के साथ फसल बिक्री दर्ज करें।'},
+    'mod_labour_pay_t': {'en': 'Labour Payment', 'hi': 'मजदूरी भुगतान'},
+    'mod_labour_pay_d': {'en': 'Record labour payments with amount and reason for work done.', 'hi': 'काम के कारण और राशि के साथ मजदूरी भुगतान दर्ज करें।'},
+    'mod_expenses_entry_t': {'en': 'Expenses', 'hi': 'खर्च प्रविष्टि'},
+    'mod_expenses_entry_d': {'en': 'Record your expenses with amount and reason.', 'hi': 'राशि और कारण सहित अपने खर्च दर्ज करें।'},
+    'mod_sugarcane_entry_t': {'en': 'Sugarcane Entry', 'hi': 'गन्ना प्रविष्टि'},
+    'mod_sugarcane_entry_d': {'en': 'Log standard sugarcane harvests, weights, and mill dispatches with receipt upload.', 'hi': 'रसीद अपलोड के साथ गन्ना वजन और मिल सप्लाई दर्ज करें।'},
+    'mod_sugarcane_transport_t': {'en': 'Sugarcane Transport', 'hi': 'गन्ना परिवहन'},
+    'mod_sugarcane_transport_d': {'en': 'Record logistics, fleet tracking, and transport charges.', 'hi': 'वाहन और परिवहन शुल्क का पूरा विवरण दर्ज करें।'},
+    'mod_diesel_purchase_t': {'en': 'Diesel Purchase', 'hi': 'डीजल खरीद'},
+    'mod_diesel_purchase_d': {'en': 'Record diesel purchases with amount, rate, and auto-calculated liters.', 'hi': 'राशि, दर और स्वतः गणना किए गए लीटर के साथ डीजल खरीद दर्ज करें।'},
+
+    'mod_fert_reg_t': {'en': 'Fertilizer Register', 'hi': 'खाद रजिस्टर'},
+    'mod_fert_reg_d': {'en': 'View and filter the master list of all fertilizer purchases with bills.', 'hi': 'बिल सहित सभी खाद खरीद की मुख्य सूची देखें।'},
+    'mod_med_reg_t': {'en': 'Medicine Register', 'hi': 'दवाई रजिस्टर'},
+    'mod_med_reg_d': {'en': 'View and filter the master list of all medicine transactions with bills.', 'hi': 'बिल सहित सभी दवाई खरीद की मुख्य सूची देखें।'},
+    'mod_weed_reg_t': {'en': 'Weedicide Register', 'hi': 'खरपतवारनाशी रजिस्टर'},
+    'mod_weed_reg_d': {'en': 'View and filter the master list of all weedicide transactions with bills.', 'hi': 'बिल सहित सभी खरपतवारनाशी खरीद की सूची देखें।'},
+    'mod_sugarcane_reg_t': {'en': 'Sugarcane Register', 'hi': 'गन्ना रजिस्टर'},
+    'mod_sugarcane_reg_d': {'en': 'View and filter the master list of all sugarcane entries with receipts.', 'hi': 'रसीद सहित सभी गन्ना प्रविष्टियों की मुख्य सूची देखें।'},
+    'mod_diesel_reg_t': {'en': 'Diesel Register', 'hi': 'डीजल रजिस्टर'},
+    'mod_diesel_reg_d': {'en': 'View all diesel purchases with totals, liters, and uploaded bills.', 'hi': 'कुल राशि, लीटर और बिल सहित सभी डीजल खरीद देखें।'},
+    'mod_farmer_dues_t': {'en': 'Farmer Dues', 'hi': 'किसान बकाया'},
+    'mod_farmer_dues_d': {'en': 'Dues saved from Crop Reports. Search by farmer and mark them paid or pending.', 'hi': 'फसल रिपोर्ट से सहेजे गए बकाया देखें और भुगतान चिह्नित करें।'},
+
+    # Auth / Login
+    'sign_in': {'en': 'Sign In', 'hi': 'लॉग इन'},
+    'first_admin': {'en': 'First Admin', 'hi': 'प्रथम एडमिन'},
+    'reset_pw': {'en': 'Reset PW', 'hi': 'पासवर्ड रीसेट'},
+    'username': {'en': 'Username', 'hi': 'उपयोगकर्ता नाम'},
+    'keep_signed_in': {'en': 'Keep signed in (12h)', 'hi': '12 घंटे तक लॉग इन रहें'},
+    'forgot_pw': {'en': 'Forgot password?', 'hi': 'पासवर्ड भूल गए?'},
+    'sign_in_btn': {'en': 'Sign In to Dashboard', 'hi': 'डैशबोर्ड में लॉग इन करें'},
+    'mobile_number': {'en': 'Mobile Number (10 digits)', 'hi': 'मोबाइल नंबर (10 अंक)'},
+    'confirm_password': {'en': 'Confirm Password', 'hi': 'पासवर्ड की पुष्टि करें'},
+    'reset_pw_btn': {'en': 'Reset Password', 'hi': 'पासवर्ड बदलें'},
+    'db_connected': {'en': 'DB: Connected', 'hi': 'डेटाबेस: जुड़ा हुआ'},
+    'db_offline': {'en': 'DB: Offline', 'hi': 'डेटाबेस: ऑफ़लाइन'},
+    'auth_sub_signin': {'en': 'Authorized user sign-in for field records & reports.', 'hi': 'खेत के रिकॉर्ड और रिपोर्ट देखने के लिए लॉग इन करें।'},
+    'auth_sub_forgot': {'en': 'Verify your registered username & 10-digit phone to reset your password.', 'hi': 'पासवर्ड बदलने के लिए अपना नाम और 10 अंकों का मोबाइल नंबर सत्यापित करें।'},
+    'auth_sub_signup_admin': {'en': 'Create the first Admin account in the ledger directory.', 'hi': 'सिस्टम के लिए पहला एडमिन खाता बनाएँ।'},
+    'admin_only_note': {'en': 'New user accounts are created by an Admin only.', 'hi': 'नए उपयोगकर्ता खाते केवल एडमिन द्वारा बनाए जाते हैं।'},
+    'back_to_signin': {'en': 'Back to Sign In', 'hi': 'लॉग इन पर वापस जाएँ'},
+    'new_pw_label': {'en': 'New Password', 'hi': 'नया पासवर्ड'},
+    'pillar_reports': {'en': 'Crop, sugarcane & P&L ledgers', 'hi': 'फसल, गन्ना और लाभ-हानि खाते'},
+    'pillar_inputs': {'en': 'Fertilizer, diesel & purchase bills', 'hi': 'खाद, डीजल और खरीद बिल'},
+    'pillar_machinery': {'en': 'Tractor logs, thresher & labour pay', 'hi': 'ट्रैक्टर, थ्रेशर और मजदूरी हिसाब'},
+
+    # Admin Panel
+    'user_dir_title': {'en': 'User Directory (public.user_name)', 'hi': 'उपयोगकर्ता सूची (public.user_name)'},
+    'create_new_user': {'en': 'Create New User', 'hi': 'नया उपयोगकर्ता बनाएँ'},
+    'reset_my_pw': {'en': 'Reset My Password', 'hi': 'मेरा पासवर्ड बदलें'},
+    'close': {'en': 'Close', 'hi': 'बंद करें'},
+    'cancel': {'en': 'Cancel', 'hi': 'रद्द करें'},
+    'save': {'en': 'Save', 'hi': 'सहेजें'},
+    'permissions': {'en': 'Permissions', 'hi': 'अनुमतियाँ'},
+    'delete': {'en': 'Delete', 'hi': 'हटाएँ'},
+
+    # Diesel Pages
+    'diesel_add_title': {'en': 'Add Diesel Purchase', 'hi': 'डीजल खरीद जोड़ें'},
+    'diesel_edit_title': {'en': 'Edit Diesel Purchase', 'hi': 'डीजल खरीद सुधारें'},
+    'diesel_add_sub': {'en': 'Enter new diesel purchase details', 'hi': 'नई डीजल खरीद का विवरण दर्ज करें'},
+    'diesel_edit_sub': {'en': 'Update purchase details', 'hi': 'डीजल खरीद का विवरण अपडेट करें'},
+    'diesel_list_title': {'en': 'Diesel Purchases', 'hi': 'डीजल खरीद सूची'},
+    'diesel_list_sub': {'en': 'All diesel purchase records', 'hi': 'सभी डीजल खरीद का रिकॉर्ड'},
+    'add_purchase': {'en': 'Add Purchase', 'hi': 'खरीद जोड़ें'},
+    'update_purchase': {'en': 'Update Purchase', 'hi': 'खरीद अपडेट करें'},
+    'total_records': {'en': 'Total Records', 'hi': 'कुल प्रविष्टियाँ'},
+    'total_amount': {'en': 'Total Amount', 'hi': 'कुल राशि'},
+    'total_liters': {'en': 'Total Liters', 'hi': 'कुल लीटर'},
+    'date_label': {'en': 'Date', 'hi': 'तारीख'},
+    'product_label': {'en': 'Product', 'hi': 'उत्पाद'},
+    'amount_rs_label': {'en': 'Amount (₹)', 'hi': 'राशि (₹)'},
+    'rate_per_l_label': {'en': 'Rate (₹/L)', 'hi': 'दर (₹/लीटर)'},
+    'liters_label': {'en': 'Liters', 'hi': 'लीटर'},
+    'auto_liters_label': {'en': 'Total Liters (Auto-calculated)', 'hi': 'कुल लीटर (स्वतः गणना)'},
+    'entered_by_label': {'en': 'Entered By', 'hi': 'प्रविष्टिकर्ता'},
+    'entered_at_label': {'en': 'Entered At', 'hi': 'प्रविष्टि समय'},
+    'bill_image_label': {'en': 'Bill Image', 'hi': 'बिल फोटो'},
+    'view_bill': {'en': 'View', 'hi': 'देखें'},
+    'actions_label': {'en': 'Actions', 'hi': 'कार्रवाई'},
+    'confirm': {'en': 'Confirm', 'hi': 'पुष्टि करें'},
+    'no_diesel_yet': {'en': 'No diesel purchases yet.', 'hi': 'अभी कोई डीजल खरीद दर्ज नहीं है।'},
+
+    # Tractor Operation Page
+    'tractor_page_title': {'en': 'Tractor Operation', 'hi': 'ट्रैक्टर संचालन'},
+    'tractor_page_sub': {'en': 'Tractor Operation Entry — Record timing, rates & reasons', 'hi': 'ट्रैक्टर संचालन प्रविष्टि — समय, दर और कारण दर्ज करें'},
+    'tractor_edit_entry': {'en': 'Edit Entry', 'hi': 'प्रविष्टि सुधारें'},
+    'tractor_new_entry': {'en': 'New Entry', 'hi': 'नई प्रविष्टि'},
+    'tractor_required_note': {'en': 'All fields marked * are required', 'hi': '* चिह्नित सभी फ़ील्ड आवश्यक हैं'},
+    'tractor_farmer': {'en': 'Sharecropper Name', 'hi': 'बटाईदार का नाम'},
+    'tractor_crop': {'en': 'Crop', 'hi': 'फसल'},
+    'tractor_start': {'en': 'Start Time', 'hi': 'प्रारंभ समय'},
+    'tractor_stop': {'en': 'Stop Time', 'hi': 'समाप्ति समय'},
+    'tractor_rate': {'en': 'Rate (₹/Hr)', 'hi': 'दर (₹/घंटा)'},
+    'tractor_reason': {'en': 'Reason', 'hi': 'कारण'},
+    'tractor_duration': {'en': 'Duration', 'hi': 'समय'},
+    'tractor_amount': {'en': 'Amount', 'hi': 'राशि'},
+    'tractor_save': {'en': 'Save', 'hi': 'सहेजें'},
+    'tractor_update': {'en': 'Update', 'hi': 'अपडेट करें'},
+    'tractor_reset': {'en': 'Reset', 'hi': 'रीसेट करें'},
+    'tractor_prev_entries': {'en': 'Previous Entries', 'hi': 'पिछली प्रविष्टियाँ'},
+    'tractor_edit_btn': {'en': 'Edit', 'hi': 'सुधारें'},
+    'tractor_no_entries': {'en': 'No entries found', 'hi': 'कोई प्रविष्टि नहीं मिली'},
+
+    # Demo View-Only Mode
+    'demo_cat_label': {'en': 'Demo (View Only All)', 'hi': 'डेमो (केवल देखें - सभी फ़ील्ड)'},
+    'demo_banner_title': {'en': 'View-Only Demo Mode', 'hi': 'केवल देखने के लिए डेमो मोड'},
+    'demo_banner_sub': {'en': 'You can view all reports, entry forms, and registers. Adding, editing, or deleting records is disabled.', 'hi': 'आप सभी रिपोर्ट्स, फ़ॉर्म और रजिस्टर देख सकते हैं। नया डेटा जोड़ना, बदलना या हटाना बंद है।'},
+    'demo_readonly_msg': {'en': 'Demo account is View-Only. Creating, editing, or deleting records is disabled.', 'hi': 'डेमो खाता केवल देखने के लिए है। रिकॉर्ड जोड़ना, बदलना या हटाना अनुमति नहीं है।'},
+
+    # Financial Year
+    'agri_fy_kpi': {'en': 'Agriculture FY', 'hi': 'कृषि वित्तीय वर्ष'},
+    'fy_settings_nav': {'en': 'Financial Year', 'hi': 'वित्तीय वर्ष'},
+    'fy_settings_title': {'en': 'Define & Auto-Set Agriculture Financial Year', 'hi': 'कृषि वित्तीय वर्ष सेटिंग्स'},
+}
+
+def get_current_lang():
+    lang = (session.get('lang') or request.cookies.get('agri_lang') or 'en').strip().lower()
+    return lang if lang in SUPPORTED_LANGUAGES else 'en'
+
+def translate_text(key, default=None):
+    lang = get_current_lang()
+    entry = TRANSLATIONS.get(key)
+    if entry:
+        return entry.get(lang) or entry.get('en') or (default if default is not None else key)
+    return default if default is not None else key
+
+def is_demo_user():
+    if not session.get('user_id'):
+        return False
+    return _normalize_category(session.get('user_category') or session.get('role') or 'User') == 'Demo'
+
+def get_current_user():
+    if not session.get('user_id'):
+        return None
+    user_category = _normalize_category(session.get('user_category') or session.get('role') or 'User')
+    if user_category == 'Demo':
+        permissions = ','.join(ALL_PERMISSION_KEYS)
+    else:
+        permissions = session.get('permissions') or ('all' if user_category == 'Admin' else 'entries,reports')
+    perms = {p.strip().lower() for p in permissions.split(',') if p.strip()}
+    return {
+        'id': session.get('user_id'),
+        'sl_no': session.get('user_id'),
+        'username': session.get('username', ''),
+        'full_name': session.get('username', 'User'),
+        'user_category': user_category,
+        'role': user_category,
+        'phone': session.get('phone', ''),
+        'permissions': permissions,
+        'is_admin': user_category.lower() == 'admin' or ('all' in perms and user_category.lower() != 'demo'),
+        'is_demo': user_category == 'Demo',
+    }
+
 @app.context_processor
 def inject_template_variables():
+    fy_cfg = get_fy_settings()
     return {
         'datetime': datetime,
         'db_connected': check_db_connection(),
@@ -334,8 +1170,21 @@ def inject_template_variables():
         'current_year': datetime.now().year,
         'format_currency': format_currency,
         'format_number': format_number,
+        'fy_settings': fy_cfg,
+        'fy_months': FY_MONTHS,
+        'current_agri_fy': fy_summary('agri', settings=fy_cfg),
+        'current_sugarcane_fy': fy_summary('sugarcane', settings=fy_cfg),
         'fy_options_agri': fy_options('agri'),
         'fy_options_sugarcane': fy_options('sugarcane'),
+        'current_user': get_current_user(),
+        'csrf_token': get_csrf_token(),
+        'can_access': _user_has_permission,
+        'permission_groups': PERMISSION_GROUPS,
+        'all_permission_keys': ALL_PERMISSION_KEYS,
+        'all_categories': ALL_CATEGORIES,
+        'is_demo': is_demo_user(),
+        'lang': get_current_lang(),
+        't': translate_text,
     }
 
 # ================================================
@@ -343,7 +1192,19 @@ def inject_template_variables():
 # ================================================
 def get_db_connection():
     try:
-        conn = psycopg2.connect(**DB_CONFIG)
+        if DATABASE_URL:
+            dsn = DATABASE_URL
+            if "sslmode=" not in dsn and (DB_SSLMODE or ("localhost" not in dsn and "127.0.0.1" not in dsn)):
+                sep = "&" if "?" in dsn else "?"
+                dsn = f"{dsn}{sep}sslmode={DB_SSLMODE or 'require'}"
+            conn = psycopg2.connect(dsn)
+        else:
+            cfg = dict(DB_CONFIG)
+            if DB_SSLMODE:
+                cfg["sslmode"] = DB_SSLMODE
+            elif cfg.get("host") not in ("localhost", "127.0.0.1", "") and ("supabase" in str(cfg.get("host", ""))):
+                cfg["sslmode"] = "require"
+            conn = psycopg2.connect(**cfg)
         conn.autocommit = False
         conn.set_client_encoding('UTF8')
         return conn
@@ -739,6 +1600,1154 @@ def build_pdf_header():
     return HeaderFlowable
 
 # ================================================
+# AUTHENTICATION & ACCESS CONTROL (public.user_name)
+# ================================================
+DEFAULT_PERMISSIONS_BY_CATEGORY = {
+    'Admin': 'all',
+    'User': 'entries,reports',
+    'Demo': 'all_view',
+}
+SIGNUP_CATEGORIES = ('User',)
+ALL_CATEGORIES = ('Admin', 'User', 'Demo')
+
+def _normalize_category(raw_cat):
+    val = str(raw_cat or 'User').strip().lower()
+    if val in ('admin', 'administrator'):
+        return 'Admin'
+    if val in ('demo', 'viewer', 'readonly', 'read-only'):
+        return 'Demo'
+    return 'User'
+
+def hash_user_password(password):
+    # pbkdf2:sha256:600000 + 8-char salt = ~93 chars, fits within user_name.password_u VARCHAR(255)
+    return generate_password_hash(password, method='pbkdf2:sha256:600000', salt_length=8)
+
+def verify_user_password(stored_value, provided_password):
+    if not stored_value or not provided_password:
+        return False, False
+    stored_str = str(stored_value)
+    if stored_str.startswith(('pbkdf2:', 'scrypt:', '$')):
+        return check_password_hash(stored_str, provided_password), False
+    # Legacy plaintext row in public.user_name -> verify constant-time & upgrade to hash on login
+    return hmac.compare_digest(stored_str, provided_password), True
+
+def normalize_phone_10(raw_phone):
+    digits = re.sub(r'\D', '', str(raw_phone or ''))
+    if len(digits) == 12 and digits.startswith('91'):
+        digits = digits[2:]
+    elif len(digits) == 11 and digits.startswith('0'):
+        digits = digits[1:]
+    if len(digits) != 10:
+        return None
+    return digits
+
+def ensure_user_tables(conn):
+    cur = conn.cursor()
+    cur.execute("""CREATE TABLE IF NOT EXISTS public.user_name (
+                    sl_no SERIAL PRIMARY KEY,
+                    user_name VARCHAR(200) NOT NULL,
+                    password_u VARCHAR(255) NOT NULL,
+                    user_category VARCHAR(100),
+                    phone NUMERIC(10,0),
+                    permissions VARCHAR)""")
+    cur.execute("ALTER TABLE public.user_name ADD COLUMN IF NOT EXISTS user_category VARCHAR(100)")
+    cur.execute("ALTER TABLE public.user_name ADD COLUMN IF NOT EXISTS phone NUMERIC(10,0)")
+    cur.execute("ALTER TABLE public.user_name ADD COLUMN IF NOT EXISTS permissions VARCHAR")
+    try:
+        cur.execute("SAVEPOINT sp_pw_col")
+        cur.execute("""SELECT character_maximum_length
+                       FROM information_schema.columns
+                       WHERE table_schema = 'public' AND table_name = 'user_name' AND column_name = 'password_u'""")
+        col_row = cur.fetchone()
+        if col_row and col_row[0] is not None and int(col_row[0]) < 255:
+            cur.execute("ALTER TABLE public.user_name ALTER COLUMN password_u TYPE VARCHAR(255)")
+        cur.execute("RELEASE SAVEPOINT sp_pw_col")
+    except Exception as col_err:
+        cur.execute("ROLLBACK TO SAVEPOINT sp_pw_col")
+        logger.warning(f"password_u column widen skipped: {col_err}")
+    cur.execute("""CREATE TABLE IF NOT EXISTS public.password_reset_attempts (
+                    id SERIAL PRIMARY KEY,
+                    user_name VARCHAR(200) NOT NULL,
+                    client_ip VARCHAR(64) NOT NULL,
+                    attempted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+    conn.commit()
+    cur.close()
+
+def is_first_user_signup():
+    if ADMIN_PASSWORD:
+        return False
+    conn = get_db_connection()
+    if not conn:
+        return False
+    try:
+        ensure_user_tables(conn)
+        cur = conn.cursor()
+        cur.execute("""SELECT COUNT(*) FROM public.user_name
+                       WHERE LOWER(TRIM(COALESCE(user_category, ''))) = 'admin'
+                          OR LOWER(TRIM(COALESCE(permissions, ''))) = 'all'""")
+        admin_count = cur.fetchone()[0] or 0
+        cur.close()
+        return admin_count == 0
+    except Exception as e:
+        logger.error(f"is_first_user_signup error: {e}")
+        return False
+    finally:
+        conn.close()
+
+def _safe_next_url(target):
+    if not target:
+        return url_for('home')
+    target = str(target).strip()
+    if not target.startswith('/') or target.startswith('//') or '\\' in target:
+        return url_for('home')
+    parsed = urllib.parse.urlparse(target)
+    if parsed.scheme or parsed.netloc:
+        return url_for('home')
+    return target
+
+PERMISSION_GROUPS = [
+    {
+        'id': 'reports',
+        'title': 'Analytics & Reports',
+        'items': [
+            ('crop_report', 'Crop Report'),
+            ('sugarcane_report', 'Sugarcane Report'),
+            ('labour_payment_report', 'Labour Payment Report'),
+            ('expenses_report', 'Expenses Report'),
+            ('daily_tractor_report', 'Daily Tractor Report'),
+            ('sugarcane_transport_report', 'Sugarcane Transport Report'),
+            ('tractor_running_time', 'Tractor Running Time'),
+            ('profit_loss', 'Profit & Loss'),
+        ],
+    },
+    {
+        'id': 'entries',
+        'title': 'Data Entry Forms',
+        'items': [
+            ('tractor_entry', 'Tractor Entry'),
+            ('daily_tractor', 'Daily Tractor'),
+            ('threshar_entry', 'Thresher Entry'),
+            ('seed_distribution', 'Seed Distribution'),
+            ('crop_production', 'Crop Production'),
+            ('fertilizer_purchase', 'Fertilizer Purchase'),
+            ('fertilizer_usage', 'Fertilizer Usage'),
+            ('medicine_purchase', 'Medicine Purchase'),
+            ('medicine_usage', 'Medicine Usage'),
+            ('weedicide_purchase', 'Weedicide Purchase'),
+            ('weedicide_usage', 'Weedicide Usage'),
+            ('sold_crop', 'Sold Crop'),
+            ('labour_payment', 'Labour Payment'),
+            ('expenses_entry', 'Expenses Entry'),
+            ('sugarcane_entry', 'Sugarcane Entry'),
+            ('sugarcane_transport', 'Sugarcane Transport'),
+            ('diesel_purchase', 'Diesel Purchase'),
+        ],
+    },
+    {
+        'id': 'registers',
+        'title': 'Registers & Payments',
+        'items': [
+            ('fertilizer_register', 'Fertilizer Register'),
+            ('medicine_register', 'Medicine Register'),
+            ('weedicide_register', 'Weedicide Register'),
+            ('sugarcane_register', 'Sugarcane Register'),
+            ('diesel_register', 'Diesel Register'),
+            ('farmer_dues', 'Farmer Dues'),
+            ('payments', 'Record Payments / Dues Status'),
+        ],
+    },
+]
+
+REPORT_PERM_KEYS = [k for k, _ in PERMISSION_GROUPS[0]['items']]
+ENTRY_PERM_KEYS = [k for k, _ in PERMISSION_GROUPS[1]['items']]
+REGISTER_PERM_KEYS = [k for k, _ in PERMISSION_GROUPS[2]['items']]
+ALL_PERMISSION_KEYS = REPORT_PERM_KEYS + ENTRY_PERM_KEYS + REGISTER_PERM_KEYS
+PERMISSION_LABELS = {k: label for g in PERMISSION_GROUPS for k, label in g['items']}
+
+def _expand_permissions(raw_perms, user_category='User'):
+    cat = (user_category or '').strip().lower()
+    tokens = {p.strip().lower() for p in str(raw_perms or '').split(',') if p.strip()}
+    if cat == 'demo':
+        return set(ALL_PERMISSION_KEYS) | {'entries', 'reports', 'payments'}
+    if cat == 'admin' or 'all' in tokens:
+        return set(ALL_PERMISSION_KEYS) | {'all', 'entries', 'reports', 'payments'}
+    expanded = set()
+    if 'reports' in tokens:
+        expanded.update(REPORT_PERM_KEYS)
+        expanded.add('reports')
+    if 'entries' in tokens:
+        expanded.update(ENTRY_PERM_KEYS)
+        expanded.update(k for k in REGISTER_PERM_KEYS if k != 'farmer_dues')
+        expanded.add('entries')
+    if 'payments' in tokens:
+        expanded.add('payments')
+        expanded.add('farmer_dues')
+    for tok in tokens:
+        if tok in PERMISSION_LABELS:
+            expanded.add(tok)
+    return expanded
+
+def _user_has_permission(required_perm):
+    expanded = _expand_permissions(session.get('permissions') or '', session.get('user_category') or 'User')
+    if 'all' in expanded:
+        return True
+    if isinstance(required_perm, (list, tuple, set)):
+        return any(str(p).lower() in expanded for p in required_perm)
+    return str(required_perm).lower() in expanded
+
+PUBLIC_ENDPOINTS = {'login', 'signup', 'forgot_password', 'reset_password', 'set_language', 'health_check', 'pwa_manifest', 'pwa_sw', 'pwa_icon'}
+ADMIN_ENDPOINTS = {'admin_create_user', 'admin_update_user', 'admin_reset_user_password', 'admin_delete_user', 'admin_fy_settings'}
+DEMO_ALLOWED_POST_ENDPOINTS = {'logout', 'sugarcane_report', 'crop_report', 'tractor_entries_pdf'}
+
+@app.route("/set-language/<lang_code>")
+def set_language(lang_code):
+    chosen = (lang_code or 'en').strip().lower()
+    if chosen not in SUPPORTED_LANGUAGES:
+        chosen = 'en'
+    session['lang'] = chosen
+    target = request.args.get('next')
+    if not target and request.referrer:
+        ref = urllib.parse.urlparse(request.referrer)
+        target = ref.path + (f"?{ref.query}" if ref.query else "")
+    resp = redirect(_safe_next_url(target))
+    resp.set_cookie('agri_lang', chosen, max_age=365 * 24 * 3600, samesite='Lax')
+    return resp
+
+ENDPOINT_PERMISSION_MAP = {
+    # Reports
+    'crop_report': 'crop_report',
+    'download_crop_pdf': ('crop_report', 'farmer_dues'),
+    'sugarcane_report': 'sugarcane_report',
+    'download_sugarcane_pdf': 'sugarcane_report',
+    'labour_payment_report': 'labour_payment_report',
+    'expenses_report': 'expenses_report',
+    'daily_tractor_report': 'daily_tractor_report',
+    'download_daily_tractor_pdf': 'daily_tractor_report',
+    'send_whatsapp_tractor': 'daily_tractor_report',
+    'tractor_running_time': 'tractor_running_time',
+    'sugarcane_transport_report': 'sugarcane_transport_report',
+    'profit_loss': 'profit_loss',
+    'download_profit_loss_pdf': 'profit_loss',
+    # Entries
+    'tractor_form': 'tractor_entry',
+    'insert_tractor': 'tractor_entry',
+    'update_tractor': 'tractor_entry',
+    'tractor_daily_form': 'daily_tractor',
+    'insert_tractor_daily': 'daily_tractor',
+    'update_tractor_daily': 'daily_tractor',
+    'tractor_entries_pdf': 'daily_tractor',
+    'threshar_form': 'threshar_entry',
+    'insert_threshar': 'threshar_entry',
+    'seed_form': 'seed_distribution',
+    'insert_seed': 'seed_distribution',
+    'crop_form': 'crop_production',
+    'insert_crop_production': 'crop_production',
+    'fertilizer_purchase_form': 'fertilizer_purchase',
+    'insert_fertilizer_purchase': 'fertilizer_purchase',
+    'initialize_stock': 'fertilizer_purchase',
+    'update_stock_manual': 'fertilizer_purchase',
+    'view_stock': ('fertilizer_purchase', 'fertilizer_usage', 'fertilizer_register'),
+    'get_fertilizer_price': ('fertilizer_purchase', 'fertilizer_usage'),
+    'fertilizer_uses_form': 'fertilizer_usage',
+    'insert_fertilizer_uses': 'fertilizer_usage',
+    'medicine_purchase_form': 'medicine_purchase',
+    'insert_medicine_purchase': 'medicine_purchase',
+    'initialize_medicine_stock_route': 'medicine_purchase',
+    'get_medicine_purchase_details': ('medicine_purchase', 'medicine_usage'),
+    'medicine_uses_form': 'medicine_usage',
+    'insert_medicine_uses': 'medicine_usage',
+    'weedicide_purchase_form': 'weedicide_purchase',
+    'insert_weedicide_purchase': 'weedicide_purchase',
+    'weedicide_uses_form': 'weedicide_usage',
+    'insert_weedicide_uses': 'weedicide_usage',
+    'sold_crop_form': 'sold_crop',
+    'insert_sold_crop': 'sold_crop',
+    'labour_payment_form': 'labour_payment',
+    'insert_labour_payment': 'labour_payment',
+    'expenses_form': 'expenses_entry',
+    'insert_expenses': 'expenses_entry',
+    'sugarcane_form': 'sugarcane_entry',
+    'insert_sugarcane_n': 'sugarcane_entry',
+    'sugarcane_transport_form': 'sugarcane_transport',
+    'insert_sugarcane_transport': 'sugarcane_transport',
+    'diesel_add': 'diesel_purchase',
+    'add_purchase_route': 'diesel_purchase',
+    'diesel_edit': 'diesel_purchase',
+    'diesel_delete': 'diesel_purchase',
+    # Registers & Payments
+    'fertilizer_purchase_list': 'fertilizer_register',
+    'medicine_purchase_list': 'medicine_register',
+    'weedicide_purchase_list': 'weedicide_register',
+    'sugarcane_list': 'sugarcane_register',
+    'diesel_index': 'diesel_register',
+    'uploaded_file': ('diesel_register', 'diesel_purchase'),
+    'farmer_dues': 'farmer_dues',
+    'record_payment': 'payments',
+    'farmer_due_status': 'payments',
+    'delete_farmer_due_payment': 'payments',
+    'delete_farmer_due': 'payments',
+}
+
+def _sync_session_permissions():
+    uid = session.get('user_id')
+    if not isinstance(uid, int):
+        return
+    conn = get_db_connection()
+    if not conn:
+        return
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT user_category, permissions FROM public.user_name WHERE sl_no = %s LIMIT 1", (uid,))
+        row = cur.fetchone()
+        cur.close()
+        if row:
+            cat = _normalize_category(row[0])
+            perms = (row[1] or '').strip()
+            if cat == 'Admin' and not perms:
+                perms = 'all'
+            elif cat == 'Demo':
+                perms = ','.join(ALL_PERMISSION_KEYS)
+            session['user_category'] = cat
+            session['permissions'] = perms
+    except Exception as e:
+        logger.debug(f"Session permission sync skipped: {e}")
+    finally:
+        conn.close()
+
+@app.before_request
+def require_authentication():
+    if request.endpoint in PUBLIC_ENDPOINTS:
+        return None
+    if request.endpoint == 'static' and not request.path.startswith('/static/uploads/'):
+        return None
+    if not session.get('user_id'):
+        if request.path.startswith('/get_') or request.accept_mimetypes.best == 'application/json':
+            return jsonify({'error': 'Authentication required'}), 401
+        next_target = request.full_path.rstrip('?') if request.query_string else request.path
+        return redirect(url_for('login', next=next_target))
+
+    _sync_session_permissions()
+
+    if request.endpoint in ADMIN_ENDPOINTS and not _user_has_permission('all'):
+        flash("Administrator access is required for user management.", "error")
+        return redirect(url_for('home'))
+
+    if is_demo_user():
+        is_mutating_method = request.method in ('POST', 'PUT', 'PATCH', 'DELETE')
+        is_allowed_demo_post = request.endpoint in DEMO_ALLOWED_POST_ENDPOINTS
+        is_edit_get = (
+            request.endpoint == 'diesel_edit'
+            or (request.endpoint in ('tractor_form', 'tractor_daily_form') and request.args.get('edit'))
+        )
+        if (is_mutating_method and not is_allowed_demo_post) or is_edit_get:
+            if request.path.startswith('/get_') or request.accept_mimetypes.best == 'application/json':
+                return jsonify({'error': translate_text('demo_readonly_msg')}), 403
+            flash(translate_text('demo_readonly_msg'), "warning")
+            ref_target = None
+            if request.referrer:
+                ref_parsed = urllib.parse.urlparse(request.referrer)
+                ref_target = ref_parsed.path + (f"?{ref_parsed.query}" if ref_parsed.query else "")
+            if is_edit_get and request.endpoint in ('tractor_form', 'tractor_daily_form'):
+                return redirect(url_for(request.endpoint))
+            if is_edit_get and request.endpoint == 'diesel_edit':
+                return redirect(url_for('diesel_index'))
+            return redirect(_safe_next_url(ref_target or url_for('home')))
+
+    required_perm = ENDPOINT_PERMISSION_MAP.get(request.endpoint)
+    if required_perm and not _user_has_permission(required_perm):
+        if request.path.startswith('/get_') or request.accept_mimetypes.best == 'application/json':
+            return jsonify({'error': 'Permission denied'}), 403
+        label = PERMISSION_LABELS.get(required_perm[0] if isinstance(required_perm, tuple) else required_perm, 'this page')
+        flash(f"Access denied: you do not have permission for '{label}'. Ask an Admin to grant access.", "error")
+        return redirect(url_for('home'))
+
+    return None
+
+@app.after_request
+def inject_demo_readonly_ui(response):
+    try:
+        if not is_demo_user():
+            return response
+        if request.endpoint in PUBLIC_ENDPOINTS or request.endpoint in ('home',):
+            return response
+        ctype = (response.content_type or '').lower()
+        if 'text/html' not in ctype or response.status_code != 200 or response.direct_passthrough:
+            return response
+        html = response.get_data(as_text=True)
+        if 'data-demo-readonly-bar' in html or '</body>' not in html.lower():
+            return response
+        banner_title = translate_text('demo_banner_title', 'View-Only Demo Mode')
+        banner_sub = translate_text('demo_banner_sub', 'You can view all reports, entry forms, and registers. Adding, editing, or deleting records is disabled.')
+        snippet = (
+            '\n<div data-demo-readonly-bar="1" style="background:#EFF6FF;border:1px solid #BFDBFE;color:#1E3A8A;'
+            'padding:10px 16px;font-family:sans-serif;font-size:13px;display:flex;align-items:center;'
+            'justify-content:center;gap:8px;text-align:center;flex-wrap:wrap;">'
+            f'<strong>{banner_title}:</strong> <span>{banner_sub}</span>'
+            '</div>\n'
+            '<script>\n'
+            '(function(){\n'
+            '  var bar=document.querySelector("[data-demo-readonly-bar]");\n'
+            '  if(bar && document.body && document.body.firstChild!==bar){document.body.insertBefore(bar, document.body.firstChild);}\n'
+            '  var allowed=["/crop_report","/sugarcane_report","/tractor_entries_pdf","/logout"];\n'
+            '  document.querySelectorAll("form").forEach(function(f){\n'
+            '    var m=(f.getAttribute("method")||"GET").toUpperCase();\n'
+            '    var a=(f.getAttribute("action")||window.location.pathname).split("?")[0];\n'
+            '    if(m==="POST" && allowed.indexOf(a)===-1){\n'
+            '      f.querySelectorAll("button[type=submit],input[type=submit],button:not([type])").forEach(function(b){\n'
+            '        b.disabled=true;\n'
+            '        b.style.opacity="0.55";\n'
+            '        b.style.cursor="not-allowed";\n'
+            '        b.title="View-Only Demo Mode";\n'
+            '      });\n'
+            '    }\n'
+            '  });\n'
+            '})();\n'
+            '</script>\n'
+        )
+        idx = html.lower().rfind('</body>')
+        if idx != -1:
+            response.set_data(html[:idx] + snippet + html[idx:])
+    except Exception:
+        pass
+    return response
+
+def _render_auth(mode='signin', **kwargs):
+    first_signup = is_first_user_signup()
+    defaults = {
+        'mode': mode,
+        'first_signup': first_signup,
+        'next_url': _safe_next_url(request.values.get('next')),
+        'entered_username': '',
+        'entered_phone': '',
+        'entered_category': 'User',
+        'signup_categories': SIGNUP_CATEGORIES,
+    }
+    defaults.update(kwargs)
+    return render_template("login.html", **defaults)
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    next_url = _safe_next_url(request.values.get('next'))
+    if session.get('user_id'):
+        return redirect(next_url)
+
+    first_signup = is_first_user_signup()
+    raw_mode = (request.args.get('mode') or '').strip().lower()
+    if raw_mode == 'signup' and not first_signup:
+        flash("New user creation is restricted to Administrators only.", "error")
+        mode = 'signin'
+    elif raw_mode in ('signin', 'forgot') or (raw_mode == 'signup' and first_signup):
+        mode = raw_mode
+    elif request.method == "GET" and first_signup:
+        mode = 'signup'
+    else:
+        mode = 'signin'
+
+    if request.method == "POST":
+        if not verify_csrf_token():
+            flash("Session expired or invalid security token. Please try again.", "error")
+            return redirect(url_for('login', next=next_url))
+
+        username = (request.form.get('username') or '').strip()
+        password = request.form.get('password') or ''
+        remember = request.form.get('remember') == 'on'
+
+        if not username or not password:
+            flash("Please enter both username and password.", "error")
+            return _render_auth('signin', next_url=next_url, entered_username=username)
+
+        # 1. Optional environment-configured admin credentials
+        if ADMIN_PASSWORD and username.lower() == ADMIN_USERNAME.lower() and hmac.compare_digest(password, ADMIN_PASSWORD):
+            session.clear()
+            session['user_id'] = 'env-admin'
+            session['username'] = ADMIN_USERNAME
+            session['user_category'] = 'Admin'
+            session['phone'] = ''
+            session['permissions'] = 'all'
+            session.permanent = remember
+            get_csrf_token()
+            flash(f"Welcome back, {ADMIN_USERNAME}!", "success")
+            return redirect(next_url)
+
+        # 2. PostgreSQL public.user_name table
+        conn = get_db_connection()
+        if conn:
+            try:
+                ensure_user_tables(conn)
+                cur = conn.cursor()
+                cur.execute("""SELECT sl_no, user_name, password_u, user_category, phone, permissions
+                               FROM public.user_name
+                               WHERE LOWER(user_name) = LOWER(%s)
+                               ORDER BY sl_no ASC
+                               LIMIT 1""", (username,))
+                user_row = cur.fetchone()
+                if user_row:
+                    ok, needs_upgrade = verify_user_password(user_row[2], password)
+                    if ok:
+                        if needs_upgrade:
+                            try:
+                                cur.execute("UPDATE public.user_name SET password_u = %s WHERE sl_no = %s",
+                                            (hash_user_password(password), user_row[0]))
+                                conn.commit()
+                            except Exception as up_err:
+                                conn.rollback()
+                                logger.warning(f"Password hash upgrade skipped: {up_err}")
+                        cur.close()
+                        user_cat = _normalize_category(user_row[3])
+                        perms = (user_row[5] or DEFAULT_PERMISSIONS_BY_CATEGORY.get(user_cat, 'entries,reports')).strip()
+                        if user_cat == 'Admin' and not perms:
+                            perms = 'all'
+                        phone_val = str(int(user_row[4])) if user_row[4] is not None else ''
+                        session.clear()
+                        session['user_id'] = user_row[0]
+                        session['username'] = user_row[1]
+                        session['user_category'] = user_cat
+                        session['phone'] = phone_val
+                        session['permissions'] = perms
+                        session.permanent = remember
+                        get_csrf_token()
+                        flash(f"Welcome back, {user_row[1]}!", "success")
+                        return redirect(next_url)
+                cur.close()
+            except Exception as e:
+                conn.rollback()
+                logger.error(f"Login error: {e}")
+            finally:
+                conn.close()
+        elif not ADMIN_PASSWORD:
+            flash("Database connection failed. Please check PostgreSQL is running.", "error")
+            return _render_auth('signin', next_url=next_url, entered_username=username)
+
+        flash("Invalid username or password.", "error")
+        return _render_auth('signin', next_url=next_url, entered_username=username)
+
+    return _render_auth(mode, next_url=next_url)
+
+@app.route("/signup", methods=["GET", "POST"])
+def signup():
+    if session.get('user_id'):
+        if _user_has_permission('all'):
+            flash("Create new user accounts from Manage Users in the dashboard.", "warning")
+        return redirect(url_for('home'))
+    if not is_first_user_signup():
+        flash("New user creation is restricted to Administrators only. Ask an Admin to create your account.", "error")
+        return redirect(url_for('login', mode='signin'))
+    if request.method == "GET":
+        return _render_auth('signup')
+
+    if not verify_csrf_token():
+        flash("Session expired or invalid security token. Please try again.", "error")
+        return redirect(url_for('login', mode='signup'))
+
+    username = (request.form.get('user_name') or '').strip()
+    phone_raw = (request.form.get('phone') or '').strip()
+    requested_category = (request.form.get('user_category') or 'User').strip()
+    password = request.form.get('password_u') or ''
+    confirm_password = request.form.get('confirm_password') or ''
+
+    if len(username) < 3 or len(username) > 200 or not re.match(r'^[A-Za-z0-9_.\-@ ]+$', username):
+        flash("Username must be 3-200 characters (letters, numbers, spaces, _, ., -, @).", "error")
+        return _render_auth('signup', entered_username=username, entered_phone=phone_raw,
+                            entered_category=requested_category)
+
+    phone_10 = normalize_phone_10(phone_raw)
+    if not phone_10:
+        flash("Please enter a valid 10-digit mobile number.", "error")
+        return _render_auth('signup', entered_username=username, entered_phone=phone_raw,
+                            entered_category=requested_category)
+
+    if len(password) < 6:
+        flash("Password must be at least 6 characters long.", "error")
+        return _render_auth('signup', entered_username=username, entered_phone=phone_raw,
+                            entered_category=requested_category)
+
+    if password != confirm_password:
+        flash("Passwords do not match.", "error")
+        return _render_auth('signup', entered_username=username, entered_phone=phone_raw,
+                            entered_category=requested_category)
+
+    conn = get_db_connection()
+    if not conn:
+        flash("Database connection failed. Cannot create account.", "error")
+        return _render_auth('signup', entered_username=username, entered_phone=phone_raw,
+                            entered_category=requested_category)
+
+    try:
+        ensure_user_tables(conn)
+        cur = conn.cursor()
+        cur.execute("SELECT sl_no FROM public.user_name WHERE LOWER(user_name) = LOWER(%s) LIMIT 1", (username,))
+        if cur.fetchone():
+            cur.close()
+            flash("This username is already taken. Please choose another or sign in.", "error")
+            return _render_auth('signup', entered_username=username, entered_phone=phone_raw,
+                                entered_category=requested_category)
+
+        cur.execute("""SELECT COUNT(*) FROM public.user_name
+                       WHERE LOWER(TRIM(COALESCE(user_category, ''))) = 'admin'
+                          OR LOWER(TRIM(COALESCE(permissions, ''))) = 'all'""")
+        admin_count = cur.fetchone()[0] or 0
+
+        if admin_count > 0:
+            cur.close()
+            flash("An Administrator account already exists. Only an Admin can create additional users.", "error")
+            return redirect(url_for('login', mode='signin'))
+
+        final_category = 'Admin'
+        final_permissions = 'all'
+
+        pw_hash = hash_user_password(password)
+        cur.execute("""INSERT INTO public.user_name (user_name, password_u, user_category, phone, permissions)
+                       VALUES (%s, %s, %s, %s, %s)
+                       RETURNING sl_no""",
+                    (username, pw_hash, final_category, int(phone_10), final_permissions))
+        new_sl_no = cur.fetchone()[0]
+        conn.commit()
+        cur.close()
+
+        session.clear()
+        session['user_id'] = new_sl_no
+        session['username'] = username
+        session['user_category'] = final_category
+        session['phone'] = phone_10
+        session['permissions'] = final_permissions
+        get_csrf_token()
+        flash(f"✅ Account '{username}' created ({final_category}). Welcome!", "success")
+        return redirect(url_for('home'))
+    except Exception as e:
+        conn.rollback()
+        logger.error(f"Signup error: {e}")
+        flash(f"Error creating account: {str(e)}", "error")
+        return _render_auth('signup', entered_username=username, entered_phone=phone_raw,
+                            entered_category=requested_category)
+    finally:
+        conn.close()
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if session.get('user_id'):
+        return redirect(url_for('home'))
+    if request.method == "GET":
+        return _render_auth('forgot')
+
+    if not verify_csrf_token():
+        flash("Session expired or invalid security token. Please try again.", "error")
+        return redirect(url_for('login', mode='forgot'))
+
+    username = (request.form.get('user_name') or '').strip()
+    phone_raw = (request.form.get('phone') or '').strip()
+    phone_10 = normalize_phone_10(phone_raw)
+    new_password = request.form.get('new_password') or ''
+    confirm_password = request.form.get('confirm_password') or ''
+
+    if not username or not phone_10:
+        flash("Please enter your registered username and 10-digit phone number.", "error")
+        return _render_auth('forgot', entered_username=username, entered_phone=phone_raw)
+
+    if len(new_password) < 6:
+        flash("New password must be at least 6 characters long.", "error")
+        return _render_auth('forgot', entered_username=username, entered_phone=phone_raw)
+
+    if new_password != confirm_password:
+        flash("New passwords do not match.", "error")
+        return _render_auth('forgot', entered_username=username, entered_phone=phone_raw)
+
+    conn = get_db_connection()
+    if not conn:
+        flash("Database connection failed.", "error")
+        return _render_auth('forgot', entered_username=username, entered_phone=phone_raw)
+
+    client_ip = (request.remote_addr or 'unknown')[:64]
+
+    try:
+        ensure_user_tables(conn)
+        cur = conn.cursor()
+
+        # Rate-limit failed recovery attempts (max 5 per 15 minutes per username or IP)
+        cur.execute("""SELECT COUNT(*) FROM public.password_reset_attempts
+                       WHERE attempted_at >= NOW() - INTERVAL '15 minutes'
+                         AND (LOWER(user_name) = LOWER(%s) OR client_ip = %s)""",
+                    (username, client_ip))
+        recent_failures = cur.fetchone()[0] or 0
+        if recent_failures >= 5:
+            cur.close()
+            flash("Too many failed reset attempts. Please wait 15 minutes or ask an Admin to reset your password.", "error")
+            return _render_auth('forgot', entered_username=username, entered_phone=phone_raw)
+
+        cur.execute("""SELECT sl_no, user_name, phone, user_category
+                       FROM public.user_name
+                       WHERE LOWER(user_name) = LOWER(%s)
+                       ORDER BY sl_no ASC LIMIT 1""", (username,))
+        row = cur.fetchone()
+        registered_phone = str(int(row[2])) if (row and row[2] is not None) else ''
+
+        if row and _normalize_category(row[3]) == 'Demo':
+            cur.close()
+            flash("Demo accounts are view-only. Please ask an Admin to reset the password.", "error")
+            return _render_auth('forgot', entered_username=username, entered_phone=phone_raw)
+
+        if not row or not registered_phone or not hmac.compare_digest(registered_phone, phone_10):
+            cur.execute("""INSERT INTO public.password_reset_attempts (user_name, client_ip)
+                           VALUES (%s, %s)""", (username[:200], client_ip))
+            conn.commit()
+            cur.close()
+            flash("Username and registered 10-digit phone number did not match.", "error")
+            return _render_auth('forgot', entered_username=username, entered_phone=phone_raw)
+
+        pw_hash = hash_user_password(new_password)
+        cur.execute("UPDATE public.user_name SET password_u = %s WHERE sl_no = %s", (pw_hash, row[0]))
+        cur.execute("""DELETE FROM public.password_reset_attempts
+                       WHERE LOWER(user_name) = LOWER(%s) OR client_ip = %s""",
+                    (username, client_ip))
+        conn.commit()
+        cur.close()
+
+        flash("✅ Password updated successfully! Please sign in with your new password.", "success")
+        return _render_auth('signin', entered_username=row[1])
+    except Exception as e:
+        conn.rollback()
+        logger.error(f"Forgot password error: {e}")
+        flash(f"Error resetting password: {str(e)}", "error")
+        return _render_auth('forgot', entered_username=username, entered_phone=phone_raw)
+    finally:
+        conn.close()
+
+@app.route("/reset-password", methods=["GET", "POST"])
+def reset_password():
+    return redirect(url_for('login', mode='forgot'))
+
+@app.route("/admin/users/update/<int:sl_no>", methods=["POST"])
+def admin_update_user(sl_no):
+    if not verify_csrf_token():
+        flash("Invalid security token.", "error")
+        return redirect(url_for('home', manage_users='1'))
+
+    user_category = _normalize_category(request.form.get('user_category'))
+
+    if user_category == 'Admin':
+        permissions = 'all'
+    elif user_category == 'Demo':
+        permissions = ','.join(ALL_PERMISSION_KEYS)
+    elif request.form.get('has_perm_items') == '1':
+        selected_items = [p.strip().lower() for p in request.form.getlist('perm_items') if p.strip().lower() in PERMISSION_LABELS]
+        # Preserve catalog order without duplicates
+        seen = set()
+        ordered = []
+        for k in ALL_PERMISSION_KEYS:
+            if k in selected_items and k not in seen:
+                ordered.append(k)
+                seen.add(k)
+        permissions = ','.join(ordered)
+    else:
+        permissions = (request.form.get('permissions') or DEFAULT_PERMISSIONS_BY_CATEGORY.get(user_category, 'entries,reports')).strip()
+
+    conn = get_db_connection()
+    if not conn:
+        flash("Database connection failed.", "error")
+        return redirect(url_for('home', manage_users='1'))
+
+    try:
+        cur = conn.cursor()
+        if user_category != 'Admin' and 'all' not in {p.strip().lower() for p in permissions.split(',')}:
+            cur.execute("""SELECT COUNT(*) FROM public.user_name
+                           WHERE sl_no <> %s
+                             AND (LOWER(TRIM(COALESCE(user_category, ''))) = 'admin'
+                                  OR LOWER(TRIM(COALESCE(permissions, ''))) = 'all')""", (sl_no,))
+            other_admins = cur.fetchone()[0] or 0
+            if other_admins == 0:
+                cur.close()
+                flash("Cannot remove Admin privileges from the last remaining Administrator account.", "error")
+                return redirect(url_for('home', manage_users='1'))
+        cur.execute("UPDATE public.user_name SET user_category = %s, permissions = %s WHERE sl_no = %s",
+                    (user_category, permissions, sl_no))
+        conn.commit()
+        cur.close()
+        flash("✅ User category and permissions updated.", "success")
+    except Exception as e:
+        conn.rollback()
+        flash(f"Error updating user: {str(e)}", "error")
+    finally:
+        conn.close()
+    return redirect(url_for('home', manage_users='1'))
+
+@app.route("/admin/users/reset_password/<int:sl_no>", methods=["POST"])
+def admin_reset_user_password(sl_no):
+    if not verify_csrf_token():
+        flash("Invalid security token.", "error")
+        return redirect(url_for('home', manage_users='1'))
+
+    new_password = request.form.get('new_password') or ''
+    if len(new_password) < 6:
+        flash("New password must be at least 6 characters.", "error")
+        return redirect(url_for('home', manage_users='1'))
+
+    conn = get_db_connection()
+    if not conn:
+        flash("Database connection failed.", "error")
+        return redirect(url_for('home', manage_users='1'))
+
+    try:
+        cur = conn.cursor()
+        cur.execute("UPDATE public.user_name SET password_u = %s WHERE sl_no = %s",
+                    (hash_user_password(new_password), sl_no))
+        conn.commit()
+        cur.close()
+        flash("✅ User password reset successfully.", "success")
+    except Exception as e:
+        conn.rollback()
+        flash(f"Error resetting user password: {str(e)}", "error")
+    finally:
+        conn.close()
+    return redirect(url_for('home', manage_users='1'))
+
+@app.route("/admin/users/create", methods=["POST"])
+def admin_create_user():
+    if not verify_csrf_token():
+        flash("Invalid security token.", "error")
+        return redirect(url_for('home', manage_users='1'))
+
+    username = (request.form.get('user_name') or '').strip()
+    phone_raw = (request.form.get('phone') or '').strip()
+    user_category = _normalize_category(request.form.get('user_category'))
+    password = request.form.get('password_u') or ''
+    confirm_password = request.form.get('confirm_password') or ''
+
+    if len(username) < 3 or len(username) > 200 or not re.match(r'^[A-Za-z0-9_.\-@ ]+$', username):
+        flash("Username must be 3-200 characters (letters, numbers, spaces, _, ., -, @).", "error")
+        return redirect(url_for('home', manage_users='1'))
+
+    phone_10 = normalize_phone_10(phone_raw)
+    if not phone_10:
+        flash("Please enter a valid 10-digit mobile number for the new user.", "error")
+        return redirect(url_for('home', manage_users='1'))
+
+    if len(password) < 6:
+        flash("Initial password must be at least 6 characters long.", "error")
+        return redirect(url_for('home', manage_users='1'))
+
+    if password != confirm_password:
+        flash("Password and Confirm Password do not match.", "error")
+        return redirect(url_for('home', manage_users='1'))
+
+    if user_category == 'Admin':
+        permissions = 'all'
+    elif user_category == 'Demo':
+        permissions = ','.join(ALL_PERMISSION_KEYS)
+    elif request.form.get('has_perm_items') == '1':
+        selected_items = [p.strip().lower() for p in request.form.getlist('perm_items') if p.strip().lower() in PERMISSION_LABELS]
+        seen = set()
+        ordered = []
+        for k in ALL_PERMISSION_KEYS:
+            if k in selected_items and k not in seen:
+                ordered.append(k)
+                seen.add(k)
+        permissions = ','.join(ordered)
+    else:
+        permissions = DEFAULT_PERMISSIONS_BY_CATEGORY.get(user_category, DEFAULT_PERMISSIONS_BY_CATEGORY['User'])
+
+    conn = get_db_connection()
+    if not conn:
+        flash("Database connection failed.", "error")
+        return redirect(url_for('home', manage_users='1'))
+
+    try:
+        ensure_user_tables(conn)
+        cur = conn.cursor()
+        cur.execute("SELECT sl_no FROM public.user_name WHERE LOWER(user_name) = LOWER(%s) LIMIT 1", (username,))
+        if cur.fetchone():
+            cur.close()
+            flash(f"Username '{username}' already exists.", "error")
+            return redirect(url_for('home', manage_users='1'))
+
+        pw_hash = hash_user_password(password)
+        cur.execute("""SELECT column_default FROM information_schema.columns
+                       WHERE table_schema = 'public' AND table_name = 'user_name' AND column_name = 'sl_no'""")
+        sl_default_row = cur.fetchone()
+        has_sl_default = bool(sl_default_row and sl_default_row[0])
+
+        if has_sl_default:
+            cur.execute("""INSERT INTO public.user_name (user_name, password_u, user_category, phone, permissions)
+                           VALUES (%s, %s, %s, %s, %s)""",
+                        (username, pw_hash, user_category, int(phone_10), permissions))
+        else:
+            cur.execute("SELECT COALESCE(MAX(sl_no), 0) + 1 FROM public.user_name")
+            next_sl_no = cur.fetchone()[0]
+            cur.execute("""INSERT INTO public.user_name (sl_no, user_name, password_u, user_category, phone, permissions)
+                           VALUES (%s, %s, %s, %s, %s, %s)""",
+                        (next_sl_no, username, pw_hash, user_category, int(phone_10), permissions))
+        conn.commit()
+        cur.close()
+        flash(f"✅ New user '{username}' created ({user_category}).", "success")
+    except Exception as e:
+        conn.rollback()
+        flash(f"Error creating user: {str(e)}", "error")
+    finally:
+        conn.close()
+    return redirect(url_for('home', manage_users='1'))
+
+@app.route("/admin/users/delete/<int:sl_no>", methods=["POST"])
+def admin_delete_user(sl_no):
+    if not verify_csrf_token():
+        flash("Invalid security token.", "error")
+        return redirect(url_for('home', manage_users='1'))
+
+    if session.get('user_id') == sl_no:
+        flash("You cannot delete your own currently signed-in account.", "error")
+        return redirect(url_for('home', manage_users='1'))
+
+    conn = get_db_connection()
+    if not conn:
+        flash("Database connection failed.", "error")
+        return redirect(url_for('home', manage_users='1'))
+
+    try:
+        cur = conn.cursor()
+        cur.execute("""SELECT user_name, user_category, permissions
+                       FROM public.user_name
+                       WHERE sl_no = %s LIMIT 1""", (sl_no,))
+        row = cur.fetchone()
+        if not row:
+            cur.close()
+            flash("User account not found.", "error")
+            return redirect(url_for('home', manage_users='1'))
+
+        target_name = row[0]
+        target_cat = (row[1] or 'User').strip().lower()
+        target_perms = {p.strip().lower() for p in str(row[2] or '').split(',') if p.strip()}
+        if target_cat == 'admin' or 'all' in target_perms:
+            cur.execute("""SELECT COUNT(*) FROM public.user_name
+                           WHERE sl_no <> %s
+                             AND (LOWER(TRIM(COALESCE(user_category, ''))) = 'admin'
+                                  OR LOWER(TRIM(COALESCE(permissions, ''))) = 'all')""", (sl_no,))
+            other_admins = cur.fetchone()[0] or 0
+            if other_admins == 0:
+                cur.close()
+                flash("Cannot delete the last remaining Administrator account.", "error")
+                return redirect(url_for('home', manage_users='1'))
+
+        cur.execute("DELETE FROM public.user_name WHERE sl_no = %s", (sl_no,))
+        conn.commit()
+        cur.close()
+        flash(f"✅ User '{target_name}' deleted.", "success")
+    except Exception as e:
+        conn.rollback()
+        flash(f"Error deleting user: {str(e)}", "error")
+    finally:
+        conn.close()
+    return redirect(url_for('home', manage_users='1'))
+
+@app.route("/admin/fy-settings", methods=["POST"])
+def admin_fy_settings():
+    if not verify_csrf_token():
+        flash("Invalid security token.", "error")
+        return redirect(url_for('home', fy_settings='1'))
+
+    action = (request.form.get('action') or 'save').strip().lower()
+    conn = get_db_connection()
+    if not conn:
+        flash("Database connection failed.", "error")
+        return redirect(url_for('home', fy_settings='1'))
+
+    try:
+        ensure_fy_settings_table(conn)
+        cur = conn.cursor()
+        actor = session.get('username') or 'Admin'
+
+        if action == 'reset':
+            cur.execute("""UPDATE public.app_fy_settings
+                           SET agri_start_month = 6, agri_start_day = 1,
+                               agri_end_month = 5, agri_end_day = 31, agri_end_next_year = TRUE,
+                               sc_fy_mode = 'harvest_offset',
+                               sc_after_harvest_days = 5,
+                               sc_season_gap_days = 45,
+                               sc_last_harvest_date = NULL,
+                               sc_last_sale_date = NULL,
+                               sc_start_month = 11, sc_start_day = 1,
+                               sc_end_month = 12, sc_end_day = 31, sc_end_next_year = TRUE,
+                               active_fy_mode = 'auto', pinned_agri_year = NULL,
+                               pinned_sc_year = NULL, pinned_sc_cycle = NULL,
+                               auto_apply_fy = TRUE, updated_by = %s, updated_at = CURRENT_TIMESTAMP
+                           WHERE id = 1""", (actor,))
+            conn.commit()
+            cur.close()
+            invalidate_fy_settings_cache()
+            agri_info = fy_summary('agri')
+            sc_info = fy_summary('sugarcane')
+            flash(f"✅ Financial Year reset to default ({agri_info['label']} · Sugarcane: {sc_info['range_label']}).", "success")
+            return redirect(url_for('home', fy_settings='1'))
+
+        def _req_int(name, lo, hi, label, fallback=None):
+            raw = (request.form.get(name) or '').strip()
+            if not raw and fallback is not None:
+                return fallback
+            try:
+                val = int(raw)
+            except Exception:
+                raise ValueError(f"Invalid value for {label}.")
+            if val < lo or val > hi:
+                raise ValueError(f"{label} must be between {lo} and {hi}.")
+            return val
+
+        agri_sm = _req_int('agri_start_month', 1, 12, 'Agriculture Start Month')
+        agri_sd = _req_int('agri_start_day', 1, 31, 'Agriculture Start Day')
+        agri_em = _req_int('agri_end_month', 1, 12, 'Agriculture End Month')
+        agri_ed = _req_int('agri_end_day', 1, 31, 'Agriculture End Day')
+        agri_next = request.form.get('agri_end_next_year') == '1'
+
+        sc_fy_mode = (request.form.get('sc_fy_mode') or 'harvest_offset').strip().lower()
+        if sc_fy_mode not in ('harvest_offset', 'fixed'):
+            sc_fy_mode = 'harvest_offset'
+
+        sc_after_days = _req_int(
+            'sc_after_harvest_days', 0, 90, 'Days After Last Harvest',
+            fallback=SUGARCANE_AFTER_HARVEST_DAYS if sc_fy_mode == 'fixed' else None
+        )
+        sc_gap_days = _req_int(
+            'sc_season_gap_days', 10, 180, 'Season Gap Days',
+            fallback=SUGARCANE_SEASON_GAP_DAYS if sc_fy_mode == 'fixed' else None
+        )
+
+        sc_last_raw = (request.form.get('sc_last_harvest_date') or '').strip()
+        sc_last_date = None
+        if sc_last_raw:
+            sc_last_date = _parse_iso_date(sc_last_raw)
+            if not sc_last_date:
+                raise ValueError("Invalid Last Sugarcane Harvest Date format.")
+
+        sc_sale_raw = (request.form.get('sc_last_sale_date') or '').strip()
+        sc_sale_date = None
+        if sc_sale_raw:
+            sc_sale_date = _parse_iso_date(sc_sale_raw)
+            if not sc_sale_date:
+                raise ValueError("Invalid Last Sugarcane Sale Date format.")
+
+        sc_sm = _req_int('sc_start_month', 1, 12, 'Sugarcane Start Month', fallback=11 if sc_fy_mode == 'harvest_offset' else None)
+        sc_sd = _req_int('sc_start_day', 1, 31, 'Sugarcane Start Day', fallback=1 if sc_fy_mode == 'harvest_offset' else None)
+        sc_em = _req_int('sc_end_month', 1, 12, 'Sugarcane End Month', fallback=12 if sc_fy_mode == 'harvest_offset' else None)
+        sc_ed = _req_int('sc_end_day', 1, 31, 'Sugarcane End Day', fallback=31 if sc_fy_mode == 'harvest_offset' else None)
+        sc_next = request.form.get('sc_end_next_year') == '1'
+
+        if not agri_next and (agri_em, agri_ed) < (agri_sm, agri_sd):
+            raise ValueError("Agriculture End Date cannot be earlier than Start Date in the same year.")
+        if sc_fy_mode == 'fixed' and not sc_next and (sc_em, sc_ed) < (sc_sm, sc_sd):
+            raise ValueError("Sugarcane End Date cannot be earlier than Start Date in the same year.")
+
+        active_mode = (request.form.get('active_fy_mode') or 'auto').strip().lower()
+        if active_mode not in ('auto', 'pinned'):
+            active_mode = 'auto'
+
+        pinned_agri_raw = (request.form.get('pinned_agri_year') or '').strip()
+        pinned_sc_raw = (request.form.get('pinned_sc_year') or '').strip()
+        pinned_agri = int(pinned_agri_raw) if pinned_agri_raw.isdigit() else None
+        parsed_pin_cycle = _parse_fy_cycle_value(pinned_sc_raw)
+        if parsed_pin_cycle:
+            pinned_sc_cycle = pinned_sc_raw
+            pinned_sc = parsed_pin_cycle[0].year
+        elif pinned_sc_raw.isdigit():
+            pinned_sc_cycle = None
+            pinned_sc = int(pinned_sc_raw)
+        else:
+            pinned_sc_cycle = None
+            pinned_sc = None
+        auto_apply = request.form.get('auto_apply_fy') == '1'
+
+        cur.execute("""UPDATE public.app_fy_settings
+                       SET agri_start_month = %s, agri_start_day = %s,
+                           agri_end_month = %s, agri_end_day = %s, agri_end_next_year = %s,
+                           sc_fy_mode = %s, sc_after_harvest_days = %s,
+                           sc_season_gap_days = %s, sc_last_harvest_date = %s,
+                           sc_last_sale_date = %s,
+                           sc_start_month = %s, sc_start_day = %s,
+                           sc_end_month = %s, sc_end_day = %s, sc_end_next_year = %s,
+                           active_fy_mode = %s, pinned_agri_year = %s,
+                           pinned_sc_year = %s, pinned_sc_cycle = %s,
+                           auto_apply_fy = %s, updated_by = %s, updated_at = CURRENT_TIMESTAMP
+                       WHERE id = 1""",
+                    (agri_sm, agri_sd, agri_em, agri_ed, agri_next,
+                     sc_fy_mode, sc_after_days, sc_gap_days, sc_last_date,
+                     sc_sale_date,
+                     sc_sm, sc_sd, sc_em, sc_ed, sc_next,
+                     active_mode, pinned_agri, pinned_sc, pinned_sc_cycle,
+                     auto_apply, actor))
+        conn.commit()
+        cur.close()
+        invalidate_fy_settings_cache()
+        agri_info = fy_summary('agri')
+        sc_info = fy_summary('sugarcane')
+        flash(f"✅ Financial Year updated: Agriculture {agri_info['label']} ({agri_info['range_label']}) · Sugarcane {sc_info['label']}.", "success")
+    except ValueError as ve:
+        conn.rollback()
+        flash(str(ve), "error")
+    except Exception as e:
+        conn.rollback()
+        flash(f"Error saving Financial Year settings: {str(e)}", "error")
+    finally:
+        conn.close()
+    return redirect(url_for('home', fy_settings='1'))
+
+@app.route("/change-password", methods=["POST"])
+def user_reset_own_password():
+    if not verify_csrf_token():
+        flash("Invalid security token.", "error")
+        return redirect(url_for('home'))
+
+    uid = session.get('user_id')
+    if not isinstance(uid, int):
+        flash("Environment admin password cannot be changed here; update ADMIN_PASSWORD in environment settings.", "warning")
+        return redirect(url_for('home'))
+
+    current_password = request.form.get('current_password') or ''
+    new_password = request.form.get('new_password') or ''
+    confirm_password = request.form.get('confirm_password') or ''
+
+    if not current_password or len(new_password) < 6:
+        flash("Enter your current password and a new password of at least 6 characters.", "error")
+        return redirect(url_for('home'))
+
+    if new_password != confirm_password:
+        flash("New password and confirmation do not match.", "error")
+        return redirect(url_for('home'))
+
+    conn = get_db_connection()
+    if not conn:
+        flash("Database connection failed.", "error")
+        return redirect(url_for('home'))
+
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT password_u FROM public.user_name WHERE sl_no = %s LIMIT 1", (uid,))
+        row = cur.fetchone()
+        if not row:
+            cur.close()
+            flash("User account not found.", "error")
+            return redirect(url_for('home'))
+        ok, _ = verify_user_password(row[0], current_password)
+        if not ok:
+            cur.close()
+            flash("Current password is incorrect.", "error")
+            return redirect(url_for('home'))
+
+        cur.execute("UPDATE public.user_name SET password_u = %s WHERE sl_no = %s",
+                    (hash_user_password(new_password), uid))
+        conn.commit()
+        cur.close()
+        flash("✅ Your password has been reset successfully.", "success")
+    except Exception as e:
+        conn.rollback()
+        flash(f"Error resetting password: {str(e)}", "error")
+    finally:
+        conn.close()
+    return redirect(url_for('home'))
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    if not verify_csrf_token():
+        flash("Invalid logout request.", "error")
+        return redirect(url_for('home'))
+    session.clear()
+    flash("You have been signed out.", "success")
+    return redirect(url_for('login'))
+
+# ================================================
 # HOME + STOCK
 # ================================================
 @app.route("/")
@@ -746,7 +2755,35 @@ def build_pdf_header():
 def home():
     farmers = get_farmers_from_database()
     stock = get_fertilizer_stock()
-    return render_template("home.html", farmers=farmers, stock=stock)
+    users_list = []
+    if _user_has_permission('all'):
+        conn = get_db_connection()
+        if conn:
+            try:
+                ensure_user_tables(conn)
+                cur = conn.cursor()
+                cur.execute("""SELECT sl_no, user_name, user_category, phone, permissions
+                               FROM public.user_name
+                               ORDER BY sl_no ASC""")
+                for r in cur.fetchall():
+                    safe_cat = _normalize_category(r[2])
+                    raw_perms = r[4] or ''
+                    expanded_set = _expand_permissions(raw_perms, safe_cat)
+                    users_list.append({
+                        'sl_no': r[0],
+                        'user_name': r[1],
+                        'user_category': safe_cat,
+                        'phone': str(int(r[3])) if r[3] is not None else '',
+                        'permissions': raw_perms,
+                        'expanded_perms': sorted(k for k in expanded_set if k in PERMISSION_LABELS),
+                    })
+                cur.close()
+            except Exception as e:
+                logger.error(f"Load users error: {e}")
+            finally:
+                conn.close()
+    return render_template("home.html", farmers=farmers, stock=stock, users_list=users_list,
+                           all_categories=ALL_CATEGORIES)
 
 @app.route("/stock")
 def view_stock():
@@ -904,8 +2941,23 @@ def get_fertilizer_price():
 # ================================================
 # FERTILIZER PURCHASE
 # ================================================
+def ensure_fertilizer_purchase_columns(conn):
+    cur = conn.cursor()
+    cur.execute("ALTER TABLE public.fertilizer_purchase ADD COLUMN IF NOT EXISTS entered_by VARCHAR(100)")
+    cur.execute("ALTER TABLE public.fertilizer_purchase ADD COLUMN IF NOT EXISTS entered_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP")
+    conn.commit()
+    cur.close()
+
 @app.route("/fertilizer_purchase_form")
 def fertilizer_purchase_form():
+    conn = get_db_connection()
+    if conn:
+        try:
+            ensure_fertilizer_purchase_columns(conn)
+        except Exception as e:
+            logger.warning(f"ensure_fertilizer_purchase_columns skipped: {e}")
+        finally:
+            conn.close()
     return render_template("fertilizer_purchase_form.html")
 
 @app.route("/fertilizer_purchase_list")
@@ -915,8 +2967,11 @@ def fertilizer_purchase_list():
         flash("Database connection failed", "error")
         return redirect(url_for('home'))
     try:
+        ensure_fertilizer_purchase_columns(conn)
         cur = conn.cursor()
-        cur.execute("""SELECT sl_no, i_date, permit_no, product_name, qty, rate, unit, amount, bill_path, farmer_name
+        cur.execute("""SELECT sl_no, i_date, permit_no, product_name, qty, rate, unit, amount, bill_path, farmer_name,
+                              COALESCE(entered_by, ''),
+                              COALESCE(TO_CHAR(entered_at, 'YYYY-MM-DD HH24:MI'), '')
                        FROM fertilizer_purchase ORDER BY i_date DESC, sl_no DESC""")
         purchases = cur.fetchall()
         cur.close(); conn.close()
@@ -927,30 +2982,53 @@ def fertilizer_purchase_list():
 
 @app.route("/insert/fertilizer_purchase", methods=["POST"])
 def insert_fertilizer_purchase():
+    if not verify_csrf_token():
+        flash("Session expired or invalid security token. Please try again.", "error")
+        return redirect(url_for('fertilizer_purchase_form'))
+
     conn = get_db_connection()
     if not conn:
         flash("Database connection failed", "error")
         return redirect(url_for('fertilizer_purchase_form'))
+    ensure_fertilizer_purchase_columns(conn)
     cur = conn.cursor()
+    saved_file_path = None
     try:
-        i_date = request.form.get('i_date', '')
-        permit_no = request.form.get('permit_no', '')
+        i_date = request.form.get('i_date', '').strip()
+        permit_no = request.form.get('permit_no', '').strip()
         farmer_name = request.form.get('farmer_name', '').strip()
-        
+        entered_by = ((session.get('username') or '').strip() or 'Unknown')[:100]
+
         if not i_date or not permit_no or not farmer_name:
             flash('Date, permit number, and farmer name are required', 'error')
             return redirect(url_for('fertilizer_purchase_form'))
-            
-        bill_path = None
-        if 'bill_file' in request.files:
-            file = request.files['bill_file']
-            if file and file.filename != '' and allowed_file(file.filename):
-                timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-                filename = secure_filename(file.filename)
-                name, ext = os.path.splitext(filename)
-                unique_filename = f"{name}_{timestamp}{ext}"
-                file.save(os.path.join(UPLOAD_FOLDER, unique_filename))
-                bill_path = f"/static/uploads/bills/{unique_filename}"
+
+        file = request.files.get('bill_file')
+        if not file or not file.filename or file.filename.strip() == '':
+            flash('Bill/Photo upload is required. Please upload a file or capture one with the Camera.', 'error')
+            return redirect(url_for('fertilizer_purchase_form'))
+
+        if not allowed_file(file.filename):
+            flash('Invalid Bill/Photo file type. Allowed formats: PDF, JPG, JPEG, PNG.', 'error')
+            return redirect(url_for('fertilizer_purchase_form'))
+
+        file.stream.seek(0, os.SEEK_END)
+        file_size = file.stream.tell()
+        file.stream.seek(0)
+        if file_size <= 0 or file_size > 5 * 1024 * 1024:
+            flash('Bill/Photo file must be non-empty and under 5 MB.', 'error')
+            return redirect(url_for('fertilizer_purchase_form'))
+
+        os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        filename = secure_filename(file.filename) or 'bill.jpg'
+        name, ext = os.path.splitext(filename)
+        unique_filename = f"{name}_{timestamp}_{secrets.token_hex(4)}{ext.lower()}"
+        saved_file_path = os.path.join(UPLOAD_FOLDER, unique_filename)
+        file.save(saved_file_path)
+        bill_path = f"/static/uploads/bills/{unique_filename}"
+
+        inserted_count = 0
         for key in request.form.keys():
             if key.startswith('product_name_'):
                 num = key.split('_')[-1]
@@ -960,13 +3038,27 @@ def insert_fertilizer_purchase():
                 unit = request.form.get(f'unit_{num}', 'KG').strip()
                 if product_name and qty and rate:
                     cur.execute("""INSERT INTO fertilizer_purchase
-                                   (i_date, permit_no, farmer_name, product_name, qty, rate, unit, bill_path)
-                                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
-                                (i_date, permit_no, farmer_name, product_name, float(qty), float(rate), unit, bill_path))
+                                   (i_date, permit_no, farmer_name, product_name, qty, rate, unit, bill_path, entered_by, entered_at)
+                                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)""",
+                                (i_date, permit_no, farmer_name, product_name, float(qty), float(rate), unit, bill_path, entered_by))
+                    inserted_count += 1
+
+        if inserted_count == 0:
+            conn.rollback()
+            if saved_file_path and os.path.exists(saved_file_path):
+                os.remove(saved_file_path)
+            flash('Please fill at least one complete product entry.', 'error')
+            return redirect(url_for('fertilizer_purchase_form'))
+
         conn.commit()
         flash('✅ Fertilizer purchase record(s) saved successfully!', 'success')
     except Exception as e:
         conn.rollback()
+        if saved_file_path and os.path.exists(saved_file_path):
+            try:
+                os.remove(saved_file_path)
+            except OSError:
+                pass
         flash(f'Error: {str(e)}', 'error')
     finally:
         cur.close(); conn.close()
@@ -1021,8 +3113,23 @@ def insert_fertilizer_uses():
 # ================================================
 # MEDICINE
 # ================================================
+def ensure_medicine_purchase_columns(conn):
+    cur = conn.cursor()
+    cur.execute("ALTER TABLE public.medicine_purchase ADD COLUMN IF NOT EXISTS entered_by VARCHAR(100)")
+    cur.execute("ALTER TABLE public.medicine_purchase ADD COLUMN IF NOT EXISTS entered_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP")
+    conn.commit()
+    cur.close()
+
 @app.route("/medicine_purchase_form")
 def medicine_purchase_form():
+    conn = get_db_connection()
+    if conn:
+        try:
+            ensure_medicine_purchase_columns(conn)
+        except Exception as e:
+            logger.warning(f"ensure_medicine_purchase_columns skipped: {e}")
+        finally:
+            conn.close()
     return render_template("medicine_purchase_form.html")
 
 @app.route("/medicine_purchase_list")
@@ -1032,9 +3139,12 @@ def medicine_purchase_list():
         flash("Database connection failed", "error")
         return redirect(url_for('home'))
     try:
+        ensure_medicine_purchase_columns(conn)
         cur = conn.cursor()
         cur.execute("""SELECT sl_no, p_date, m_name, qty, unit_qty, unit,
-                              (qty * unit_qty) as total_qty, price, amount, bill_path, medi_use_for
+                              (qty * unit_qty) as total_qty, price, amount, bill_path, medi_use_for,
+                              COALESCE(entered_by, ''),
+                              COALESCE(TO_CHAR(entered_at, 'YYYY-MM-DD HH24:MI'), '')
                        FROM medicine_purchase ORDER BY p_date DESC, sl_no DESC""")
         purchases = cur.fetchall()
         cur.close(); conn.close()
@@ -1045,26 +3155,50 @@ def medicine_purchase_list():
 
 @app.route("/insert/medicine_purchase", methods=["POST"])
 def insert_medicine_purchase():
+    if not verify_csrf_token():
+        flash("Session expired or invalid security token. Please try again.", "error")
+        return redirect(url_for('medicine_purchase_form'))
+
     conn = get_db_connection()
     if not conn:
         flash("Database connection failed", "error")
         return redirect(url_for('medicine_purchase_form'))
+    ensure_medicine_purchase_columns(conn)
     cur = conn.cursor()
+    saved_file_path = None
     try:
-        p_date = request.form.get('p_date', '')
+        p_date = request.form.get('p_date', '').strip()
+        entered_by = ((session.get('username') or '').strip() or 'Unknown')[:100]
         if not p_date:
             flash('Date is required', 'error')
             return redirect(url_for('medicine_purchase_form'))
-        bill_path = None
-        if 'bill_file' in request.files:
-            file = request.files['bill_file']
-            if file and file.filename != '' and allowed_file(file.filename):
-                timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-                filename = secure_filename(file.filename)
-                name, ext = os.path.splitext(filename)
-                unique_filename = f"{name}_{timestamp}{ext}"
-                file.save(os.path.join(UPLOAD_FOLDER, unique_filename))
-                bill_path = f"/static/uploads/bills/{unique_filename}"
+
+        file = request.files.get('bill_file')
+        if not file or not file.filename or file.filename.strip() == '':
+            flash('Bill/Photo upload is required. Please upload a file or capture one with the Camera.', 'error')
+            return redirect(url_for('medicine_purchase_form'))
+
+        if not allowed_file(file.filename):
+            flash('Invalid Bill/Photo file type. Allowed formats: PDF, JPG, JPEG, PNG.', 'error')
+            return redirect(url_for('medicine_purchase_form'))
+
+        file.stream.seek(0, os.SEEK_END)
+        file_size = file.stream.tell()
+        file.stream.seek(0)
+        if file_size <= 0 or file_size > 5 * 1024 * 1024:
+            flash('Bill/Photo file must be non-empty and under 5 MB.', 'error')
+            return redirect(url_for('medicine_purchase_form'))
+
+        os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        filename = secure_filename(file.filename) or 'bill.jpg'
+        name, ext = os.path.splitext(filename)
+        unique_filename = f"{name}_{timestamp}_{secrets.token_hex(4)}{ext.lower()}"
+        saved_file_path = os.path.join(UPLOAD_FOLDER, unique_filename)
+        file.save(saved_file_path)
+        bill_path = f"/static/uploads/bills/{unique_filename}"
+
+        inserted_count = 0
         for key in request.form.keys():
             if key.startswith('m_name_'):
                 num = key.split('_')[-1]
@@ -1076,13 +3210,27 @@ def insert_medicine_purchase():
                 medi_use_for = request.form.get(f'medi_use_for_{num}', '').strip()
                 if m_name and qty and unit_qty and price:
                     cur.execute("""INSERT INTO medicine_purchase
-                                   (p_date, m_name, qty, unit_qty, unit, price, bill_path, medi_use_for)
-                                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
-                                (p_date, m_name, float(qty), float(unit_qty), unit, float(price), bill_path, medi_use_for or None))
+                                   (p_date, m_name, qty, unit_qty, unit, price, bill_path, medi_use_for, entered_by, entered_at)
+                                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)""",
+                                (p_date, m_name, float(qty), float(unit_qty), unit, float(price), bill_path, medi_use_for or None, entered_by))
+                    inserted_count += 1
+
+        if inserted_count == 0:
+            conn.rollback()
+            if saved_file_path and os.path.exists(saved_file_path):
+                os.remove(saved_file_path)
+            flash('Please fill at least one complete medicine entry.', 'error')
+            return redirect(url_for('medicine_purchase_form'))
+
         conn.commit()
         flash('✅ Medicine purchase record(s) saved successfully!', 'success')
     except Exception as e:
         conn.rollback()
+        if saved_file_path and os.path.exists(saved_file_path):
+            try:
+                os.remove(saved_file_path)
+            except OSError:
+                pass
         flash(f'Error: {str(e)}', 'error')
     finally:
         cur.close(); conn.close()
@@ -1220,8 +3368,23 @@ def get_medicine_purchase_details():
 # ================================================
 # WEEDICIDE
 # ================================================
+def ensure_weedicide_purchase_columns(conn):
+    cur = conn.cursor()
+    cur.execute("ALTER TABLE public.weedicide_purchase ADD COLUMN IF NOT EXISTS entered_by VARCHAR(100)")
+    cur.execute("ALTER TABLE public.weedicide_purchase ADD COLUMN IF NOT EXISTS entered_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP")
+    conn.commit()
+    cur.close()
+
 @app.route("/weedicide_purchase_form")
 def weedicide_purchase_form():
+    conn = get_db_connection()
+    if conn:
+        try:
+            ensure_weedicide_purchase_columns(conn)
+        except Exception as e:
+            logger.warning(f"ensure_weedicide_purchase_columns skipped: {e}")
+        finally:
+            conn.close()
     return render_template("weedicide_purchase_form.html")
 
 @app.route("/weedicide_purchase_list")
@@ -1231,9 +3394,12 @@ def weedicide_purchase_list():
         flash("Database connection failed", "error")
         return redirect(url_for('home'))
     try:
+        ensure_weedicide_purchase_columns(conn)
         cur = conn.cursor()
         cur.execute("""SELECT sl_no, p_date, m_name, qty, unit_qty, unit,
-                              (qty * unit_qty) as total_qty, price, amount, bill_path
+                              (qty * unit_qty) as total_qty, price, amount, bill_path,
+                              COALESCE(entered_by, ''),
+                              COALESCE(TO_CHAR(entered_at, 'YYYY-MM-DD HH24:MI'), '')
                        FROM weedicide_purchase ORDER BY p_date DESC, sl_no DESC""")
         purchases = cur.fetchall()
         cur.close(); conn.close()
@@ -1244,26 +3410,50 @@ def weedicide_purchase_list():
 
 @app.route("/insert/weedicide_purchase", methods=["POST"])
 def insert_weedicide_purchase():
+    if not verify_csrf_token():
+        flash("Session expired or invalid security token. Please try again.", "error")
+        return redirect(url_for('weedicide_purchase_form'))
+
     conn = get_db_connection()
     if not conn:
         flash("Database connection failed", "error")
         return redirect(url_for('weedicide_purchase_form'))
+    ensure_weedicide_purchase_columns(conn)
     cur = conn.cursor()
+    saved_file_path = None
     try:
-        p_date = request.form.get('p_date', '')
+        p_date = request.form.get('p_date', '').strip()
+        entered_by = ((session.get('username') or '').strip() or 'Unknown')[:100]
         if not p_date:
             flash('Date is required', 'error')
             return redirect(url_for('weedicide_purchase_form'))
-        bill_path = None
-        if 'bill_file' in request.files:
-            file = request.files['bill_file']
-            if file and file.filename != '' and allowed_file(file.filename):
-                timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-                filename = secure_filename(file.filename)
-                name, ext = os.path.splitext(filename)
-                unique_filename = f"{name}_{timestamp}{ext}"
-                file.save(os.path.join(UPLOAD_FOLDER, unique_filename))
-                bill_path = f"/static/uploads/bills/{unique_filename}"
+
+        file = request.files.get('bill_file')
+        if not file or not file.filename or file.filename.strip() == '':
+            flash('Bill/Photo upload is required. Please upload a file or capture one with the Camera.', 'error')
+            return redirect(url_for('weedicide_purchase_form'))
+
+        if not allowed_file(file.filename):
+            flash('Invalid Bill/Photo file type. Allowed formats: PDF, JPG, JPEG, PNG.', 'error')
+            return redirect(url_for('weedicide_purchase_form'))
+
+        file.stream.seek(0, os.SEEK_END)
+        file_size = file.stream.tell()
+        file.stream.seek(0)
+        if file_size <= 0 or file_size > 5 * 1024 * 1024:
+            flash('Bill/Photo file must be non-empty and under 5 MB.', 'error')
+            return redirect(url_for('weedicide_purchase_form'))
+
+        os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        filename = secure_filename(file.filename) or 'bill.jpg'
+        name, ext = os.path.splitext(filename)
+        unique_filename = f"{name}_{timestamp}_{secrets.token_hex(4)}{ext.lower()}"
+        saved_file_path = os.path.join(UPLOAD_FOLDER, unique_filename)
+        file.save(saved_file_path)
+        bill_path = f"/static/uploads/bills/{unique_filename}"
+
+        inserted_count = 0
         for key in request.form.keys():
             if key.startswith('m_name_'):
                 num = key.split('_')[-1]
@@ -1274,13 +3464,27 @@ def insert_weedicide_purchase():
                 price = request.form.get(f'price_{num}', '').strip()
                 if m_name and qty and unit_qty and price:
                     cur.execute("""INSERT INTO weedicide_purchase
-                                   (p_date, m_name, qty, unit_qty, unit, price, bill_path)
-                                   VALUES (%s, %s, %s, %s, %s, %s, %s)""",
-                                (p_date, m_name, float(qty), float(unit_qty), unit, float(price), bill_path))
+                                   (p_date, m_name, qty, unit_qty, unit, price, bill_path, entered_by, entered_at)
+                                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)""",
+                                (p_date, m_name, float(qty), float(unit_qty), unit, float(price), bill_path, entered_by))
+                    inserted_count += 1
+
+        if inserted_count == 0:
+            conn.rollback()
+            if saved_file_path and os.path.exists(saved_file_path):
+                os.remove(saved_file_path)
+            flash('Please fill at least one complete weedicide entry.', 'error')
+            return redirect(url_for('weedicide_purchase_form'))
+
         conn.commit()
         flash('✅ Weedicide purchase record(s) saved successfully!', 'success')
     except Exception as e:
         conn.rollback()
+        if saved_file_path and os.path.exists(saved_file_path):
+            try:
+                os.remove(saved_file_path)
+            except OSError:
+                pass
         flash(f'Error: {str(e)}', 'error')
     finally:
         cur.close(); conn.close()
@@ -1336,8 +3540,23 @@ def insert_weedicide_uses():
 # ================================================
 # SUGARCANE
 # ================================================
+def ensure_sugarcane_n_columns(conn):
+    cur = conn.cursor()
+    cur.execute("ALTER TABLE public.sugarcane_n ADD COLUMN IF NOT EXISTS entered_by VARCHAR(100)")
+    cur.execute("ALTER TABLE public.sugarcane_n ADD COLUMN IF NOT EXISTS entered_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP")
+    conn.commit()
+    cur.close()
+
 @app.route("/sugarcane_form")
 def sugarcane_form():
+    conn = get_db_connection()
+    if conn:
+        try:
+            ensure_sugarcane_n_columns(conn)
+        except Exception as e:
+            logger.warning(f"ensure_sugarcane_n_columns skipped: {e}")
+        finally:
+            conn.close()
     return render_template("sugarcane_form.html", names=get_batayidars())
 
 @app.route("/sugarcane_list")
@@ -1347,10 +3566,11 @@ def sugarcane_list():
         flash("Database connection failed", "error")
         return redirect(url_for('home'))
     try:
+        ensure_sugarcane_n_columns(conn)
         cur = conn.cursor()
         cur.execute("""SELECT sl_no, s_date, slipno, vehicle, contractor, net_wet, rate, amount,
                               transport_charge, t_amount, harvesting_charge, h_amount, net_amount,
-                              name_batayidar, reasion, receipt
+                              name_batayidar, reasion, receipt, COALESCE(entered_by, ''), entered_at
                        FROM sugarcane_n ORDER BY s_date DESC, sl_no DESC""")
         entries = cur.fetchall()
         cur.close(); conn.close()
@@ -1361,56 +3581,127 @@ def sugarcane_list():
 
 @app.route("/insert/sugarcane_n", methods=["POST"])
 def insert_sugarcane_n():
+    if not verify_csrf_token():
+        flash("Session expired or invalid security token. Please try again.", "error")
+        return redirect(url_for('sugarcane_form'))
+
     conn = get_db_connection()
     if not conn:
         flash("Database connection failed", "error")
         return redirect(url_for('sugarcane_form'))
+    ensure_sugarcane_n_columns(conn)
     cur = conn.cursor()
+    saved_file_path = None
     try:
-        receipt_path = None
-        if 'receipt_file' in request.files:
-            file = request.files['receipt_file']
-            if file and file.filename != '' and allowed_file(file.filename):
-                timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-                filename = secure_filename(file.filename)
-                name, ext = os.path.splitext(filename)
-                unique_filename = f"{name}_{timestamp}{ext}"
-                file.save(os.path.join(UPLOAD_FOLDER, unique_filename))
-                receipt_path = f"/static/uploads/bills/{unique_filename}"
+        s_date = request.form.get('s_date', '').strip()
+        slipno = request.form.get('slipno', '').strip()
+        vehicle = request.form.get('vehicle', '').strip()
+        contractor = request.form.get('contractor', '').strip()
+        net_wet = request.form.get('net_wet', '').strip()
+        rate = request.form.get('rate', '').strip()
+        transport_charge = request.form.get('transport_charge', '').strip()
+        harvesting_charge = request.form.get('harvesting_charge', '').strip()
+        name_batayidar = request.form.get('name_batayidar', '').strip()
+        reasion = request.form.get('reasion', '').strip()
+        entered_by = ((session.get('username') or '').strip() or 'Unknown')[:100]
+
+        if not (s_date and slipno and vehicle and contractor and net_wet and rate and transport_charge and harvesting_charge and name_batayidar):
+            flash('Please fill all required sugarcane harvest fields.', 'error')
+            return redirect(url_for('sugarcane_form'))
+
+        file = request.files.get('receipt_file')
+        if not file or not file.filename or file.filename.strip() == '':
+            flash('Receipt / Bill upload is required. Please upload a file or capture one with the Camera.', 'error')
+            return redirect(url_for('sugarcane_form'))
+
+        if not allowed_file(file.filename):
+            flash('Invalid Receipt / Bill file type. Allowed formats: PDF, JPG, JPEG, PNG.', 'error')
+            return redirect(url_for('sugarcane_form'))
+
+        file.stream.seek(0, os.SEEK_END)
+        file_size = file.stream.tell()
+        file.stream.seek(0)
+        if file_size <= 0 or file_size > 5 * 1024 * 1024:
+            flash('Receipt / Bill file must be non-empty and under 5 MB.', 'error')
+            return redirect(url_for('sugarcane_form'))
+
+        os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        filename = secure_filename(file.filename) or 'receipt.jpg'
+        name, ext = os.path.splitext(filename)
+        unique_filename = f"{name}_{timestamp}_{secrets.token_hex(4)}{ext.lower()}"
+        saved_file_path = os.path.join(UPLOAD_FOLDER, unique_filename)
+        file.save(saved_file_path)
+        receipt_path = f"/static/uploads/bills/{unique_filename}"
+
         cur.execute("""INSERT INTO sugarcane_n
                        (s_date, slipno, vehicle, contractor, net_wet, rate,
-                        transport_charge, harvesting_charge, name_batayidar, reasion, receipt)
-                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-                    (request.form['s_date'], request.form['slipno'],
-                     request.form['vehicle'], request.form['contractor'],
-                     request.form['net_wet'], request.form['rate'],
-                     request.form['transport_charge'], request.form['harvesting_charge'],
-                     request.form['name_batayidar'], request.form.get('reasion', ''), receipt_path))
+                        transport_charge, harvesting_charge, name_batayidar, reasion, receipt, entered_by, entered_at)
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,CURRENT_TIMESTAMP)""",
+                    (s_date, slipno, vehicle, contractor, net_wet, rate,
+                     transport_charge, harvesting_charge, name_batayidar, reasion, receipt_path, entered_by))
         conn.commit()
+        invalidate_fy_settings_cache()
         flash('✅ Sugarcane record saved successfully!', 'success')
     except Exception as e:
         conn.rollback()
+        if saved_file_path and os.path.exists(saved_file_path):
+            try:
+                os.remove(saved_file_path)
+            except OSError:
+                pass
         flash(f'Error: {str(e)}', 'error')
     finally:
         cur.close(); conn.close()
     return redirect(url_for('sugarcane_form'))
 
+def ensure_sugarcane_transport_columns(conn):
+    cur = conn.cursor()
+    cur.execute("ALTER TABLE public.sugarcane_transport ADD COLUMN IF NOT EXISTS entered_by VARCHAR(100)")
+    cur.execute("ALTER TABLE public.sugarcane_transport ADD COLUMN IF NOT EXISTS entered_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP")
+    conn.commit()
+    cur.close()
+
 @app.route("/sugarcane_transport_form")
 def sugarcane_transport_form():
+    conn = get_db_connection()
+    if conn:
+        try:
+            ensure_sugarcane_transport_columns(conn)
+        except Exception as e:
+            logger.warning(f"ensure_sugarcane_transport_columns skipped: {e}")
+        finally:
+            conn.close()
     return render_template("sugarcane_transport_form.html")
 
 @app.route("/insert/sugarcane_transport", methods=["POST"])
 def insert_sugarcane_transport():
+    if not verify_csrf_token():
+        flash("Session expired or invalid security token. Please try again.", "error")
+        return redirect(url_for('sugarcane_transport_form'))
+
     conn = get_db_connection()
     if not conn:
         flash("Database connection failed", "error")
         return redirect(url_for('sugarcane_transport_form'))
+    ensure_sugarcane_transport_columns(conn)
     cur = conn.cursor()
     try:
-        cur.execute("INSERT INTO sugarcane_transport (i_date, slip_no, i_name, wet, transport_charge) VALUES (%s,%s,%s,%s,%s)",
-                    (request.form['i_date'], request.form['slip_no'],
-                     request.form['i_name'], request.form['wet'],
-                     request.form['transport_charge']))
+        i_date = request.form.get('i_date', '').strip()
+        slip_no = request.form.get('slip_no', '').strip()
+        i_name = request.form.get('i_name', '').strip()
+        wet = request.form.get('wet', '').strip()
+        transport_charge = request.form.get('transport_charge', '').strip()
+        entered_by = ((session.get('username') or '').strip() or 'Unknown')[:100]
+
+        if not (i_date and slip_no and i_name and wet and transport_charge):
+            flash('Please fill all required sugarcane transport fields.', 'error')
+            return redirect(url_for('sugarcane_transport_form'))
+
+        cur.execute("""INSERT INTO sugarcane_transport
+                       (i_date, slip_no, i_name, wet, transport_charge, entered_by, entered_at)
+                       VALUES (%s,%s,%s,%s,%s,%s,CURRENT_TIMESTAMP)""",
+                    (i_date, slip_no, i_name, wet, transport_charge, entered_by))
         conn.commit()
         flash('✅ Transport record saved successfully!', 'success')
     except Exception as e:
@@ -1430,12 +3721,18 @@ def sugarcane_report():
         flash("Database connection failed", "error")
         return render_template("sugarcane.html", farmers=[], selected_farmer=None)
     try:
+        ensure_sugarcane_n_columns(conn)
         cur = conn.cursor()
-        selected_farmer = request.form.get('farmer', '')
-        from_date = request.form.get('from_date', '').strip()
-        to_date = request.form.get('to_date', '').strip()
-        selected_fy = request.form.get('fy', '').strip()
-        from_date, to_date = resolve_fy_dates('sugarcane', from_date, to_date, selected_fy)
+        is_post_submit = request.method == 'POST'
+        raw_src = request.form if is_post_submit else request.args
+        selected_farmer = raw_src.get('farmer', '')
+        from_date = raw_src.get('from_date', '').strip()
+        to_date = raw_src.get('to_date', '').strip()
+        selected_fy = raw_src.get('fy', '').strip()
+        allow_auto = not (is_post_submit and ('from_date' in request.form or 'to_date' in request.form or 'fy' in request.form))
+        if not is_post_submit and ('fy' in request.args or 'from_date' in request.args or 'to_date' in request.args):
+            allow_auto = False
+        from_date, to_date, selected_fy = resolve_fy_state('sugarcane', from_date, to_date, selected_fy, allow_auto=allow_auto)
 
         cur.execute("SELECT DISTINCT name_batayidar FROM sugarcane_n ORDER BY name_batayidar")
         farmers = [row[0] for row in cur.fetchall()]
@@ -1457,7 +3754,8 @@ def sugarcane_report():
                 sc_params.append(to_date)
 
             cur.execute(f"""SELECT s_date, slipno, vehicle, contractor, net_wet, rate, amount,
-                                  transport_charge, t_amount, harvesting_charge, h_amount, net_amount
+                                  transport_charge, t_amount, harvesting_charge, h_amount, net_amount,
+                                  COALESCE(entered_by, ''), entered_at
                            FROM sugarcane_n {sc_where}
                            ORDER BY s_date DESC, sl_no DESC""", tuple(sc_params))
             sugarcane_transactions = cur.fetchall()
@@ -1548,6 +3846,7 @@ def download_sugarcane_pdf():
         if not conn:
             flash("Database connection failed", "error")
             return redirect(url_for('sugarcane_report'))
+        ensure_sugarcane_n_columns(conn)
         cur = conn.cursor()
 
         sc_where = "WHERE name_batayidar = %s"
@@ -1560,7 +3859,8 @@ def download_sugarcane_pdf():
             sc_params.append(to_date)
 
         cur.execute(f"""SELECT s_date, slipno, vehicle, contractor, net_wet, rate, amount,
-                              transport_charge, t_amount, harvesting_charge, h_amount, net_amount
+                              transport_charge, t_amount, harvesting_charge, h_amount, net_amount,
+                              COALESCE(entered_by, ''), entered_at
                        FROM sugarcane_n {sc_where}
                        ORDER BY s_date DESC, sl_no DESC""", tuple(sc_params))
         sugarcane_rows = cur.fetchall()
@@ -1623,6 +3923,7 @@ def download_sugarcane_pdf():
             <td class="num">Rs. {_n(r[6])}</td><td class="num">{_n(r[7])}</td>
             <td class="num">{_n(r[8])}</td><td class="num">{_n(r[9])}</td>
             <td class="num">{_n(r[10])}</td><td class="num">{_n(r[11])}</td>
+            <td>{_esc(r[12] or '—')}</td>
         </tr>""" for r in sugarcane_rows)
 
         f_rows = "".join(f"""<tr>
@@ -1679,7 +3980,7 @@ h3 {{ font-size: 11pt; padding: 5px 8px; background: #e6ebe0;
 </style></head><body>
 <div class="page-header"><div class="header-title">Sugarcane Report</div></div>
 <div class="report-info">
-    <span><b>Farmer:</b> {farmer}{date_range_str}</span>
+    <span><b>Farmer:</b> {_esc(farmer)}{date_range_str}</span>
     <span><b>Date:</b> {print_date}</span>
 </div>
 <div class="cols">
@@ -1687,12 +3988,12 @@ h3 {{ font-size: 11pt; padding: 5px 8px; background: #e6ebe0;
     <h2>SUGARCANE TRANSACTIONS</h2>
     <table><thead><tr>
         <th>Date</th><th>Slip No</th><th>Vehicle</th><th>Contractor</th>
-        <th class="num">Net Wet</th><th class="num">Rate</th>
+        <th class="num">Net Wet (Quintal)</th><th class="num">Rate</th>
         <th class="num">Amount</th><th class="num">Transport</th>
         <th class="num">T.Amount</th><th class="num">Harvesting</th>
-        <th class="num">H.Amount</th><th class="num">Net Amount</th>
+        <th class="num">H.Amount</th><th class="num">Net Amount</th><th>Entered By</th>
     </tr></thead><tbody>
-        {sc_rows or '<tr><td colspan="12" style="text-align:center;">No records</td></tr>'}
+        {sc_rows or '<tr><td colspan="13" style="text-align:center;">No records</td></tr>'}
         <tr class="total"><td colspan="4"><b>TOTAL</b></td>
             <td class="num"><b>{_n(s_net_wet)}</b></td><td></td>
             <td class="num"><b>Rs. {_n(s_amount)}</b></td>
@@ -1700,6 +4001,7 @@ h3 {{ font-size: 11pt; padding: 5px 8px; background: #e6ebe0;
             <td class="num"><b>Rs. {_n(s_t_amt)}</b></td><td></td>
             <td class="num"><b>Rs. {_n(s_h_amt)}</b></td>
             <td class="num"><b>Rs. {_n(s_net_amount)}</b></td>
+            <td></td>
         </tr>
     </tbody></table>
     <h2>FERTILIZER TRANSACTIONS</h2>
@@ -1724,7 +4026,7 @@ h3 {{ font-size: 11pt; padding: 5px 8px; background: #e6ebe0;
     <div class="summary-card"><div class="label">Total Harvest Revenue</div>
         <div class="value">Rs. {s_amount:,.2f}</div></div>
     <div class="summary-card"><div class="label">Total Net Weight</div>
-        <div class="value">{s_net_wet:,.2f}</div></div>
+        <div class="value">{s_net_wet:,.2f} Quintal</div></div>
     <div class="summary-card"><div class="label">Transport Charges</div>
         <div class="value">Rs. {s_t_amt:,.2f}</div></div>
     <div class="summary-card"><div class="label">Fertilizer</div>
@@ -1765,18 +4067,24 @@ h3 {{ font-size: 11pt; padding: 5px 8px; background: #e6ebe0;
 # ================================================
 # TRACTOR DAILY
 # ================================================
+def _daily_entry_locked(cur, conn, sl_no, paid_flag):
+    """An entry that already has payments must not have its money fields changed."""
+    if paid_flag:
+        return True
+    try:
+        cur.execute("SELECT COUNT(*) FROM payment_transactions WHERE sl_no = %s", (sl_no,))
+        return (cur.fetchone()[0] or 0) > 0
+    except Exception:
+        conn.rollback()          # payment_transactions missing -> treat as no payments
+        return False
+
 @app.route("/tractor_daily_form")
 def tractor_daily_form():
-    reason_options = [
-        ('बखरनी', 'बखरनी (Bakharani)'),
-        ('प्लाऊ', 'प्लाऊ (Plough)'),
-        ('ट्राली', 'ट्राली (Trolley)'),
-        ('रोटरवेटर', 'रोटरवेटर (Rotavator)'),
-        ('कैच व्हील', 'कैच व्हील (Cage Wheel )'),
-        ('घारे', 'घारे (Ghare)')
-    ]
-
+    reason_options = list(TRACTOR_REASON_OPTIONS)
+    edit_id = request.args.get('edit', type=int)
     entries = []
+    edit_entry = None
+
     conn = get_db_connection()
     if conn:
         try:
@@ -1800,10 +4108,13 @@ def tractor_daily_form():
                 entries.append({
                     'sl_no': r[0],
                     's_date': r[1],
+                    'date_str': r[1].strftime('%d-%m-%Y') if r[1] else '',
                     'iname': r[2],
                     'phone': r[3],
                     'start_time': r[4],
                     'stop_time': r[5],
+                    'start_str': _hhmm(r[4]),
+                    'stop_str': _hhmm(r[5]),
                     'total_time': duration,
                     'rate': float(r[7] or 0),
                     'amount': float(r[8] or 0),
@@ -1813,6 +4124,31 @@ def tractor_daily_form():
                     'paid': bool(r[12]),
                     'remaining_balance': float(r[13] or 0),
                 })
+
+            if edit_id:
+                cur.execute("""SELECT sl_no, s_date, iname, phone, start_time, stop_time,
+                                      rate, advance_amount, reason, COALESCE(paid, FALSE)
+                               FROM daily_tractor WHERE sl_no = %s""", (edit_id,))
+                row = cur.fetchone()
+                if row:
+                    edit_entry = {
+                        'sl_no': row[0],
+                        'date_val': row[1].isoformat() if row[1] else '',
+                        'date_str': row[1].strftime('%d-%m-%Y') if row[1] else '',
+                        'iname': row[2] or '',
+                        'phone': row[3] or '',
+                        'start_val': _hhmm(row[4]),
+                        'stop_val': _hhmm(row[5]),
+                        'rate': float(row[6] or 0),
+                        'advance': float(row[7] or 0),
+                        'reason': row[8] or '',
+                        'paid': bool(row[9]),
+                        'locked': _daily_entry_locked(cur, conn, row[0], bool(row[9])),
+                    }
+                    if edit_entry['reason'] and edit_entry['reason'] not in [v for v, _ in reason_options]:
+                        reason_options.append((edit_entry['reason'], edit_entry['reason']))
+                else:
+                    flash("Entry not found.", "error")
             cur.close()
         except Exception as e:
             logger.error(f"Error fetching daily_tractor entries: {e}")
@@ -1820,10 +4156,63 @@ def tractor_daily_form():
         finally:
             conn.close()
 
+    total_amount = sum(e['amount'] for e in entries)
+    total_advance = sum(e['advance_amount'] for e in entries)
+    total_balance = sum(e['balance_amount'] for e in entries)
+
     return render_template("tractor_daily_form.html",
                            names=get_batayidars(),
                            reason_options=reason_options,
-                           entries=entries)
+                           entries=entries,
+                           edit_entry=edit_entry,
+                           today=datetime.now().strftime('%Y-%m-%d'),
+                           total_amount=total_amount,
+                           total_advance=total_advance,
+                           total_balance=total_balance)
+
+@app.route("/update/daily_tractor/<int:sl_no>", methods=["POST"])
+def update_tractor_daily(sl_no):
+    conn = get_db_connection()
+    if not conn:
+        flash("Database connection failed", "error")
+        return redirect(url_for('tractor_daily_form', edit=sl_no))
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT COALESCE(paid, FALSE) FROM daily_tractor WHERE sl_no = %s", (sl_no,))
+        row = cur.fetchone()
+        if not row:
+            flash("Entry not found.", "error")
+            return redirect(url_for('tractor_daily_form'))
+
+        phone = request.form.get('phone', '').strip()
+        reason = request.form.get('reason', '').strip()
+
+        if _daily_entry_locked(cur, conn, sl_no, bool(row[0])):
+            # payments exist: only phone and reason may change
+            cur.execute("UPDATE daily_tractor SET phone = %s, reason = %s WHERE sl_no = %s",
+                        (phone, reason, sl_no))
+            note = " (payments exist, so only phone and reason were changed)"
+        else:
+            cur.execute("""UPDATE daily_tractor
+                           SET s_date = %s, iname = %s, start_time = %s, stop_time = %s,
+                               rate = %s, advance_amount = %s, reason = %s, phone = %s
+                           WHERE sl_no = %s""",
+                        (request.form.get('s_date'), request.form.get('iname', '').strip(),
+                         request.form.get('start_time'), request.form.get('stop_time'),
+                         float(request.form.get('rate') or 0),
+                         float(request.form.get('advance_amount') or 0),
+                         reason, phone, sl_no))
+            note = ""
+        conn.commit()
+        flash(f'✅ Entry updated successfully!{note}', 'success')
+        return redirect(url_for('tractor_daily_form'))
+    except Exception as e:
+        conn.rollback()
+        traceback.print_exc()
+        flash(f'Error: {str(e)}', 'error')
+        return redirect(url_for('tractor_daily_form', edit=sl_no))
+    finally:
+        cur.close(); conn.close()
 
 @app.route("/insert/daily_tractor", methods=["POST"])
 def insert_tractor_daily():
@@ -2033,7 +4422,6 @@ body {{
         traceback.print_exc()
         flash(f"Error generating PDF: {str(e)}", "error")
         return redirect(url_for('tractor_daily_form'))
-
 
 @app.route("/daily_tractor_report")
 def daily_tractor_report():
@@ -2626,7 +5014,7 @@ def download_daily_tractor_pdf():
         return redirect(url_for('daily_tractor_report'))
 
 # ================================================
-# CROP REPORT & PDF  (UPDATED: production entries grid)
+# CROP REPORT & PDF  (UPDATED: production entries grid + auto-save due)
 # ================================================
 def fetch_crop_report_data(farmer, crop, from_date='', to_date=''):
     """All crop-report data for one farmer + crop, optionally limited to a date range."""
@@ -2687,12 +5075,84 @@ def fetch_crop_report_data(farmer, crop, from_date='', to_date=''):
     finally:
         conn.close()
 
+
+def calc_total_due(data):
+    """किसान से कुल लेना बाकी - one formula used by the report page, the PDF
+    and the auto-save:
+        due = (tractor + weedicide) + (fertilizer + thresher + medicine) / 3
+    """
+    return (data['t_total'] + data['w_total']
+            + (data['f_total'] + data['th_total'] + data['m_total']) / 3.0)
+
+
+def save_crop_due(farmer, crop, amount, from_date='', to_date=''):
+    """Save the due into farmer_dues (date = today).
+    Returns: 'inserted' | 'updated' | 'paid' | 'zero' | 'too_big'.
+    - same date + farmer + crop already saved and still pending -> amount is updated
+    - same entry already marked PAID -> left untouched
+    """
+    farmer = normalize_name(farmer)
+    crop = normalize_name(crop)
+    f_dt = (from_date or '').strip() or None
+    t_dt = (to_date or '').strip() or None
+    try:
+        amt = Decimal(str(round(amount, 2))).quantize(Decimal('0.01'))
+    except (InvalidOperation, ValueError):
+        return 'zero'
+    if amt <= 0:
+        return 'zero'
+    if amt > MAX_DUE_AMOUNT:
+        return 'too_big'
+
+    conn = get_db_connection()
+    if not conn:
+        raise RuntimeError("Database connection failed")
+    try:
+        ensure_farmer_dues_table(conn)
+        cur = conn.cursor()
+        today = date_cls.today()
+        cur.execute("""SELECT id, COALESCE(is_paid, FALSE), COALESCE(paid_amount, 0) FROM farmer_dues
+                       WHERE report_date = %s
+                         AND LOWER(farmer_name) = LOWER(%s)
+                         AND LOWER(crop_name) = LOWER(%s)
+                       ORDER BY id DESC LIMIT 1""", (today, farmer, crop))
+        row = cur.fetchone()
+        if row:
+            if row[1] or float(row[2] or 0) > 0:
+                status = 'paid'
+            else:
+                cur.execute("""UPDATE farmer_dues
+                               SET total_due_amount = %s, from_date = %s, to_date = %s
+                               WHERE id = %s""",
+                            (amt, f_dt, t_dt, row[0]))
+                status = 'updated'
+        else:
+            cur.execute("""INSERT INTO farmer_dues
+                               (report_date, farmer_name, crop_name, total_due_amount, from_date, to_date, is_paid)
+                           VALUES (%s, %s, %s, %s, %s, %s, FALSE)""",
+                        (today, farmer, crop, amt, f_dt, t_dt))
+            status = 'inserted'
+        conn.commit()
+        cur.close()
+        return status
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 @app.route("/crop_report", methods=["GET", "POST"])
 def crop_report():
-    from_date = request.form.get("from_date", "").strip()
-    to_date = request.form.get("to_date", "").strip()
-    selected_fy = request.form.get("fy", "").strip()
-    from_date, to_date = resolve_fy_dates('agri', from_date, to_date, selected_fy)
+    is_post_submit = request.method == 'POST'
+    raw_src = request.form if is_post_submit else request.args
+    from_date = raw_src.get("from_date", "").strip()
+    to_date = raw_src.get("to_date", "").strip()
+    selected_fy = raw_src.get("fy", "").strip()
+    allow_auto = not (is_post_submit and ('from_date' in request.form or 'to_date' in request.form or 'fy' in request.form))
+    if not is_post_submit and ('fy' in request.args or 'from_date' in request.args or 'to_date' in request.args):
+        allow_auto = False
+    from_date, to_date, selected_fy = resolve_fy_state('agri', from_date, to_date, selected_fy, allow_auto=allow_auto)
     try:
         farmers = get_farmers_from_database()
         crops = get_crops_from_database()
@@ -2707,11 +5167,35 @@ def crop_report():
             's_total': 0.0, 's_total_return': 0.0, 'k_total': 0.0, 'cp_total': 0.0,
             'production_values': [],
         }
+        total_due = 0.0
         if both_selected:
             try:
                 fetched = fetch_crop_report_data(selected_farmer, selected_crop, from_date, to_date)
                 if fetched:
                     data.update(fetched)
+                    total_due = calc_total_due(data)
+
+                    # ---- auto-save into farmer_dues (skipped in Demo view-only mode) ----
+                    if is_demo_user():
+                        flash("Demo View-Only Mode: report loaded without modifying Farmer Dues.", "info")
+                    else:
+                        try:
+                            st = save_crop_due(selected_farmer, selected_crop, total_due, from_date, to_date)
+                            logger.info(f"Report auto-save due: farmer={selected_farmer!r} crop={selected_crop!r} due={total_due:.2f} -> {st}")
+                            if st == 'zero':
+                                flash(f"Due is Rs. 0.00 for {selected_farmer} / {selected_crop}, so nothing was saved to Farmer Dues.", "error")
+                            if st == 'inserted':
+                                flash(f"✅ Due Rs. {total_due:,.2f} saved to Farmer Dues.", "success")
+                            elif st == 'updated':
+                                flash(f"✅ Today's due updated to Rs. {total_due:,.2f} in Farmer Dues.", "success")
+                            elif st == 'paid':
+                                flash("This due is already marked PAID today, so it was not changed.", "success")
+                            elif st == 'too_big':
+                                flash("Due amount is too large to save in Farmer Dues.", "error")
+                        except Exception as e:
+                            logger.error(f"Auto-save due error: {e}")
+                            traceback.print_exc()
+                            flash(f"Report loaded, but saving the due failed: {str(e)}", "error")
             except Exception as e:
                 logger.error(f"Data fetch error: {e}")
                 traceback.print_exc()
@@ -2719,13 +5203,15 @@ def crop_report():
 
         production_values = data.pop('production_values')
         production_entries = [(i, v) for i, v in enumerate(production_values, 1)]
-        net_production = data['cp_total'] - data['s_total_return'] - data['k_total']
+        # same rule as the PDF: total production - seed return
+        net_production = data['cp_total'] - data['s_total_return']
         return render_template("crop_report.html",
             farmers=farmers, crops=crops,
             selected_farmer=selected_farmer, selected_crop=selected_crop,
             from_date=from_date, to_date=to_date, selected_fy=selected_fy,
             s_amount=data['s_total'],
             net_production=net_production,
+            total_due=total_due,
             production_entries=production_entries,
             production_total_qty=sum(production_values),
             both_selected=both_selected, len=len, **data)
@@ -2734,29 +5220,32 @@ def crop_report():
         flash(f"Error: {str(e)}", "error")
         return render_template("crop_report.html", farmers=[], crops=[],
                                both_selected=False, from_date=from_date, to_date=to_date,
-                               selected_fy=selected_fy,
+                               selected_fy=selected_fy, total_due=0,
                                production_entries=[], production_total_qty=0)
 
 @app.route("/download-crop-pdf")
 def download_crop_pdf():
+    open_inline = request.args.get('inline', '').strip() == '1'
+    skip_save = request.args.get('no_save', '').strip() == '1' or is_demo_user()
+    fallback_endpoint = 'farmer_dues' if request.args.get('no_save', '').strip() == '1' else 'crop_report'
     try:
         if not PLAYWRIGHT_AVAILABLE:
             flash("Playwright not available.", "error")
-            return redirect(url_for('crop_report'))
+            return redirect(url_for(fallback_endpoint))
 
         farmer = request.args.get('farmer', '')
         crop = request.args.get('crop', '')
 
         if not farmer or not crop:
             flash("Please select both a farmer and a crop.", "error")
-            return redirect(url_for('crop_report'))
+            return redirect(url_for(fallback_endpoint))
         from_date = request.args.get('from_date', '').strip()
         to_date = request.args.get('to_date', '').strip()
 
         data = fetch_crop_report_data(farmer, crop, from_date, to_date)
         if data is None:
             flash("Database connection failed", "error")
-            return redirect(url_for('crop_report'))
+            return redirect(url_for(fallback_endpoint))
 
         tractor_transactions = data['tractor_transactions']
         threshar_transactions = data['threshar_transactions']
@@ -2769,7 +5258,8 @@ def download_crop_pdf():
         cp_total = data['cp_total']
         production_values = data['production_values']
 
-        total_production = cp_total + s_total_return + k_total
+        # कुल उत्पादन = उत्पादन - बीज वापस
+        total_production = cp_total - s_total_return
         total_expenses = t_total + th_total + f_total + m_total + w_total
         
         farmer_share_kg = total_production / 3.0
@@ -2778,7 +5268,20 @@ def download_crop_pdf():
         expense1 = t_total + w_total
         expense2 = (f_total / 3.0) + (th_total / 3.0) + (m_total / 3.0)
         
-        total_due = expense1 + expense2
+        # किसान से कुल लेना बाकी (one shared formula)
+        total_due = calc_total_due(data)
+
+        # ---- auto-save into farmer_dues when the PDF is generated ----
+        if not skip_save:
+            try:
+                st = save_crop_due(farmer, crop, total_due, from_date, to_date)
+                logger.info(f"PDF auto-save due: farmer={farmer!r} crop={crop!r} due={total_due:.2f} -> {st}")
+                if st == 'zero':
+                    flash(f"Due is Rs. 0.00 for {farmer} / {crop}, so nothing was saved to Farmer Dues.", "error")
+            except Exception as e:
+                logger.error(f"PDF auto-save due error: {e}")
+                traceback.print_exc()
+                flash(f"PDF created, but saving the due failed: {str(e)}", "error")
 
         kisan_total_mila = farmer_share_kg + k_total
 
@@ -2791,7 +5294,8 @@ def download_crop_pdf():
                 s = datetime.combine(datetime.today(), start)
                 e = datetime.combine(datetime.today(), stop)
                 if e < s:
-                    e = e.replace(day=e.day + 1)
+                    # (FIX) the old e.replace(day=e.day + 1) crashed on the last day of a month
+                    e = e + timedelta(days=1)
                 diff = e - s
                 total_minutes = int(diff.total_seconds() // 60)
                 hours = total_minutes // 60
@@ -2843,12 +5347,12 @@ def download_crop_pdf():
         """
 
         final_calc_rows = f"""
-        <tr><td>किसान भाग (1/3)</td><td class="num">{_n(farmer_share_kg)} kg</td></tr>
+        <tr class="hl"><td>किसान भाग (1/3)</td><td class="num">{_n(farmer_share_kg)} kg</td></tr>
         <tr><td>कंपनी भाग (2/3)</td><td class="num">{_n(company_share_kg)} kg</td></tr>
         <tr><td>खर्च 1 (ट्रैक्टर+कचरा मार)</td><td class="num">Rs. {_n(expense1)}</td></tr>
         <tr><td>खर्च 2 (खाद/3+थ्रेशर/3+दवाई/3)</td><td class="num">Rs. {_n(expense2)}</td></tr>
         <tr class="total"><td>किसान से कुल लेना बाकी</td><td class="num">Rs. {_n(total_due)}</td></tr>
-        <tr class="total"><td>किसान को कुल मिला (kisan part+koota)</td><td class="num">{_n(kisan_total_mila)} kg</td></tr>
+        <tr class="total"><td>किसान को कुल मिला (किसान पार्ट+कूता)</td><td class="num">{_n(kisan_total_mila)} kg</td></tr>
         """
 
         print_date = datetime.now().strftime('%d/%m/%Y %H:%M')
@@ -2861,26 +5365,26 @@ def download_crop_pdf():
             period_str = f" | <b>Up to:</b> {to_date}"
 
         html = f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
-        @page {{ size: A4 landscape; margin: 10mm; }}
+        @page {{ size: A4 landscape; margin: 5mm 10mm 10mm 10mm; }}
         * {{ box-sizing: border-box; margin: 0; padding: 0; }}
         body {{ font-family: "Noto Sans Devanagari", "Nirmala UI", "Mangal", sans-serif;
                 font-size: 9pt; color: #1f2d24; }}
         
-        .header {{ display: flex; align-items: center; gap: 8px; border-bottom: 2px solid #4a7c4e; padding-bottom: 8px; margin-bottom: 8px; }}
+        .header {{ display: flex; align-items: center; gap: 8px; border-bottom: 2px solid #4a7c4e; padding-bottom: 5px; margin-bottom: 4px; }}
         .icon {{ width: 36px; height: 36px; background: #4a7c4e; border-radius: 4px; display: flex; align-items: center; justify-content: center; }}
         .icon svg {{ width: 22px; height: 22px; fill: white; }}
         .title-box h1 {{ font-size: 18pt; font-weight: 700; color: #1f2d24; margin: 0; }}
         .title-box p {{ font-size: 9pt; color: #666; margin: 0; }}
         
-        .meta-info {{ display: flex; justify-content: space-between; font-size: 9pt; margin-bottom: 10px; }}
+        .meta-info {{ display: flex; justify-content: space-between; font-size: 13pt; margin-bottom: 6px; }}
         
         .cols {{ display: flex; gap: 10px; }}
         .left-col {{ flex: 1; }}
         .right-col {{ flex: 1; }}
         
-        h3 {{ font-size: 11pt; padding: 4px 0; border-bottom: 1px solid #4a7c4e; margin-top: 10px; margin-bottom: 4px; color: #4a7c4e; text-transform: uppercase; }}
+        h3 {{ font-size: 11pt; padding: 3px 0; border-bottom: 1px solid #4a7c4e; margin-top: 4px; margin-bottom: 3px; color: #4a7c4e; text-transform: uppercase; }}
         
-        table {{ width: 100%; border-collapse: collapse; font-size: 9pt; margin-bottom: 10px; }}
+        table {{ width: 100%; border-collapse: collapse; font-size: 9pt; margin-bottom: 2px; }}
         thead th {{ background: #e6ebe0; padding: 5px 4px; text-align: left; font-weight: 700; border: 1px solid #b8c8b0; font-size: 9pt; }}
         tbody td {{ padding: 5px 4px; border: 1px solid #d9e2d3; font-size: 9pt; }}
         td.num, th.num {{ text-align: right; }}
@@ -2894,6 +5398,7 @@ def download_crop_pdf():
         .crop-calc-table tr.total td {{ border-top: 1.5px solid #4a7c4e; border-bottom: none; }}
         
         .final-calc-table td {{ border: none; border-bottom: 1px solid #e0e0e0; font-size: 9pt; padding: 5px 4px; }}
+        .final-calc-table tr.hl td {{ background: #fff0b8; font-weight: 700; font-size: 10pt; border-top: 1px solid #B9860F; border-bottom: 1px solid #B9860F; }}
         .final-calc-table tr.total td {{ border-top: 1.5px solid #4a7c4e; border-bottom: none; font-size: 10pt; }}
         
         .prod-grid {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
@@ -3010,18 +5515,19 @@ def download_crop_pdf():
             page.set_content(html, wait_until='domcontentloaded')
             page.evaluate("() => document.fonts && document.fonts.ready")
             pdf_bytes = page.pdf(format='A4', landscape=True, print_background=True,
-                                 margin={'top': '10mm', 'bottom': '10mm',
+                                 margin={'top': '5mm', 'bottom': '10mm',
                                          'left': '10mm', 'right': '10mm'})
             browser.close()
 
-        return send_file(BytesIO(pdf_bytes), as_attachment=True,
+        return send_file(BytesIO(pdf_bytes), as_attachment=not open_inline,
                         download_name=f"crop_report_{sanitize_filename(farmer)}_{sanitize_filename(crop)}_{datetime.now().strftime('%Y%m%d')}.pdf",
                         mimetype='application/pdf')
 
     except Exception as e:
         flash(f'Error generating PDF: {str(e)}', 'error')
         traceback.print_exc()
-        return redirect(url_for('crop_report'))
+        return redirect(url_for(fallback_endpoint))
+    
 
 # ================================================
 # SUGARCANE TRANSPORT REPORT
@@ -3033,15 +5539,18 @@ def sugarcane_transport_report():
         flash("Database connection failed", "error")
         return redirect(url_for('home'))
     try:
+        ensure_sugarcane_transport_columns(conn)
         cur = conn.cursor()
         from_date = request.args.get('from_date', '')
         to_date = request.args.get('to_date', '')
         selected_fy = request.args.get('fy', '').strip()
-        from_date, to_date = resolve_fy_dates('sugarcane', from_date, to_date, selected_fy)
+        allow_auto = ('fy' not in request.args and 'from_date' not in request.args and 'to_date' not in request.args)
+        from_date, to_date, selected_fy = resolve_fy_state('sugarcane', from_date, to_date, selected_fy, allow_auto=allow_auto)
         farmer_name = request.args.get('farmer_name', '')
         cur.execute("SELECT DISTINCT i_name FROM sugarcane_transport ORDER BY i_name")
         farmer_names = [row[0] for row in cur.fetchall()]
-        query = """SELECT sl_no, i_date, slip_no, i_name, wet, transport_charge, amount
+        query = """SELECT sl_no, i_date, slip_no, i_name, wet, transport_charge, amount,
+                          COALESCE(entered_by, ''), entered_at
                    FROM sugarcane_transport WHERE 1=1"""
         params = []
         if from_date:
@@ -3060,7 +5569,9 @@ def sugarcane_transport_report():
                 'sl_no': row[0], 'i_date': row[1], 'slip_no': row[2], 'i_name': row[3],
                 'wet': float(row[4] or 0),
                 'transport_charge': float(row[5] or 0),
-                'amount': float(row[6] or 0)
+                'amount': float(row[6] or 0),
+                'entered_by': row[7] or '',
+                'entered_at': row[8],
             })
             total_wet += float(row[4] or 0)
             total_transport_charge += float(row[5] or 0)
@@ -3078,17 +5589,144 @@ def sugarcane_transport_report():
 # ================================================
 # OTHER FORM ROUTES
 # ================================================
+_PK_CACHE = {}
+
+def get_table_pk(table, default='sl_no'):
+    """Name of the primary-key column of a table (falls back to sl_no)."""
+    if table in _PK_CACHE:
+        return _PK_CACHE[table]
+    pk = default
+    conn = get_db_connection()
+    if conn:
+        try:
+            cur = conn.cursor()
+            cur.execute("""SELECT a.attname
+                           FROM pg_index i
+                           JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
+                           WHERE i.indrelid = %s::regclass AND i.indisprimary""", (table,))
+            row = cur.fetchone()
+            if row:
+                pk = row[0]
+            cur.close()
+        except Exception as e:
+            logger.error(f"get_table_pk({table}) error: {e}")
+        finally:
+            conn.close()
+    _PK_CACHE[table] = pk
+    return pk
+
+def _hhmm(v):
+    """Value for <input type=time> (HH:MM)."""
+    if v is None:
+        return ''
+    if hasattr(v, 'strftime'):
+        return v.strftime('%H:%M')
+    return str(v).strip()[:5]
+
+TRACTOR_REASON_OPTIONS = [
+    ('बखरनी', 'बखरनी (Bakharani)'),
+    ('प्लाऊ', 'प्लाऊ (Plough)'),
+    ('ट्राली', 'ट्राली (Trolley)'),
+    ('रोटरवेटर', 'रोटरवेटर (Rotavator)'),
+    ('कैच व्हील', 'कैच व्हील (Cage Wheel )'),
+    ('घारे', 'घारे (Ghare)')
+]
+
 @app.route("/tractor_form")
 def tractor_form():
-    reason_options = [
-        ('बखरनी', 'बखरनी (Bakharani)'),
-        ('प्लाऊ', 'प्लाऊ (Plough)'),
-        ('ट्राली', 'ट्राली (Trolley)'),
-        ('रोटरवेटर', 'रोटरवेटर (Rotavator)'),
-        ('कैच व्हील', 'कैच व्हील (Cage Wheel )'),
-        ('घारे', 'घारे (Ghare)')
-    ]
-    return render_template("tractor_form.html", names=get_batayidars(), crops=get_crops(), reason_options=reason_options)
+    pk = get_table_pk('tractor')
+    is_admin = _user_has_permission('all')
+    edit_id = request.args.get('edit', type=int)
+    entries = []
+    edit_entry = None
+
+    if edit_id and not is_admin:
+        flash("केवल एडमिन ही ट्रैक्टर प्रविष्टि सुधार सकते हैं। (Only Admins can edit tractor operations.)", "error")
+        edit_id = None
+
+    def row_to_dict(r):
+        mins = calc_run_minutes(r[4], r[5])
+        return {
+            'id': r[0],
+            'date_str': r[1].strftime('%d-%m-%Y') if r[1] else '',
+            'date_val': r[1].isoformat() if r[1] else '',
+            'name': r[2] or '',
+            'crop': r[3] or '',
+            'start': fmt_time_12h(r[4]), 'stop': fmt_time_12h(r[5]),
+            'start_val': _hhmm(r[4]), 'stop_val': _hhmm(r[5]),
+            'duration': fmt_minutes(mins),
+            'rate': float(r[6] or 0),
+            'amount': float(r[7] or 0),
+            'reason': r[8] or '',
+        }
+
+    cols = f"{pk}, sdate, name_batayidar, crop, start_time, stop_time, rate, amount, reason"
+    conn = get_db_connection()
+    if conn:
+        try:
+            cur = conn.cursor()
+            cur.execute(f"SELECT {cols} FROM tractor ORDER BY sdate DESC, {pk} DESC LIMIT 100")
+            entries = [row_to_dict(r) for r in cur.fetchall()]
+            if edit_id and is_admin:
+                cur.execute(f"SELECT {cols} FROM tractor WHERE {pk} = %s", (edit_id,))
+                row = cur.fetchone()
+                if row:
+                    edit_entry = row_to_dict(row)
+                else:
+                    flash("Entry not found.", "error")
+            cur.close()
+        except Exception as e:
+            logger.error(f"tractor_form load error: {e}")
+            traceback.print_exc()
+            flash(f"Error loading entries: {str(e)}", "error")
+        finally:
+            conn.close()
+
+    names = list(get_batayidars())
+    crops = list(get_crops())
+    reason_options = list(TRACTOR_REASON_OPTIONS)
+    if edit_entry:      # keep the saved values selectable even if they left the master lists
+        if edit_entry['name'] and edit_entry['name'] not in names:
+            names.append(edit_entry['name'])
+        if edit_entry['crop'] and edit_entry['crop'] not in crops:
+            crops.append(edit_entry['crop'])
+        if edit_entry['reason'] and edit_entry['reason'] not in [v for v, _ in reason_options]:
+            reason_options.append((edit_entry['reason'], edit_entry['reason']))
+
+    return render_template("tractor_form.html", names=names, crops=crops,
+                           reason_options=reason_options, entries=entries,
+                           edit_entry=edit_entry, is_admin=is_admin,
+                           today=datetime.now().strftime('%Y-%m-%d'))
+
+@app.route("/update/tractor/<int:entry_id>", methods=["POST"])
+def update_tractor(entry_id):
+    if not _user_has_permission('all'):
+        flash("केवल एडमिन ही ट्रैक्टर प्रविष्टि सुधार सकते हैं। (Only Admins can edit tractor operations.)", "error")
+        return redirect(url_for('tractor_form'))
+    conn = get_db_connection()
+    if not conn:
+        flash("Database connection failed", "error")
+        return redirect(url_for('tractor_form', edit=entry_id))
+    cur = conn.cursor()
+    try:
+        pk = get_table_pk('tractor')
+        cur.execute(f"""UPDATE tractor
+                        SET sdate=%s, name_batayidar=%s, crop=%s, start_time=%s,
+                            stop_time=%s, rate=%s, reason=%s
+                        WHERE {pk}=%s""",
+                    (request.form['sdate'], request.form['name_batayidar'], request.form['crop'],
+                     request.form['start_time'], request.form['stop_time'],
+                     request.form['rate'], request.form['reason'], entry_id))
+        conn.commit()
+        flash('✅ Entry updated successfully!', 'success')
+        return redirect(url_for('tractor_form'))
+    except Exception as e:
+        conn.rollback()
+        traceback.print_exc()
+        flash(f'Error: {str(e)}', 'error')
+        return redirect(url_for('tractor_form', edit=entry_id))
+    finally:
+        cur.close(); conn.close()
 
 @app.route("/insert/tractor", methods=["POST"])
 def insert_tractor():
@@ -3239,6 +5877,7 @@ def insert_sold_crop():
                        VALUES (%s, %s, %s, %s)""",
                     (idate, crop, float(qty_quintal), float(amount)))
         conn.commit()
+        invalidate_fy_settings_cache()
         flash('Sold crop record saved successfully!', 'success')
     except Exception as e:
         conn.rollback()
@@ -3322,7 +5961,8 @@ def labour_payment_report():
         from_date = request.args.get('from_date', '')
         to_date = request.args.get('to_date', '')
         selected_fy = request.args.get('fy', '').strip()
-        from_date, to_date = resolve_fy_dates('agri', from_date, to_date, selected_fy)
+        allow_auto = ('fy' not in request.args and 'from_date' not in request.args and 'to_date' not in request.args)
+        from_date, to_date, selected_fy = resolve_fy_state('agri', from_date, to_date, selected_fy, allow_auto=allow_auto)
         labour_name = request.args.get('labour_name', '')
         reason = request.args.get('reason', '')
         cur.execute("SELECT DISTINCT i_name FROM labour_payment ORDER BY i_name")
@@ -3368,7 +6008,8 @@ def expenses_report():
         from_date = request.args.get('from_date', '')
         to_date = request.args.get('to_date', '')
         selected_fy = request.args.get('fy', '').strip()
-        from_date, to_date = resolve_fy_dates('agri', from_date, to_date, selected_fy)
+        allow_auto = ('fy' not in request.args and 'from_date' not in request.args and 'to_date' not in request.args)
+        from_date, to_date, selected_fy = resolve_fy_state('agri', from_date, to_date, selected_fy, allow_auto=allow_auto)
         reason = request.args.get('reason', '')
         cur.execute("SELECT DISTINCT reasion FROM expenses ORDER BY reasion")
         reasons = [row[0] for row in cur.fetchall()]
@@ -3413,7 +6054,11 @@ def ensure_diesel_table(conn):
                     total_liter NUMERIC(12,3) GENERATED ALWAYS AS (
                         CASE WHEN rate > 0 THEN ROUND(amount / rate, 3) ELSE 0 END) STORED,
                     bill_image_path VARCHAR(255),
+                    entered_by VARCHAR(100),
+                    entered_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+    cur.execute("ALTER TABLE public.diesel_purchase ADD COLUMN IF NOT EXISTS entered_by VARCHAR(100)")
+    cur.execute("ALTER TABLE public.diesel_purchase ADD COLUMN IF NOT EXISTS entered_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP")
     conn.commit()
     cur.close()
 
@@ -3452,7 +6097,9 @@ def diesel_index():
     try:
         ensure_diesel_table(conn)
         cur = conn.cursor(cursor_factory=RealDictCursor)
-        cur.execute("""SELECT sl_no AS id, purchase_date, product, amount, rate, total_liter, bill_image_path
+        cur.execute("""SELECT sl_no AS id, purchase_date, product, amount, rate, total_liter, bill_image_path,
+                              COALESCE(entered_by, '') AS entered_by,
+                              COALESCE(TO_CHAR(entered_at, 'YYYY-MM-DD HH24:MI'), '') AS entered_at
                        FROM diesel_purchase ORDER BY purchase_date DESC, sl_no DESC""")
         purchases = cur.fetchall()
         cur.close(); conn.close()
@@ -3465,9 +6112,15 @@ def diesel_index():
         flash(f"Error: {str(e)}", "danger")
         return redirect(url_for('home'))
 
+def _diesel_after_save_url():
+    return url_for('diesel_index') if _user_has_permission('diesel_register') else url_for('diesel_add')
+
 @app.route("/diesel/add", methods=["GET", "POST"])
 def diesel_add():
     if request.method == "POST":
+        if not verify_csrf_token():
+            flash("Session expired or invalid security token. Please try again.", "danger")
+            return redirect(url_for('diesel_add'))
         conn = get_db_connection()
         if not conn:
             flash("Database connection failed", "danger")
@@ -3478,19 +6131,20 @@ def diesel_add():
             product = request.form.get('product', '').strip() or 'Diesel'
             amount = float(request.form.get('amount') or 0)
             rate = float(request.form.get('rate') or 0)
+            entered_by = ((session.get('username') or '').strip() or 'Unknown')[:100]
             if not purchase_date or amount <= 0 or rate <= 0:
                 flash("Date, amount and rate are required (greater than zero).", "danger")
                 return redirect(url_for('diesel_add'))
             bill_path = save_diesel_bill(request.files.get('bill_image'))
             cur = conn.cursor()
             cur.execute("""INSERT INTO diesel_purchase
-                           (purchase_date, product, amount, rate, bill_image_path)
-                           VALUES (%s, %s, %s, %s, %s)""",
-                        (purchase_date, product, amount, rate, bill_path))
+                           (purchase_date, product, amount, rate, bill_image_path, entered_by, entered_at)
+                           VALUES (%s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)""",
+                        (purchase_date, product, amount, rate, bill_path, entered_by))
             conn.commit()
             cur.close(); conn.close()
             flash("✅ Diesel purchase added successfully!", "success")
-            return redirect(url_for('diesel_index'))
+            return redirect(_diesel_after_save_url())
         except Exception as e:
             conn.rollback()
             traceback.print_exc()
@@ -3507,23 +6161,30 @@ def diesel_edit(purchase_id):
     conn = get_db_connection()
     if not conn:
         flash("Database connection failed", "danger")
-        return redirect(url_for('diesel_index'))
+        return redirect(_diesel_after_save_url())
     try:
         ensure_diesel_table(conn)
         cur = conn.cursor(cursor_factory=RealDictCursor)
-        cur.execute("""SELECT sl_no AS id, purchase_date, product, amount, rate, total_liter, bill_image_path
+        cur.execute("""SELECT sl_no AS id, purchase_date, product, amount, rate, total_liter, bill_image_path,
+                              COALESCE(entered_by, '') AS entered_by,
+                              COALESCE(TO_CHAR(entered_at, 'YYYY-MM-DD HH24:MI'), '') AS entered_at
                        FROM diesel_purchase WHERE sl_no = %s""", (purchase_id,))
         purchase = cur.fetchone()
         if not purchase:
             cur.close(); conn.close()
             flash("Purchase not found.", "danger")
-            return redirect(url_for('diesel_index'))
+            return redirect(_diesel_after_save_url())
 
         if request.method == "POST":
+            if not verify_csrf_token():
+                cur.close(); conn.close()
+                flash("Session expired or invalid security token. Please try again.", "danger")
+                return redirect(url_for('diesel_edit', purchase_id=purchase_id))
             purchase_date = request.form.get('purchase_date', '').strip()
             product = request.form.get('product', '').strip() or 'Diesel'
             amount = float(request.form.get('amount') or 0)
             rate = float(request.form.get('rate') or 0)
+            entered_by = ((session.get('username') or '').strip() or 'Unknown')[:100]
             if not purchase_date or amount <= 0 or rate <= 0:
                 cur.close(); conn.close()
                 flash("Date, amount and rate are required (greater than zero).", "danger")
@@ -3536,13 +6197,15 @@ def diesel_edit(purchase_id):
 
             cur.execute("""UPDATE diesel_purchase
                            SET purchase_date=%s, product=%s, amount=%s, rate=%s,
-                               bill_image_path=%s
+                               bill_image_path=%s,
+                               entered_by=COALESCE(NULLIF(entered_by, ''), %s),
+                               entered_at=COALESCE(entered_at, CURRENT_TIMESTAMP)
                            WHERE sl_no=%s""",
-                        (purchase_date, product, amount, rate, bill_path, purchase_id))
+                        (purchase_date, product, amount, rate, bill_path, entered_by, purchase_id))
             conn.commit()
             cur.close(); conn.close()
             flash("✅ Diesel purchase updated successfully!", "success")
-            return redirect(url_for('diesel_index'))
+            return redirect(_diesel_after_save_url())
 
         cur.close(); conn.close()
         return render_template("diesel_form.html", edit_mode=True, purchase=purchase, now=datetime.now())
@@ -3551,14 +6214,17 @@ def diesel_edit(purchase_id):
         except Exception: pass
         traceback.print_exc()
         flash(f"Error: {str(e)}", "danger")
-        return redirect(url_for('diesel_index'))
+        return redirect(_diesel_after_save_url())
 
 @app.route("/diesel/delete/<int:purchase_id>", methods=["POST"])
 def diesel_delete(purchase_id):
+    if not verify_csrf_token():
+        flash("Session expired or invalid security token. Please try again.", "danger")
+        return redirect(_diesel_after_save_url())
     conn = get_db_connection()
     if not conn:
         flash("Database connection failed", "danger")
-        return redirect(url_for('diesel_index'))
+        return redirect(_diesel_after_save_url())
     try:
         cur = conn.cursor()
         cur.execute("SELECT bill_image_path FROM diesel_purchase WHERE sl_no = %s", (purchase_id,))
@@ -3573,7 +6239,7 @@ def diesel_delete(purchase_id):
         conn.rollback()
         traceback.print_exc()
         flash(f"Error: {str(e)}", "danger")
-    return redirect(url_for('diesel_index'))
+    return redirect(_diesel_after_save_url())
 
 # ================================================
 # TOTAL TRACTOR RUNNING TIME  (daily_tractor + tractor)
@@ -3617,7 +6283,8 @@ def tractor_running_time():
     from_date = request.args.get('from_date', '').strip()
     to_date = request.args.get('to_date', '').strip()
     selected_fy = request.args.get('fy', '').strip()
-    from_date, to_date = resolve_fy_dates('agri', from_date, to_date, selected_fy)
+    allow_auto = ('fy' not in request.args and 'from_date' not in request.args and 'to_date' not in request.args)
+    from_date, to_date, selected_fy = resolve_fy_state('agri', from_date, to_date, selected_fy, allow_auto=allow_auto)
     farmer = request.args.get('farmer', '').strip()
     source = request.args.get('source', 'all').strip() or 'all'   # all | daily | tractor
 
@@ -3733,19 +6400,1161 @@ app.add_url_rule("/total_tractor_running_time", endpoint="total_tractor_running_
                  view_func=tractor_running_time)
 
 # ================================================
+# FARMER DUES  (search + paid/pending)
+# Table: farmer_dues (id, report_date, farmer_name, crop_name, total_due_amount, is_paid, paid_date)
+# Dues are saved automatically when a Crop Report is generated (see save_crop_due).
+# ================================================
+MAX_DUE_AMOUNT = Decimal('99999999.99')      # numeric(10,2) limit
+
+
+def ensure_farmer_dues_table(conn):
+    cur = conn.cursor()
+    cur.execute("""CREATE TABLE IF NOT EXISTS farmer_dues (
+                    id SERIAL PRIMARY KEY,
+                    report_date DATE NOT NULL,
+                    farmer_name VARCHAR(150) NOT NULL,
+                    crop_name VARCHAR(100) NOT NULL,
+                    total_due_amount NUMERIC(10,2) NOT NULL,
+                    from_date DATE,
+                    to_date DATE,
+                    is_paid BOOLEAN DEFAULT FALSE,
+                    paid_date DATE,
+                    paid_amount NUMERIC(10,2) NOT NULL DEFAULT 0)""")
+    # older tables created before paid/date/partial tracking existed
+    cur.execute("ALTER TABLE farmer_dues ADD COLUMN IF NOT EXISTS from_date DATE")
+    cur.execute("ALTER TABLE farmer_dues ADD COLUMN IF NOT EXISTS to_date DATE")
+    cur.execute("ALTER TABLE farmer_dues ADD COLUMN IF NOT EXISTS is_paid BOOLEAN DEFAULT FALSE")
+    cur.execute("ALTER TABLE farmer_dues ADD COLUMN IF NOT EXISTS paid_date DATE")
+    cur.execute("ALTER TABLE farmer_dues ADD COLUMN IF NOT EXISTS paid_amount NUMERIC(10,2) NOT NULL DEFAULT 0")
+    cur.execute("""CREATE TABLE IF NOT EXISTS farmer_due_payments (
+                    id SERIAL PRIMARY KEY,
+                    due_id INTEGER NOT NULL REFERENCES farmer_dues(id) ON DELETE CASCADE,
+                    payment_date DATE NOT NULL,
+                    amount NUMERIC(10,2) NOT NULL,
+                    note VARCHAR(200),
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+    # Backfill legacy full-paid rows into paid_amount + farmer_due_payments once
+    cur.execute("""UPDATE farmer_dues
+                   SET paid_amount = total_due_amount
+                   WHERE COALESCE(is_paid, FALSE) = TRUE
+                     AND COALESCE(paid_amount, 0) = 0
+                     AND total_due_amount > 0""")
+    cur.execute("""INSERT INTO farmer_due_payments (due_id, payment_date, amount, note)
+                   SELECT d.id, COALESCE(d.paid_date, d.report_date), d.paid_amount, 'Full payment'
+                   FROM farmer_dues d
+                   WHERE COALESCE(d.paid_amount, 0) > 0
+                     AND NOT EXISTS (
+                         SELECT 1 FROM farmer_due_payments p WHERE p.due_id = d.id
+                     )""")
+    conn.commit()
+    cur.close()
+
+
+def _sync_farmer_due_totals(cur, due_id):
+    cur.execute("""SELECT total_due_amount FROM farmer_dues WHERE id = %s""", (due_id,))
+    d_row = cur.fetchone()
+    if not d_row:
+        return None
+    total_due = Decimal(str(d_row[0] or 0)).quantize(Decimal('0.01'))
+    cur.execute("""SELECT COALESCE(SUM(amount), 0), MAX(payment_date)
+                   FROM farmer_due_payments WHERE due_id = %s""", (due_id,))
+    p_row = cur.fetchone() or (0, None)
+    paid_sum = Decimal(str(p_row[0] or 0)).quantize(Decimal('0.01'))
+    if paid_sum < 0:
+        paid_sum = Decimal('0.00')
+    if paid_sum > total_due:
+        paid_sum = total_due
+    last_dt = p_row[1]
+    is_paid = bool(total_due > 0 and paid_sum >= total_due - Decimal('0.01'))
+    cur.execute("""UPDATE farmer_dues
+                   SET paid_amount = %s,
+                       is_paid = %s,
+                       paid_date = %s
+                   WHERE id = %s""",
+                (paid_sum, is_paid, last_dt if paid_sum > 0 else None, due_id))
+    return float(total_due), float(paid_sum), is_paid
+
+
+def _dues_filters_from(source):
+    """search / date / status filters, so they survive an action (paid, delete)."""
+    status = (source.get('status', 'all') or 'all').strip()
+    if status not in ('all', 'pending', 'partial', 'paid'):
+        status = 'all'
+    return dict(farmer=source.get('farmer', '').strip(),
+                from_date=source.get('from_date', '').strip(),
+                to_date=source.get('to_date', '').strip(),
+                status=status)
+
+
+@app.route("/farmer_dues")
+def farmer_dues():
+    conn = get_db_connection()
+    if not conn:
+        flash("Database connection failed", "error")
+        return redirect(url_for('home'))
+
+    cur = conn.cursor()
+    try:
+        ensure_farmer_dues_table(conn)
+
+        # ---------- LIST / SEARCH / STATUS FILTER ----------
+        f = _dues_filters_from(request.args)
+
+        query = ("SELECT id, report_date, farmer_name, crop_name, total_due_amount, "
+                 "COALESCE(is_paid, FALSE), paid_date, from_date, to_date, "
+                 "COALESCE(paid_amount, 0) "
+                 "FROM farmer_dues WHERE 1=1")
+        params = []
+        if f['farmer']:
+            query += " AND LOWER(farmer_name) = LOWER(%s)"
+            params.append(f['farmer'])
+        if f['from_date']:
+            query += " AND report_date >= %s"; params.append(f['from_date'])
+        if f['to_date']:
+            query += " AND report_date <= %s"; params.append(f['to_date'])
+        if f['status'] == 'paid':
+            query += " AND COALESCE(is_paid, FALSE) = TRUE"
+        elif f['status'] == 'partial':
+            query += " AND COALESCE(is_paid, FALSE) = FALSE AND COALESCE(paid_amount, 0) > 0"
+        elif f['status'] == 'pending':
+            query += " AND COALESCE(is_paid, FALSE) = FALSE AND COALESCE(paid_amount, 0) = 0"
+        query += " ORDER BY report_date DESC, id DESC"
+        cur.execute(query, params)
+
+        dues_list = []
+        due_ids = []
+        total_amount = paid_amount = pending_amount = 0.0
+        for row in cur.fetchall():
+            amt = float(row[4] or 0)
+            is_paid = bool(row[5])
+            paid_amt = float(row[9] or 0)
+            if is_paid and paid_amt <= 0:
+                paid_amt = amt
+            paid_amt = min(amt, max(0.0, paid_amt))
+            balance_amt = max(0.0, round(amt - paid_amt, 2))
+            status_key = 'paid' if is_paid or balance_amt <= 0.005 else ('partial' if paid_amt > 0 else 'pending')
+            due_ids.append(row[0])
+            dues_list.append({
+                'id': row[0], 'report_date': row[1],
+                'farmer_name': row[2], 'crop_name': row[3],
+                'total_due_amount': amt,
+                'paid_amount': round(paid_amt, 2),
+                'balance_amount': balance_amt,
+                'status_key': status_key,
+                'is_paid': is_paid, 'paid_date': row[6],
+                'from_date': row[7], 'to_date': row[8],
+                'payments': [],
+            })
+            total_amount += amt
+            paid_amount += paid_amt
+            pending_amount += balance_amt
+
+        if due_ids:
+            cur.execute("""SELECT id, due_id, payment_date, amount, COALESCE(note, '')
+                           FROM farmer_due_payments
+                           WHERE due_id = ANY(%s)
+                           ORDER BY payment_date ASC, id ASC""", (due_ids,))
+            by_due = {}
+            for p in cur.fetchall():
+                by_due.setdefault(p[1], []).append({
+                    'id': p[0],
+                    'payment_date': p[2],
+                    'amount': float(p[3] or 0),
+                    'note': p[4],
+                })
+            for d in dues_list:
+                d['payments'] = by_due.get(d['id'], [])
+
+        return render_template("farmer_dues.html",
+                               dues=dues_list,
+                               selected_farmer=f['farmer'],
+                               from_date=f['from_date'], to_date=f['to_date'],
+                               status=f['status'],
+                               total_amount=round(total_amount, 2),
+                               paid_amount=round(paid_amount, 2),
+                               pending_amount=round(pending_amount, 2),
+                               farmers=get_farmers_from_database(),
+                               crops=get_crops_from_database(),
+                               today=date_cls.today().isoformat())
+    except Exception as e:
+        try: conn.rollback()
+        except Exception: pass
+        traceback.print_exc()
+        flash(f"Error: {str(e)}", "error")
+        return redirect(url_for('home'))
+    finally:
+        try: cur.close()
+        except Exception: pass
+        conn.close()
+
+
+@app.route("/farmer_dues/<int:due_id>/status", methods=["POST"])
+def farmer_due_status(due_id):
+    """Record a full or partial payment, or reset a due back to pending."""
+    action = request.form.get('action', '')
+    filters = _dues_filters_from(request.form)
+    conn = get_db_connection()
+    if not conn:
+        flash("Database connection failed", "error")
+        return redirect(url_for('farmer_dues', **filters))
+    cur = conn.cursor()
+    try:
+        ensure_farmer_dues_table(conn)
+        if action in ('paid', 'pay'):
+            paid_date = request.form.get('paid_date', '').strip() or date_cls.today().isoformat()
+            cur.execute("""SELECT total_due_amount, COALESCE(paid_amount, 0)
+                           FROM farmer_dues WHERE id = %s""", (due_id,))
+            d_row = cur.fetchone()
+            if not d_row:
+                conn.rollback()
+                flash("Record not found.", "error")
+                return redirect(url_for('farmer_dues', **filters))
+            total_due = Decimal(str(d_row[0] or 0)).quantize(Decimal('0.01'))
+            already_paid = Decimal(str(d_row[1] or 0)).quantize(Decimal('0.01'))
+            remaining = max(Decimal('0.00'), total_due - already_paid)
+            if remaining <= 0:
+                flash("This due is already fully paid.", "info")
+                return redirect(url_for('farmer_dues', **filters))
+
+            raw_amt = (request.form.get('payment_amount') or '').strip()
+            if raw_amt:
+                try:
+                    pay_amt = Decimal(raw_amt).quantize(Decimal('0.01'))
+                except (InvalidOperation, ValueError):
+                    flash("Invalid payment amount.", "error")
+                    return redirect(url_for('farmer_dues', **filters))
+            else:
+                pay_amt = remaining
+
+            if pay_amt <= 0:
+                flash("Payment amount must be greater than zero.", "error")
+                return redirect(url_for('farmer_dues', **filters))
+            if pay_amt > remaining:
+                pay_amt = remaining
+
+            note_txt = 'Partial payment' if pay_amt < remaining else ('Final payment' if already_paid > 0 else 'Full payment')
+            cur.execute("""INSERT INTO farmer_due_payments (due_id, payment_date, amount, note)
+                           VALUES (%s, %s, %s, %s)""",
+                        (due_id, paid_date, pay_amt, note_txt))
+            res = _sync_farmer_due_totals(cur, due_id)
+            conn.commit()
+            _, new_paid, now_full = res
+            new_bal = max(0.0, float(total_due) - new_paid)
+            if now_full:
+                flash(f"✅ Payment of Rs. {float(pay_amt):,.2f} recorded. Due is now fully PAID.", "success")
+            else:
+                flash(f"✅ Partial payment of Rs. {float(pay_amt):,.2f} recorded. Remaining balance: Rs. {new_bal:,.2f}.", "success")
+        elif action == 'unpaid':
+            cur.execute("DELETE FROM farmer_due_payments WHERE due_id = %s", (due_id,))
+            cur.execute("UPDATE farmer_dues SET is_paid = FALSE, paid_amount = 0, paid_date = NULL WHERE id = %s",
+                        (due_id,))
+            if cur.rowcount == 0:
+                conn.rollback()
+                flash("Record not found.", "error")
+            else:
+                conn.commit()
+                flash("↩️ Payments cleared and marked as PENDING again.", "success")
+        else:
+            flash("Unknown action.", "error")
+            return redirect(url_for('farmer_dues', **filters))
+    except Exception as e:
+        conn.rollback()
+        traceback.print_exc()
+        flash(f"Error: {str(e)}", "error")
+    finally:
+        cur.close(); conn.close()
+    return redirect(url_for('farmer_dues', **filters))
+
+
+@app.route("/farmer_dues/payment/<int:payment_id>/delete", methods=["POST"])
+def delete_farmer_due_payment(payment_id):
+    """Remove one partial/full payment entry and recalculate the parent due balance."""
+    filters = _dues_filters_from(request.form)
+    conn = get_db_connection()
+    if not conn:
+        flash("Database connection failed", "error")
+        return redirect(url_for('farmer_dues', **filters))
+    cur = conn.cursor()
+    try:
+        ensure_farmer_dues_table(conn)
+        cur.execute("SELECT due_id FROM farmer_due_payments WHERE id = %s", (payment_id,))
+        row = cur.fetchone()
+        if not row:
+            conn.rollback()
+            flash("Payment entry not found.", "error")
+        else:
+            due_id = row[0]
+            cur.execute("DELETE FROM farmer_due_payments WHERE id = %s", (payment_id,))
+            _sync_farmer_due_totals(cur, due_id)
+            conn.commit()
+            flash("↩️ Payment entry removed and balance updated.", "success")
+    except Exception as e:
+        conn.rollback()
+        traceback.print_exc()
+        flash(f"Error: {str(e)}", "error")
+    finally:
+        cur.close(); conn.close()
+    return redirect(url_for('farmer_dues', **filters))
+
+
+@app.route("/delete_farmer_due/<int:id>", methods=["POST"])
+def delete_farmer_due(id):
+    conn = get_db_connection()
+    if not conn:
+        flash("Database connection failed", "error")
+        return redirect(url_for('farmer_dues'))
+
+    cur = conn.cursor()
+    try:
+        cur.execute("DELETE FROM farmer_dues WHERE id = %s", (id,))
+        conn.commit()
+        flash("🗑️ Record deleted successfully.", "success")
+    except Exception as e:
+        conn.rollback()
+        flash(f"Error deleting record: {str(e)}", "error")
+    finally:
+        cur.close()
+        conn.close()
+
+    # keep the user's current search / date / status filter after deleting
+    return redirect(url_for('farmer_dues', **_dues_filters_from(request.form)))
+
+# ================================================
+# PROFIT & LOSS
+#   Income   : crop sales + daily tractor income + sugarcane sales + sugarcane transport + farmer dues
+#   Expenses : purchases (fertilizer, medicine, weedicide, diesel), labour,
+#              other expenses, sugarcane transport (t_amount) + harvesting (h_amount)
+#   (the *_uses tables are NOT counted - they are what farmers are charged,
+#    counting them as well would count the same cost twice; farmer_dues captures
+#    the sharecropper's recoverable share as Income)
+# Add or remove lines in the two lists inside calc_profit_loss() to change the rules.
+# ================================================
+def _sum(cur, table, date_col, amt_col, from_date, to_date):
+    """Total of one column in a date range. Returns 0 if the table/column is missing."""
+    sql = f"SELECT COALESCE(SUM({amt_col}), 0) FROM {table} WHERE 1=1"
+    params = []
+    if from_date:
+        sql += f" AND {date_col} >= %s"; params.append(from_date)
+    if to_date:
+        sql += f" AND {date_col} <= %s"; params.append(to_date)
+    try:
+        cur.execute(sql, params)
+        return float(cur.fetchone()[0] or 0)
+    except Exception as e:
+        cur.connection.rollback()
+        logger.error(f"_sum({table}.{amt_col}) error: {e}")
+        return 0.0
+
+
+def _farmer_dues_totals(cur, from_date, to_date, dues_mode='all'):
+    """Compute Farmer Dues income and Sundry Debtors roll-forward for [from_date, to_date].
+    Returns dict with:
+      - active_income: cash collected if dues_mode='paid', else collected_total + closing_pending
+      - opening_pending: unpaid prior-FY dues carried forward as of from_date
+      - new_dues: dues generated in [from_date, to_date]
+      - collected_total / collected_prior / collected_current: cash collected in [from_date, to_date]
+      - closing_pending: balance unpaid as of to_date carried forward to next FY
+    """
+    zero = {
+        'active_income': 0.0,
+        'opening_pending': 0.0,
+        'new_dues': 0.0,
+        'collected_total': 0.0,
+        'collected_prior': 0.0,
+        'collected_current': 0.0,
+        'closing_pending': 0.0,
+    }
+    try:
+        # 1) Opening balance carried forward from before from_date
+        opening_pending = 0.0
+        if from_date:
+            cur.execute("SELECT COALESCE(SUM(total_due_amount), 0) FROM farmer_dues WHERE report_date < %s", (from_date,))
+            prior_billed = float((cur.fetchone() or (0,))[0] or 0)
+            cur.execute("""SELECT COALESCE(SUM(p.amount), 0)
+                           FROM farmer_due_payments p
+                           JOIN farmer_dues d ON d.id = p.due_id
+                           WHERE d.report_date < %s AND p.payment_date < %s""", (from_date, from_date))
+            prior_paid = float((cur.fetchone() or (0,))[0] or 0)
+            opening_pending = max(0.0, round(prior_billed - prior_paid, 2))
+
+        # 2) New dues billed within [from_date, to_date]
+        sql_new = "SELECT COALESCE(SUM(total_due_amount), 0) FROM farmer_dues WHERE 1=1"
+        new_params = []
+        if from_date:
+            sql_new += " AND report_date >= %s"; new_params.append(from_date)
+        if to_date:
+            sql_new += " AND report_date <= %s"; new_params.append(to_date)
+        cur.execute(sql_new, new_params)
+        new_dues = float((cur.fetchone() or (0,))[0] or 0)
+
+        # 3) Payments actually received within [from_date, to_date] (split between prior FY vs current FY)
+        sql_col = (
+            "SELECT COALESCE(SUM(p.amount), 0), "
+            + ("COALESCE(SUM(CASE WHEN d.report_date < %s THEN p.amount ELSE 0 END), 0) "
+               if from_date else "0 ")
+            + "FROM farmer_due_payments p "
+            "JOIN farmer_dues d ON d.id = p.due_id WHERE 1=1"
+        )
+        col_params = [from_date] if from_date else []
+        if from_date:
+            sql_col += " AND p.payment_date >= %s"; col_params.append(from_date)
+        if to_date:
+            sql_col += " AND p.payment_date <= %s"; col_params.append(to_date)
+        cur.execute(sql_col, col_params)
+        c_row = cur.fetchone() or (0, 0)
+        collected_total = float(c_row[0] or 0)
+        collected_prior = float(c_row[1] or 0)
+        collected_current = max(0.0, round(collected_total - collected_prior, 2))
+
+        # 4) Closing balance carried forward to next Financial Year
+        closing_pending = max(0.0, round(opening_pending + new_dues - collected_total, 2))
+
+        active_income = collected_total if dues_mode == 'paid' else round(collected_total + closing_pending, 2)
+        return {
+            'active_income': round(active_income, 2),
+            'opening_pending': opening_pending,
+            'new_dues': round(new_dues, 2),
+            'collected_total': round(collected_total, 2),
+            'collected_prior': round(collected_prior, 2),
+            'collected_current': collected_current,
+            'closing_pending': closing_pending,
+        }
+    except Exception as e:
+        cur.connection.rollback()
+        logger.error(f"_farmer_dues_totals error: {e}")
+        return zero
+
+
+def _daily_tractor_dues_totals(cur, from_date, to_date, dues_mode='all'):
+    """Compute Daily Tractor Farmer Dues income and carry-forward for [from_date, to_date].
+    Mirrors _farmer_dues_totals:
+      - opening_pending: unpaid daily_tractor balance carried forward before from_date
+      - new_dues: total tractor amount billed in [from_date, to_date]
+      - collected_total: advances on s_date + payment_transactions received in [from_date, to_date]
+      - collected_prior / collected_current: collections applied to prior-FY vs current-FY jobs
+      - closing_pending: remaining unpaid tractor dues as of to_date carried forward to next FY
+    """
+    zero = {
+        'active_income': 0.0,
+        'opening_pending': 0.0,
+        'new_dues': 0.0,
+        'collected_total': 0.0,
+        'collected_prior': 0.0,
+        'collected_current': 0.0,
+        'closing_pending': 0.0,
+    }
+    try:
+        has_pt = True
+        try:
+            cur.execute("SELECT 1 FROM payment_transactions LIMIT 1")
+        except Exception:
+            cur.connection.rollback()
+            has_pt = False
+
+        not_exists_pt = " AND NOT EXISTS (SELECT 1 FROM payment_transactions pt WHERE pt.sl_no = dt.sl_no)" if has_pt else ""
+        legacy_bal_expr = (
+            "COALESCE(dt.balance_amount, "
+            "CASE WHEN COALESCE(dt.amount, 0) > COALESCE(dt.advance_amount, 0) "
+            "THEN COALESCE(dt.amount, 0) - COALESCE(dt.advance_amount, 0) ELSE 0 END)"
+        )
+
+        # 1) Opening balance carried forward from before from_date
+        opening_pending = 0.0
+        if from_date:
+            cur.execute(
+                "SELECT COALESCE(SUM(amount), 0), COALESCE(SUM(advance_amount), 0) "
+                "FROM daily_tractor WHERE s_date < %s",
+                (from_date,),
+            )
+            p_row = cur.fetchone() or (0, 0)
+            prior_billed = float(p_row[0] or 0)
+            prior_advances = float(p_row[1] or 0)
+
+            prior_tx_paid = 0.0
+            if has_pt:
+                cur.execute(
+                    """SELECT COALESCE(SUM(pt.amount), 0)
+                       FROM payment_transactions pt
+                       JOIN daily_tractor dt ON dt.sl_no = pt.sl_no
+                       WHERE dt.s_date < %s AND pt.payment_date::date < %s""",
+                    (from_date, from_date),
+                )
+                prior_tx_paid = float((cur.fetchone() or (0,))[0] or 0)
+
+            prior_legacy_paid = 0.0
+            try:
+                cur.execute(
+                    f"""SELECT COALESCE(SUM({legacy_bal_expr}), 0)
+                        FROM daily_tractor dt
+                        WHERE dt.s_date < %s
+                          AND COALESCE(dt.paid, FALSE) = TRUE
+                          AND COALESCE(dt.payment_verified_at::date, dt.s_date) < %s{not_exists_pt}""",
+                    (from_date, from_date),
+                )
+                prior_legacy_paid = float((cur.fetchone() or (0,))[0] or 0)
+            except Exception:
+                cur.connection.rollback()
+                cur.execute(
+                    f"""SELECT COALESCE(SUM({legacy_bal_expr}), 0)
+                        FROM daily_tractor dt
+                        WHERE dt.s_date < %s
+                          AND COALESCE(dt.paid, FALSE) = TRUE{not_exists_pt}""",
+                    (from_date,),
+                )
+                prior_legacy_paid = float((cur.fetchone() or (0,))[0] or 0)
+
+            opening_pending = max(0.0, round(prior_billed - prior_advances - prior_tx_paid - prior_legacy_paid, 2))
+
+        # 2) New tractor jobs billed & upfront advances within [from_date, to_date]
+        sql_new = "SELECT COALESCE(SUM(amount), 0), COALESCE(SUM(advance_amount), 0) FROM daily_tractor WHERE 1=1"
+        new_params = []
+        if from_date:
+            sql_new += " AND s_date >= %s"; new_params.append(from_date)
+        if to_date:
+            sql_new += " AND s_date <= %s"; new_params.append(to_date)
+        cur.execute(sql_new, new_params)
+        n_row = cur.fetchone() or (0, 0)
+        new_billed = float(n_row[0] or 0)
+        new_advances = float(n_row[1] or 0)
+
+        # 3) Payments received within [from_date, to_date]
+        tx_total = 0.0
+        tx_prior = 0.0
+        if has_pt:
+            sql_tx = (
+                "SELECT COALESCE(SUM(pt.amount), 0), "
+                + ("COALESCE(SUM(CASE WHEN dt.s_date < %s THEN pt.amount ELSE 0 END), 0) " if from_date else "0 ")
+                + "FROM payment_transactions pt JOIN daily_tractor dt ON dt.sl_no = pt.sl_no WHERE 1=1"
+            )
+            tx_params = [from_date] if from_date else []
+            if from_date:
+                sql_tx += " AND pt.payment_date::date >= %s"; tx_params.append(from_date)
+            if to_date:
+                sql_tx += " AND pt.payment_date::date <= %s"; tx_params.append(to_date)
+            cur.execute(sql_tx, tx_params)
+            t_row = cur.fetchone() or (0, 0)
+            tx_total = float(t_row[0] or 0)
+            tx_prior = float(t_row[1] or 0)
+
+        legacy_total = 0.0
+        legacy_prior = 0.0
+        try:
+            sql_leg = (
+                f"SELECT COALESCE(SUM({legacy_bal_expr}), 0), "
+                + (f"COALESCE(SUM(CASE WHEN dt.s_date < %s THEN {legacy_bal_expr} ELSE 0 END), 0) " if from_date else "0 ")
+                + f"FROM daily_tractor dt WHERE COALESCE(dt.paid, FALSE) = TRUE{not_exists_pt}"
+            )
+            leg_params = [from_date] if from_date else []
+            if from_date:
+                sql_leg += " AND COALESCE(dt.payment_verified_at::date, dt.s_date) >= %s"; leg_params.append(from_date)
+            if to_date:
+                sql_leg += " AND COALESCE(dt.payment_verified_at::date, dt.s_date) <= %s"; leg_params.append(to_date)
+            cur.execute(sql_leg, leg_params)
+            l_row = cur.fetchone() or (0, 0)
+            legacy_total = float(l_row[0] or 0)
+            legacy_prior = float(l_row[1] or 0)
+        except Exception:
+            cur.connection.rollback()
+            sql_leg = (
+                f"SELECT COALESCE(SUM({legacy_bal_expr}), 0), "
+                + (f"COALESCE(SUM(CASE WHEN dt.s_date < %s THEN {legacy_bal_expr} ELSE 0 END), 0) " if from_date else "0 ")
+                + f"FROM daily_tractor dt WHERE COALESCE(dt.paid, FALSE) = TRUE{not_exists_pt}"
+            )
+            leg_params = [from_date] if from_date else []
+            if from_date:
+                sql_leg += " AND dt.s_date >= %s"; leg_params.append(from_date)
+            if to_date:
+                sql_leg += " AND dt.s_date <= %s"; leg_params.append(to_date)
+            cur.execute(sql_leg, leg_params)
+            l_row = cur.fetchone() or (0, 0)
+            legacy_total = float(l_row[0] or 0)
+            legacy_prior = float(l_row[1] or 0)
+
+        collected_total = round(new_advances + tx_total + legacy_total, 2)
+        collected_prior = round(tx_prior + legacy_prior, 2)
+        collected_current = max(0.0, round(collected_total - collected_prior, 2))
+
+        # 4) Closing pending tractor balance carried forward to next Financial Year
+        closing_pending = max(0.0, round(opening_pending + new_billed - collected_total, 2))
+        active_income = collected_total if dues_mode == 'paid' else round(collected_total + closing_pending, 2)
+        return {
+            'active_income': round(active_income, 2),
+            'opening_pending': opening_pending,
+            'new_dues': round(new_billed, 2),
+            'collected_total': collected_total,
+            'collected_prior': collected_prior,
+            'collected_current': collected_current,
+            'closing_pending': closing_pending,
+        }
+    except Exception as e:
+        cur.connection.rollback()
+        logger.error(f"_daily_tractor_dues_totals error: {e}")
+        return zero
+
+
+def calc_profit_loss(from_date='', to_date='', dues_mode='all'):
+    conn = get_db_connection()
+    if not conn:
+        return None
+    try:
+        try:
+            ensure_farmer_dues_table(conn)
+        except Exception:
+            conn.rollback()
+        cur = conn.cursor()
+        S = lambda t, d, a: _sum(cur, t, d, a, from_date, to_date)
+        dues_info = _farmer_dues_totals(cur, from_date, to_date, dues_mode=dues_mode)
+        tractor_info = _daily_tractor_dues_totals(cur, from_date, to_date, dues_mode=dues_mode)
+
+        income = [
+            ("Crop sales",                                  S('sold_crop', 'idate', 'amount')),
+            ("Daily tractor dues collected (Paid)",         tractor_info['collected_total']),
+        ]
+        if dues_mode != 'paid':
+            income.append(("Daily tractor dues pending (Receivable c/f)", tractor_info['closing_pending']))
+        income.extend([
+            ("Sugarcane sales",                             S('sugarcane_n', 's_date', 'amount')),
+            ("Sugarcane transport amount",                  S('sugarcane_transport', 'i_date', 'COALESCE(amount, wet * transport_charge)')),
+            ("Farmer dues collected (Paid)",                dues_info['collected_total']),
+        ])
+        if dues_mode != 'paid':
+            income.append(("Farmer dues pending (Receivable c/f)", dues_info['closing_pending']))
+        expenses = [
+            ("Fertilizer purchase",          S('fertilizer_purchase', 'i_date', 'amount')),
+            ("Medicine purchase",            S('medicine_purchase', 'p_date', 'amount')),
+            ("Weedicide purchase",           S('weedicide_purchase', 'p_date', 'amount')),
+            ("Diesel",                       S('diesel_purchase', 'purchase_date', 'amount')),
+            ("Labour payments",              S('labour_payment', 'i_date', 'amount')),
+            ("Other expenses",               S('expenses', 'idate', 'amount')),
+            ("Sugarcane transport (t_amount)",  S('sugarcane_n', 's_date', 't_amount')),
+            ("Sugarcane harvesting (h_amount)", S('sugarcane_n', 's_date', 'h_amount')),
+        ]
+        cur.close()
+
+        total_income = sum(v for _, v in income)
+        total_expense = sum(v for _, v in expenses)
+        profit = total_income - total_expense
+        total_dues_pending = round(dues_info['closing_pending'] + tractor_info['closing_pending'], 2)
+        return {
+            'income': income, 'expenses': expenses,
+            'total_income': total_income, 'total_expense': total_expense,
+            'profit': profit,
+            'margin': (profit / total_income * 100) if total_income else 0.0,
+            'farmer_dues_total': dues_info['new_dues'],
+            'farmer_dues_paid': dues_info['collected_total'],
+            'farmer_dues_pending': dues_info['closing_pending'],
+            'farmer_dues_opening': dues_info['opening_pending'],
+            'farmer_dues_collected_prior': dues_info['collected_prior'],
+            'farmer_dues_collected_current': dues_info['collected_current'],
+            'tractor_dues_total': tractor_info['new_dues'],
+            'tractor_dues_paid': tractor_info['collected_total'],
+            'tractor_dues_pending': tractor_info['closing_pending'],
+            'tractor_dues_opening': tractor_info['opening_pending'],
+            'tractor_dues_collected_prior': tractor_info['collected_prior'],
+            'tractor_dues_collected_current': tractor_info['collected_current'],
+            'total_dues_pending': total_dues_pending,
+        }
+    finally:
+        conn.close()
+
+
+def _fmt_dmy(iso_str):
+    d = _parse_iso_date(iso_str)
+    return d.strftime('%d-%m-%Y') if d else (iso_str or '')
+
+
+def _build_ca_statement_meta(from_date, to_date, selected_fy, fy_type, data):
+    total_income = float(data.get('total_income') or 0)
+    total_expense = float(data.get('total_expense') or 0)
+    profit = float(data.get('profit') or 0)
+    grand_total = max(total_income, total_expense)
+
+    fy_short = ''
+    ay_short = ''
+    as_on_label = ''
+    if str(selected_fy or '').isdigit():
+        sy = int(selected_fy)
+        fy_short = f"{sy}-{str(sy + 1)[-2:]}"
+        ay_short = f"{sy + 1}-{str(sy + 2)[-2:]}"
+    elif from_date and to_date:
+        fd = _parse_iso_date(from_date)
+        td = _parse_iso_date(to_date)
+        if fd and td and fd.year < td.year:
+            fy_short = f"{fd.year}-{str(td.year)[-2:]}"
+            ay_short = f"{fd.year + 1}-{str(td.year + 1)[-2:]}"
+
+    td_parsed = _parse_iso_date(to_date)
+    if td_parsed:
+        as_on_label = td_parsed.strftime('%d %B %Y')
+    elif from_date:
+        as_on_label = f"From {_fmt_dmy(from_date)}"
+    else:
+        as_on_label = "All Records"
+
+    if from_date and to_date:
+        period_display = f"{_fmt_dmy(from_date)} to {_fmt_dmy(to_date)}"
+    elif from_date:
+        period_display = f"From {_fmt_dmy(from_date)}"
+    elif to_date:
+        period_display = f"Up to {_fmt_dmy(to_date)}"
+    else:
+        period_display = "All Time (All Records)"
+
+    dr_rows = [{'label': f"To {name}", 'raw_name': name, 'amount': float(val or 0), 'is_net': False}
+               for name, val in data.get('expenses', [])]
+    cr_rows = [{'label': f"By {name}", 'raw_name': name, 'amount': float(val or 0), 'is_net': False}
+               for name, val in data.get('income', [])]
+
+    if profit >= 0:
+        dr_rows.append({'label': 'To Net Profit transferred to Capital A/c', 'raw_name': 'Net Profit', 'amount': profit, 'is_net': True, 'net_kind': 'profit'})
+    else:
+        cr_rows.append({'label': 'By Net Loss transferred to Capital A/c', 'raw_name': 'Net Loss', 'amount': abs(profit), 'is_net': True, 'net_kind': 'loss'})
+
+    return {
+        'fy_short': fy_short,
+        'ay_short': ay_short if fy_type == 'standard' else '',
+        'as_on_label': as_on_label,
+        'period_display': period_display,
+        'grand_total': grand_total,
+        'dr_rows': dr_rows,
+        'cr_rows': cr_rows,
+    }
+
+
+def _resolve_profit_loss_context(args):
+    from_date = args.get('from_date', '').strip()
+    to_date = args.get('to_date', '').strip()
+    selected_fy = args.get('fy', '').strip()
+    fy_type = (args.get('fy_type') or 'agri').strip().lower()
+    if fy_type not in ('agri', 'standard'):
+        fy_type = 'agri'
+    dues_mode = (args.get('dues_mode') or 'all').strip().lower()
+    if dues_mode not in ('all', 'paid'):
+        dues_mode = 'all'
+
+    raw_view = (args.get('view') or '').strip().lower()
+    if raw_view in ('ca', 'simple'):
+        report_view = raw_view
+    else:
+        report_view = 'ca' if fy_type == 'standard' else 'simple'
+
+    base_cfg = get_fy_settings()
+    agri_cfg = dict(
+        base_cfg,
+        agri_start_month=6,
+        agri_start_day=1,
+        agri_end_month=5,
+        agri_end_day=31,
+        agri_end_next_year=True,
+    )
+    _format_fy_rule_labels(agri_cfg)
+    standard_cfg = dict(
+        base_cfg,
+        agri_start_month=4,
+        agri_start_day=1,
+        agri_end_month=3,
+        agri_end_day=31,
+        agri_end_next_year=True,
+    )
+    _format_fy_rule_labels(standard_cfg)
+
+    active_cfg = standard_cfg if fy_type == 'standard' else agri_cfg
+    allow_auto = ('fy' not in args and 'from_date' not in args and 'to_date' not in args)
+    from_date, to_date, selected_fy = resolve_fy_state(
+        'agri', from_date, to_date, selected_fy, allow_auto=allow_auto, settings=active_cfg
+    )
+
+    pl_fy_options_agri = fy_options('agri', settings=agri_cfg)
+    pl_fy_options_standard = fy_options('agri', settings=standard_cfg)
+    pl_current_agri = fy_summary('agri', settings=agri_cfg)
+    pl_current_standard = fy_summary('agri', settings=standard_cfg)
+
+    data = calc_profit_loss(from_date, to_date, dues_mode=dues_mode)
+    if data is None:
+        return None
+
+    ca_meta = _build_ca_statement_meta(from_date, to_date, selected_fy, fy_type, data)
+    return {
+        **data,
+        'from_date': from_date,
+        'to_date': to_date,
+        'selected_fy': selected_fy,
+        'fy_type': fy_type,
+        'dues_mode': dues_mode,
+        'report_view': report_view,
+        'ca_meta': ca_meta,
+        'pl_fy_options': pl_fy_options_standard if fy_type == 'standard' else pl_fy_options_agri,
+        'pl_fy_label': active_cfg.get('agri_label', '1 Jun - 31 May'),
+        'pl_fy_options_agri': pl_fy_options_agri,
+        'pl_fy_options_standard': pl_fy_options_standard,
+        'pl_current_agri': pl_current_agri,
+        'pl_current_standard': pl_current_standard,
+    }
+
+
+@app.route("/profit_loss")
+def profit_loss():
+    ctx = _resolve_profit_loss_context(request.args)
+    if ctx is None:
+        flash("Database connection failed", "error")
+        return redirect(url_for('home'))
+    return render_template("profit_loss.html", **ctx)
+
+
+@app.route("/download-profit-loss-pdf")
+def download_profit_loss_pdf():
+    open_inline = request.args.get('inline', '').strip() == '1'
+    try:
+        if not PLAYWRIGHT_AVAILABLE:
+            flash("Playwright not available.", "error")
+            return redirect(url_for('profit_loss'))
+
+        ctx = _resolve_profit_loss_context(request.args)
+        if ctx is None:
+            flash("Database connection failed", "error")
+            return redirect(url_for('profit_loss'))
+
+        ca = ctx['ca_meta']
+        dr_rows = ca['dr_rows']
+        cr_rows = ca['cr_rows']
+        max_rows = max(len(dr_rows), len(cr_rows))
+
+        def _esc(v):
+            s = str(v) if v is not None else ''
+            return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+        def _amt(v):
+            return f"{float(v or 0):,.2f}"
+
+        t_rows_html = []
+        for idx in range(max_rows):
+            dr = dr_rows[idx] if idx < len(dr_rows) else None
+            cr = cr_rows[idx] if idx < len(cr_rows) else None
+
+            if dr:
+                dr_cls = ' class="net-profit"' if dr.get('is_net') else ''
+                dr_sub = ''
+                if not dr.get('is_net'):
+                    rn = dr.get('raw_name', '').lower()
+                    if 't_amount' in rn:
+                        dr_sub = '<div class="sub">sugarcane_n.t_amount</div>'
+                    elif 'h_amount' in rn:
+                        dr_sub = '<div class="sub">sugarcane_n.h_amount</div>'
+                dr_cells = f'<td{dr_cls}>{_esc(dr["label"])}{dr_sub}</td><td class="num{" net-profit" if dr.get("is_net") else ""}">{_amt(dr["amount"])}</td>'
+            else:
+                dr_cells = '<td>&nbsp;</td><td class="num">&nbsp;</td>'
+
+            if cr:
+                cr_cls = ' class="net-loss"' if cr.get('is_net') else ''
+                cr_sub = ''
+                if not cr.get('is_net'):
+                    rn = cr.get('raw_name', '').lower()
+                    if 'daily tractor dues collected' in rn:
+                        cr_sub = (f'<div class="sub">Advances + payments received (Prior FY: Rs. {_amt(ctx.get("tractor_dues_collected_prior", 0))} '
+                                  f'&middot; Current FY: Rs. {_amt(ctx.get("tractor_dues_collected_current", 0))})</div>')
+                    elif 'daily tractor dues pending' in rn:
+                        cr_sub = (f'<div class="sub">Opening Rs. {_amt(ctx.get("tractor_dues_opening", 0))} '
+                                  f'+ New Rs. {_amt(ctx.get("tractor_dues_total", 0))} '
+                                  f'&minus; Collected Rs. {_amt(ctx.get("tractor_dues_paid", 0))} '
+                                  f'= Unpaid balance carried forward</div>')
+                    elif 'farmer dues collected' in rn:
+                        cr_sub = (f'<div class="sub">Payments received in period (Prior FY: Rs. {_amt(ctx.get("farmer_dues_collected_prior", 0))} '
+                                  f'&middot; Current FY: Rs. {_amt(ctx.get("farmer_dues_collected_current", 0))})</div>')
+                    elif 'farmer dues pending' in rn or 'farmer dues' in rn:
+                        cr_sub = (f'<div class="sub">Opening Rs. {_amt(ctx.get("farmer_dues_opening", 0))} '
+                                  f'+ New Rs. {_amt(ctx["farmer_dues_total"])} '
+                                  f'&minus; Collected Rs. {_amt(ctx["farmer_dues_paid"])} '
+                                  f'= Unpaid balance carried forward</div>')
+                    elif 'sugarcane sales' in rn:
+                        cr_sub = '<div class="sub">sugarcane_n.amount</div>'
+                    elif 'transport' in rn:
+                        cr_sub = '<div class="sub">sugarcane_transport.amount</div>'
+                cr_cells = f'<td{cr_cls}>{_esc(cr["label"])}{cr_sub}</td><td class="num{" net-loss" if cr.get("is_net") else ""}">{_amt(cr["amount"])}</td>'
+            else:
+                cr_cells = '<td>&nbsp;</td><td class="num">&nbsp;</td>'
+
+            t_rows_html.append(f"<tr>{dr_cells}{cr_cells}</tr>")
+
+        fy_badge = f"Financial Year: <b>{_esc(ca['fy_short'])}</b>" if ca['fy_short'] else "Period Statement"
+        ay_badge = f" &nbsp;|&nbsp; Assessment Year: <b>{_esc(ca['ay_short'])}</b>" if ca['ay_short'] else ""
+        basis_txt = "Collected + Pending Receivable c/f" if ctx['dues_mode'] != 'paid' else "Receipt / Cash Basis (Paid Dues Only)"
+        print_dt = datetime.now().strftime('%d-%m-%Y %I:%M %p')
+        profit_val = float(ctx['profit'] or 0)
+        net_label = "NET PROFIT" if profit_val >= 0 else "NET LOSS"
+        net_color = "#14532d" if profit_val >= 0 else "#991b1b"
+
+        html = f"""<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><style>
+@page {{ size: A4 portrait; margin: 12mm; }}
+* {{ box-sizing: border-box; margin: 0; padding: 0; }}
+body {{ font-family: "Times New Roman", "Liberation Serif", Georgia, serif; color: #111827; font-size: 10.5pt; line-height: 1.45; }}
+.ca-header {{ text-align: center; border-bottom: 2px solid #111827; padding-bottom: 10px; margin-bottom: 12px; }}
+.ca-firm {{ font-size: 15pt; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; }}
+.ca-title {{ font-size: 12.5pt; font-weight: 700; margin-top: 3px; text-decoration: underline; text-underline-offset: 3px; }}
+.ca-period {{ font-size: 10pt; margin-top: 4px; color: #374151; }}
+.ca-meta {{ display: flex; justify-content: space-between; font-size: 9.5pt; margin-bottom: 10px; padding: 6px 10px; background: #f8fafc; border: 1px solid #cbd5e1; font-family: Arial, sans-serif; }}
+.dr-cr-head {{ display: flex; justify-content: space-between; font-size: 9.5pt; font-weight: 700; margin-bottom: 4px; padding: 0 4px; }}
+table.t-account {{ width: 100%; border-collapse: collapse; border: 1.5px solid #111827; font-family: Arial, sans-serif; font-size: 9.5pt; }}
+table.t-account thead th {{ background: #e5e7eb; border: 1px solid #374151; padding: 7px 8px; text-align: left; font-size: 9pt; text-transform: uppercase; }}
+table.t-account thead th.num {{ text-align: right; width: 112px; }}
+table.t-account tbody td {{ border-left: 1px solid #9ca3af; border-right: 1px solid #9ca3af; border-bottom: 1px dotted #d1d5db; padding: 6px 8px; vertical-align: top; }}
+table.t-account tbody td:nth-child(2) {{ border-right: 2px solid #111827; }}
+table.t-account thead th:nth-child(2) {{ border-right: 2px solid #111827; }}
+table.t-account tfoot td {{ border-top: 1.5px solid #111827; border-bottom: 3px double #111827; border-left: 1px solid #9ca3af; border-right: 1px solid #9ca3af; padding: 7px 8px; font-weight: 700; background: #f3f4f6; }}
+table.t-account tfoot td:nth-child(2) {{ border-right: 2px solid #111827; }}
+.num {{ text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }}
+.sub {{ font-size: 7.5pt; color: #6b7280; margin-top: 1px; }}
+.net-profit {{ font-weight: 700; color: #14532d; background: #f0fdf4; }}
+.net-loss {{ font-weight: 700; color: #991b1b; background: #fef2f2; }}
+.summary-strip {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; font-family: Arial, sans-serif; }}
+.s-box {{ border: 1px solid #cbd5e1; padding: 7px 9px; background: #f9fafb; }}
+.s-box .lbl {{ font-size: 7.5pt; text-transform: uppercase; color: #4b5563; font-weight: 700; }}
+.s-box .val {{ font-size: 10.5pt; font-weight: 700; margin-top: 2px; }}
+.schedule {{ margin-top: 14px; border: 1px solid #cbd5e1; padding: 8px 10px; font-family: Arial, sans-serif; font-size: 8.8pt; background: #fcfcfd; }}
+.schedule h4 {{ font-size: 9.2pt; text-transform: uppercase; margin-bottom: 4px; border-bottom: 1px solid #e5e7eb; padding-bottom: 3px; }}
+.sign-row {{ display: flex; justify-content: space-between; margin-top: 34px; padding-top: 8px; font-family: Arial, sans-serif; font-size: 9pt; }}
+.sign-box {{ text-align: center; min-width: 190px; }}
+.sign-line {{ border-top: 1px solid #111827; padding-top: 4px; font-weight: 700; }}
+</style></head><body>
+<div class="ca-header">
+    <div class="ca-firm">AgriLedger &mdash; Agriculture Operations</div>
+    <div class="ca-title">PROFIT &amp; LOSS ACCOUNT</div>
+    <div class="ca-period">For the Period Ended {_esc(ca['as_on_label'])} ({_esc(ca['period_display'])})</div>
+</div>
+<div class="ca-meta">
+    <span>{fy_badge}{ay_badge}</span>
+    <span>Farmer Dues Basis: <b>{_esc(basis_txt)}</b></span>
+</div>
+<div class="dr-cr-head"><span>Dr. (Expenditure)</span><span>Cr. (Income / Receipts)</span></div>
+<table class="t-account">
+    <thead>
+        <tr>
+            <th>Particulars</th><th class="num">Amount (Rs.)</th>
+            <th>Particulars</th><th class="num">Amount (Rs.)</th>
+        </tr>
+    </thead>
+    <tbody>
+        {''.join(t_rows_html)}
+    </tbody>
+    <tfoot>
+        <tr>
+            <td>Total (Dr.)</td><td class="num">Rs. {_amt(ca['grand_total'])}</td>
+            <td>Total (Cr.)</td><td class="num">Rs. {_amt(ca['grand_total'])}</td>
+        </tr>
+    </tfoot>
+</table>
+<div class="summary-strip">
+    <div class="s-box"><div class="lbl">Total Receipts (Cr.)</div><div class="val">Rs. {_amt(ctx['total_income'])}</div></div>
+    <div class="s-box"><div class="lbl">Total Expenditure (Dr.)</div><div class="val">Rs. {_amt(ctx['total_expense'])}</div></div>
+    <div class="s-box"><div class="lbl">{net_label}</div><div class="val" style="color:{net_color}">Rs. {_amt(abs(profit_val))}</div></div>
+    <div class="s-box"><div class="lbl">Net Margin</div><div class="val">{float(ctx['margin'] or 0):,.1f}%</div></div>
+</div>
+<div class="schedule">
+    <h4>Schedule &mdash; Farmer Dues &amp; Daily Tractor Dues (Sundry Debtors Roll-Forward)</h4>
+    <div><b>Farmer Dues (Crop):</b> Opening (b/f): <b>Rs. {_amt(ctx.get('farmer_dues_opening', 0))}</b> &nbsp;|&nbsp; + New Billed: <b>Rs. {_amt(ctx['farmer_dues_total'])}</b> &nbsp;|&nbsp; &minus; Collected: <b>Rs. {_amt(ctx['farmer_dues_paid'])}</b> (Prior FY: Rs. {_amt(ctx.get('farmer_dues_collected_prior', 0))}, Current: Rs. {_amt(ctx.get('farmer_dues_collected_current', 0))}) &nbsp;|&nbsp; = Closing Pending (c/f): <b>Rs. {_amt(ctx['farmer_dues_pending'])}</b></div>
+    <div style="margin-top:3px;"><b>Daily Tractor Dues:</b> Opening (b/f): <b>Rs. {_amt(ctx.get('tractor_dues_opening', 0))}</b> &nbsp;|&nbsp; + New Billed: <b>Rs. {_amt(ctx.get('tractor_dues_total', 0))}</b> &nbsp;|&nbsp; &minus; Collected: <b>Rs. {_amt(ctx.get('tractor_dues_paid', 0))}</b> (Prior FY: Rs. {_amt(ctx.get('tractor_dues_collected_prior', 0))}, Current: Rs. {_amt(ctx.get('tractor_dues_collected_current', 0))}) &nbsp;|&nbsp; = Closing Pending (c/f): <b>Rs. {_amt(ctx.get('tractor_dues_pending', 0))}</b></div>
+    <div style="margin-top:4px;color:#4b5563;">Note: Unpaid or partially paid Crop Farmer Dues and Daily Tractor Farmer Dues remain listed under Pending (Receivable c/f) across Financial Years until the farmer clears them. Uncheck Include Pending Farmer Dues to view Cash/Paid-only Income.</div>
+</div>
+<div class="sign-row">
+    <div class="sign-box">
+        <div style="margin-bottom:26px;color:#4b5563;">Generated: {print_dt}</div>
+        <div class="sign-line">Prepared By (Books of Account)</div>
+    </div>
+    <div class="sign-box">
+        <div style="margin-bottom:26px;color:#4b5563;">For AgriLedger Operations</div>
+        <div class="sign-line">Proprietor / Authorised Signatory</div>
+    </div>
+</div>
+</body></html>"""
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch(args=['--no-sandbox', '--disable-dev-shm-usage'])
+            page = browser.new_page()
+            page.set_content(html, wait_until='domcontentloaded')
+            page.evaluate("() => document.fonts && document.fonts.ready")
+            pdf_bytes = page.pdf(format='A4', print_background=True,
+                                 margin={'top': '10mm', 'bottom': '10mm', 'left': '10mm', 'right': '10mm'})
+            browser.close()
+
+        slug = sanitize_filename(ca['fy_short'] or 'statement')
+        fname = f"CA_Profit_Loss_{slug}_{datetime.now().strftime('%Y%m%d')}.pdf"
+        return send_file(
+            BytesIO(pdf_bytes),
+            as_attachment=not open_inline,
+            download_name=fname,
+            mimetype='application/pdf',
+        )
+    except Exception as e:
+        flash(f'Error generating CA PDF: {str(e)}', 'error')
+        traceback.print_exc()
+        return redirect(url_for('profit_loss'))
+
+# ================================================
+# MOBILE PWA (MANIFEST, SERVICE WORKER & ICONS)
+# ================================================
+_PWA_ICON_CACHE = {}
+
+def _build_pwa_png(width, height, maskable=False):
+    key = (width, height, maskable)
+    if key in _PWA_ICON_CACHE:
+        return _PWA_ICON_CACHE[key]
+
+    bg = (0x3F, 0x6B, 0x33, 255)
+    dark_green = (0x29, 0x4A, 0x20, 255)
+    cream = (0xFB, 0xF8, 0xEE, 255)
+    paper = (0xEB, 0xE3, 0xCC, 255)
+    rule = (0xC7, 0xBC, 0x94, 255)
+    gold = (0xB9, 0x86, 0x0F, 255)
+
+    pad = 0.19 if maskable else 0.13
+    rows = []
+    for y in range(height):
+        ny = y / float(height)
+        row = bytearray([0])
+        for x in range(width):
+            nx = x / float(width)
+            px = bg
+            lx0, lx1 = pad, 1.0 - pad
+            ly0, ly1 = pad * 0.92, 1.0 - pad * 0.92
+            if lx0 <= nx <= lx1 and ly0 <= ny <= ly1:
+                px = cream
+                cx = (nx - lx0) / (lx1 - lx0)
+                cy = (ny - ly0) / (ly1 - ly0)
+                if cx < 0.13:
+                    px = dark_green
+                elif 0.22 <= cx <= 0.88 and (
+                    0.22 <= cy <= 0.255 or
+                    0.37 <= cy <= 0.405 or
+                    0.52 <= cy <= 0.555
+                ):
+                    px = rule
+                sx, sy, sr = 0.62, 0.74, 0.17
+                dist = ((cx - sx) ** 2 + (cy - sy) ** 2) ** 0.5
+                if dist <= sr:
+                    px = gold if dist >= sr - 0.032 else paper
+                    if abs(cx - sx) <= 0.018 and sy - 0.09 <= cy <= sy + 0.09:
+                        px = dark_green
+                    elif (cx - (sx - 0.045)) ** 2 + (cy - (sy - 0.01)) ** 2 <= 0.0022:
+                        px = bg
+                    elif (cx - (sx + 0.045)) ** 2 + (cy - (sy - 0.035)) ** 2 <= 0.0022:
+                        px = bg
+                if cx < 0.025 or cx > 0.975 or cy < 0.025 or cy > 0.975:
+                    px = rule
+            row.extend(px)
+        rows.append(bytes(row))
+
+    raw = b"".join(rows)
+    def _chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
+
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    png = b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(raw, 6)) + _chunk(b"IEND", b"")
+    _PWA_ICON_CACHE[key] = png
+    return png
+
+
+@app.route("/manifest.webmanifest")
+def pwa_manifest():
+    manifest = {
+        "id": "/",
+        "name": "Agriculture Management",
+        "short_name": "AgriLedger",
+        "description": "Agriculture Management portal for farm entries, bills with camera OCR, reports, and Profit & Loss.",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "orientation": "portrait-primary",
+        "theme_color": "#3F6B33",
+        "background_color": "#EBE3CC",
+        "icons": [
+            {"src": "/pwa-icon/192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": "/pwa-icon/512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": "/pwa-icon/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+        ]
+    }
+    resp = jsonify(manifest)
+    resp.headers["Content-Type"] = "application/manifest+json"
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
+
+
+@app.route("/sw.js")
+def pwa_sw():
+    sw_js = """const CACHE_NAME = 'agri-ledger-v1';
+const STATIC_ASSETS = ['/manifest.webmanifest', '/pwa-icon/192.png', '/pwa-icon/512.png'];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => {})
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/pwa-icon/') || url.pathname === '/manifest.webmanifest') {
+    event.respondWith(
+      caches.match(event.request).then((cached) => cached || fetch(event.request))
+    );
+    return;
+  }
+  event.respondWith(
+    fetch(event.request).catch(() => caches.match(event.request))
+  );
+});
+"""
+    resp = Response(sw_js, mimetype="application/javascript")
+    resp.headers["Service-Worker-Allowed"] = "/"
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+@app.route("/pwa-icon/<icon_name>")
+def pwa_icon(icon_name):
+    mapping = {
+        "180.png": (180, False),
+        "192.png": (192, False),
+        "512.png": (512, False),
+        "maskable-512.png": (512, True),
+    }
+    if icon_name not in mapping:
+        return Response("Not found", status=404)
+    size, maskable = mapping[icon_name]
+    png = _build_pwa_png(size, size, maskable=maskable)
+    resp = Response(png, mimetype="image/png")
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
+
+
+# ================================================
 # HEALTH CHECK
 # ================================================
 @app.route("/health")
 def health_check():
-    return jsonify({
+    payload = {
         'status': 'healthy',
         'database_connected': check_db_connection(),
-        'hindi_font': HINDI_FONT,
-        'rupee_font': RUPEE_FONT,
-        'playwright_available': PLAYWRIGHT_AVAILABLE,
-        'qrcode_available': QRCODE_AVAILABLE,
         'timestamp': datetime.now().isoformat()
-    })
+    }
+    if session.get('user_id'):
+        payload.update({
+            'hindi_font': HINDI_FONT,
+            'rupee_font': RUPEE_FONT,
+            'playwright_available': PLAYWRIGHT_AVAILABLE,
+            'qrcode_available': QRCODE_AVAILABLE,
+        })
+    return jsonify(payload)
 
 # ================================================
 # ENTRY POINT

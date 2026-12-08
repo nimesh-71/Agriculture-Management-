@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#3F6B33">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="AgriLedger">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/pwa-icon/180.png">
+    <link rel="icon" type="image/png" href="/pwa-icon/192.png">
+    <title>Profit &amp; Loss - Agriculture System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --paper:#EBE3CC; --card:#FBF8EE; --ink:#26301E; --ink-soft:#5B6350; --ink-faint:#8C9078;
+            --green:#3F6B33; --green-deep:#294A20; --gold:#B9860F; --red:#b91c1c; --rule:#C7BC94; --rule-soft:#D9D0AE;
+            --shadow-card:0 10px 24px -8px rgba(38,48,30,.18),0 2px 6px rgba(38,48,30,.06);
+            --radius-sm:6px; --radius-md:10px;
+        }
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'Inter',sans-serif;color:var(--ink);line-height:1.55;min-height:100vh;padding:24px 16px 50px;
+            background-color:var(--paper);
+            background-image:repeating-linear-gradient(0deg,rgba(38,48,30,.05) 0,rgba(38,48,30,.05) 1px,transparent 1px,transparent 38px),radial-gradient(ellipse at top left,rgba(255,255,255,.5),transparent 55%)}
+        .container{max-width:1050px;margin:0 auto}
+
+        .alert-container{position:fixed;top:20px;right:20px;z-index:9999;max-width:430px;width:calc(100% - 40px);display:flex;flex-direction:column;gap:10px}
+        .alert{padding:14px 18px;border-radius:var(--radius-md);border-left:5px solid;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px;transition:opacity .4s,transform .4s;background:#fff}
+        .alert.success{border-color:var(--green);background:#f0fdf4;color:var(--green-deep)}
+        .alert.error,.alert.danger{border-color:#ef4444;background:#fef2f2;color:#991b1b}
+        .alert .close{margin-left:auto;background:none;border:none;cursor:pointer;font-size:16px;color:inherit;opacity:.6}
+        .alert.removing{opacity:0;transform:translateX(60px)}
+
+        .page-header{background:var(--card);border:1px solid var(--rule);border-radius:var(--radius-md);box-shadow:var(--shadow-card);padding:20px 24px 20px 34px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;position:relative;overflow:hidden}
+        .page-header::before{content:'';position:absolute;top:0;left:0;bottom:0;width:11px;background-image:linear-gradient(var(--rule) 50%,transparent 50%);background-size:100% 10px;opacity:.6}
+        .header-left{display:flex;align-items:center;gap:16px}
+        .icon-tile{width:44px;height:44px;background:var(--green);color:#fff;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;box-shadow:0 6px 16px rgba(63,107,51,.25)}
+        .page-header h1{font-family:'Fraunces',serif;font-size:22px;font-weight:700;line-height:1.2}
+        .page-header .sub{font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink-soft)}
+        .btn-dash{display:inline-flex;align-items:center;gap:8px;background:#eef2f7;color:var(--ink);text-decoration:none;padding:7px 16px;border-radius:999px;font-size:12px;font-weight:600;transition:all .25s}
+        .btn-dash:hover{background:#dfe6ee}
+
+        .card{background:var(--card);border:1px solid var(--rule);border-radius:var(--radius-md);box-shadow:var(--shadow-card);margin-bottom:18px;overflow:hidden}
+        .card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 20px;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+        .card-head h2{font-family:'Fraunces',serif;font-size:16px;font-weight:600;display:flex;align-items:center;gap:10px}
+        .card-head h2 i{color:var(--green)}
+        .card-head.exp-head h2 i{color:#c0392b}
+        .card-head .pill{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;background:#eef3ea;color:var(--green-deep)}
+        .card-head.exp-head .pill{background:#fbeae8;color:#991b1b}
+        .card-body{padding:18px 20px 22px}
+
+        .filters{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:12px;align-items:end}
+        .fy-type-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:12px;border-bottom:1px dashed var(--rule-soft)}
+        .fy-type-title{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--ink-soft);margin-right:4px}
+        .fy-check-opt{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid var(--rule);border-radius:var(--radius-sm);background:#fff;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;transition:all .15s;user-select:none}
+        .fy-check-opt:hover{border-color:var(--green);background:#f6faf3}
+        .fy-check-opt.active{border-color:var(--green);background:#eef3ea;color:var(--green-deep);box-shadow:0 0 0 2px rgba(63,107,51,.12)}
+        .fy-check-opt input[type="checkbox"]{width:15px;height:15px;accent-color:var(--green);cursor:pointer}
+        .form-group label{display:block;font-size:11.5px;font-weight:600;margin-bottom:4px}
+        .form-group input,.form-group select{width:100%;padding:9px 12px;border:1px solid var(--rule);border-radius:var(--radius-sm);font-size:13.5px;font-family:inherit;background:#fff;color:var(--ink)}
+        .form-group input:focus,.form-group select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(63,107,51,.12)}
+        .btn{display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:var(--radius-sm);font-size:13.5px;font-weight:600;cursor:pointer;border:1px solid transparent;font-family:inherit;text-decoration:none;transition:all .25s}
+        .btn-primary{background:var(--green);color:#fff;box-shadow:0 6px 16px rgba(63,107,51,.25)}
+        .btn-primary:hover{transform:translateY(-2px)}
+        .btn-light{background:#eef2f7;color:var(--ink-soft)}
+        .btn-light:hover{background:#dfe6ee}
+
+        .summary{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+        .stat{background:var(--card);border:1px solid var(--rule);border-left:5px solid var(--green);border-radius:var(--radius-md);box-shadow:var(--shadow-card);padding:14px 18px}
+        .stat.exp{border-left-color:#c0392b}
+        .stat.res{border-left-color:var(--gold)}
+        .stat.dues{border-left-color:#d97706}
+        .stat .label{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--ink-soft);font-weight:600}
+        .stat .value{font-family:'IBM Plex Mono',monospace;font-size:21px;font-weight:600}
+        .stat .sub-break{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--ink-soft);margin-top:3px}
+
+        .result{border-radius:var(--radius-md);padding:22px 26px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;box-shadow:var(--shadow-card);border:2px solid}
+        .result.profit{background:#e6f6ea;border-color:#1f7a3a;color:#14532d}
+        .result.loss{background:#fdeaea;border-color:var(--red);color:#7f1d1d}
+        .result .tag{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:1px;text-transform:uppercase;font-weight:700}
+        .result .big{font-family:'Fraunces',serif;font-size:34px;font-weight:700;line-height:1.1}
+        .result .margin{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600}
+
+        .two{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}
+        .two > .card{display:flex;flex-direction:column;margin-bottom:0}
+        .table-wrap{overflow-x:auto;flex:1;display:flex;flex-direction:column}
+        table.pl{width:100%;border-collapse:collapse;font-size:13.5px;table-layout:fixed}
+        table.pl col.col-label{width:auto}
+        table.pl col.col-amt{width:140px}
+        table.pl col.col-pct{width:72px}
+        table.pl th{background:#efe8d2;text-align:left;padding:10px 14px;font-size:11px;text-transform:uppercase;letter-spacing:.4px;border-bottom:2px solid var(--rule)}
+        table.pl td{padding:10px 14px;border-bottom:1px solid var(--rule-soft);vertical-align:middle}
+        table.pl tbody tr:hover{background:rgba(63,107,51,.04)}
+        table.pl th.num,table.pl td.num,.num{text-align:right;white-space:nowrap;font-family:'IBM Plex Mono',monospace}
+        .table-spacer{flex:1;min-height:0}
+        .pl-total-bar{display:grid;grid-template-columns:1fr 140px 72px;align-items:center;background:#E8E0C8;font-weight:700;font-size:13.5px;border-top:2px solid var(--rule)}
+        .pl-total-bar > div{padding:11px 14px}
+        .pl-total-bar > .num{text-align:right;white-space:nowrap;font-family:'IBM Plex Mono',monospace}
+        .pl-total-bar > .pct{color:var(--ink-faint);font-size:12px}
+        .src-note{display:block;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--ink-faint);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .pct{color:var(--ink-faint);font-size:12px}
+        .zero{color:var(--ink-faint)}
+
+        .rule-note{margin-top:10px;padding:10px 14px;border-radius:var(--radius-sm);background:#f6f1e1;border:1px dashed var(--rule);font-size:12px;color:var(--ink-soft);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+        .rule-note i{color:var(--green)}
+
+        .ca-sheet{background:#fffdf7;border:1.5px solid #26301E;border-radius:var(--radius-md);box-shadow:var(--shadow-card);padding:22px 24px;margin-bottom:16px}
+        .ca-title-block{text-align:center;border-bottom:2px solid #26301E;padding-bottom:12px;margin-bottom:12px}
+        .ca-title-block .ca-org{font-family:'Fraunces',serif;font-size:18px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--ink)}
+        .ca-title-block .ca-doc{font-family:'Fraunces',serif;font-size:15px;font-weight:700;text-decoration:underline;text-underline-offset:4px;margin-top:2px}
+        .ca-title-block .ca-sub{font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink-soft);margin-top:4px}
+        .ca-meta-bar{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 12px;background:#f4efe0;border:1px solid var(--rule);border-radius:var(--radius-sm);font-size:12px;margin-bottom:12px}
+        .ca-side-labels{display:flex;justify-content:space-between;font-family:'IBM Plex Mono',monospace;font-size:11.5px;font-weight:700;color:var(--ink);padding:0 4px 4px}
+        .ca-table-wrap{overflow-x:auto}
+        table.ca-taccount{width:100%;border-collapse:collapse;border:1.5px solid #26301E;font-size:13px;background:#fff}
+        table.ca-taccount th{background:#efe8d2;padding:9px 12px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.4px;border-bottom:1.5px solid #26301E;border-right:1px solid var(--rule)}
+        table.ca-taccount th.num{text-align:right;width:138px}
+        table.ca-taccount th.mid-div,table.ca-taccount td.mid-div{border-right:2px solid #26301E}
+        table.ca-taccount td{padding:8px 12px;border-bottom:1px dotted var(--rule);border-right:1px solid var(--rule-soft);vertical-align:top}
+        table.ca-taccount td.num{text-align:right;white-space:nowrap;font-family:'IBM Plex Mono',monospace}
+        table.ca-taccount tbody tr:hover{background:rgba(63,107,51,.03)}
+        table.ca-taccount tr.net-row-profit td.dr-cell{background:#e8f6ec;color:#14532d;font-weight:700}
+        table.ca-taccount tr.net-row-loss td.cr-cell{background:#fdeaea;color:#7f1d1d;font-weight:700}
+        table.ca-taccount tfoot td{background:#E8E0C8;font-weight:700;padding:10px 12px;border-top:1.5px solid #26301E;border-bottom:3px double #26301E}
+        .ca-schedule{margin-top:14px;padding:10px 14px;background:#faf7ed;border:1px solid var(--rule);border-radius:var(--radius-sm);font-size:12px;color:var(--ink-soft)}
+        .ca-schedule strong{color:var(--ink)}
+        .ca-sched-row{margin-top:4px}
+        .ca-sign-row{display:flex;justify-content:space-between;flex-wrap:wrap;gap:24px;margin-top:26px;padding-top:10px;font-size:12px;color:var(--ink-soft)}
+        .ca-sign-box{min-width:190px;text-align:center}
+        .ca-sign-line{margin-top:24px;border-top:1px solid #26301E;padding-top:4px;font-weight:700;color:var(--ink)}
+        .pdf-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:16px}
+        .btn-pdf{background:#1f4e78;color:#fff;box-shadow:0 6px 16px rgba(31,78,120,.2)}
+        .btn-pdf:hover{background:#173b5c;transform:translateY(-2px)}
+
+        @media(max-width:860px){.two{grid-template-columns:1fr}.summary{grid-template-columns:1fr 1fr}.filters{grid-template-columns:1fr 1fr}}
+        @media(max-width:520px){.summary{grid-template-columns:1fr}.filters{grid-template-columns:1fr}table.pl col.col-amt{width:116px}table.pl col.col-pct{width:58px}.pl-total-bar{grid-template-columns:1fr 116px 58px}table.pl th,table.pl td,.pl-total-bar > div{padding:9px 10px}}
+        @media print{
+            body{background:#fff;padding:0}
+            .btn-dash,.filters-card,.alert-container,.no-print{display:none!important}
+            .card,.stat,.result,.page-header,.ca-sheet{box-shadow:none}
+        }
+    </style>
+</head>
+<body>
+    <div class="alert-container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+            <div class="alert {{ category }}" data-ms="{% if category == 'success' %}4000{% else %}12000{% endif %}">
+                <i class="fas fa-{% if category == 'success' %}check-circle{% elif category in ('error','danger') %}exclamation-circle{% else %}info-circle{% endif %}"></i>
+                <span>{{ message }}</span>
+                <button class="close" onclick="closeAlert(this.parentNode)">&times;</button>
+            </div>
+            {% endfor %}
+        {% endwith %}
+    </div>
+
+    <div class="container">
+        <header class="page-header">
+            <div class="header-left">
+                <div class="icon-tile"><i class="fas fa-scale-balanced"></i></div>
+                <div>
+                    <h1>Profit &amp; Loss</h1>
+                    <div class="sub">
+                        {% if from_date or to_date %}
+                            {% if from_date and to_date %}{{ from_date }} to {{ to_date }}{% elif from_date %}From {{ from_date }}{% else %}Up to {{ to_date }}{% endif %}
+                        {% else %}All time{% endif %}
+                        &nbsp;|&nbsp; {{ datetime.now().strftime('%d-%m-%Y %H:%M') }}
+                    </div>
+                </div>
+            </div>
+            <a href="{{ url_for('home') }}" class="btn-dash"><i class="fas fa-home"></i> Dashboard</a>
+        </header>
+
+        <!-- Filters -->
+        <section class="card filters-card">
+            <div class="card-head"><h2><i class="fas fa-filter"></i> Period</h2></div>
+            <div class="card-body">
+                <form id="plFilterForm" method="GET" action="{{ url_for('profit_loss') }}"
+                    data-fy-options="{{ {'agri': (pl_fy_options_agri or fy_options_agri), 'standard': (pl_fy_options_standard or fy_options_agri)}|tojson|forceescape }}"
+                    data-fy-defaults="{{ {'agri': (pl_current_agri or current_agri_fy), 'standard': (pl_current_standard or current_agri_fy)}|tojson|forceescape }}">
+                    <input type="hidden" id="fy_type" name="fy_type" value="{{ fy_type|default('agri') }}">
+                    <input type="hidden" id="dues_mode" name="dues_mode" value="{{ dues_mode|default('all') }}">
+                    <input type="hidden" id="view_mode" name="view" value="{{ report_view|default('simple') }}">
+                    <div class="fy-type-row" role="group" aria-label="Financial Year Type">
+                        <span class="fy-type-title">Year Type:</span>
+                        <label class="fy-check-opt {% if fy_type != 'standard' %}active{% endif %}" for="chk_fy_agri">
+                            <input type="checkbox" id="chk_fy_agri" class="js-fy-type-chk" data-type="agri" {% if fy_type != 'standard' %}checked{% endif %}>
+                            <span>Agriculture Financial Year (1 Jun to 31 May)</span>
+                        </label>
+                        <label class="fy-check-opt {% if fy_type == 'standard' %}active{% endif %}" for="chk_fy_standard">
+                            <input type="checkbox" id="chk_fy_standard" class="js-fy-type-chk" data-type="standard" {% if fy_type == 'standard' %}checked{% endif %}>
+                            <span>Financial Year (1 Apr to 31 Mar)</span>
+                        </label>
+                        <label class="fy-check-opt {% if dues_mode|default('all') != 'paid' %}active{% endif %}" for="chk_dues_pending" title="When checked, includes both Paid and Pending Farmer Dues in Income; uncheck to count Paid Farmer Dues only">
+                            <input type="checkbox" id="chk_dues_pending" {% if dues_mode|default('all') != 'paid' %}checked{% endif %}>
+                            <span>Include Pending Farmer Dues</span>
+                        </label>
+                        <label class="fy-check-opt {% if report_view|default('simple') == 'ca' %}active{% endif %}" for="chk_ca_view" title="Chartered Accountant Dr./Cr. Profit & Loss Account layout">
+                            <input type="checkbox" id="chk_ca_view" {% if report_view|default('simple') == 'ca' %}checked{% endif %}>
+                            <span>CA Format (Dr. / Cr.)</span>
+                        </label>
+                    </div>
+                    <div class="filters">
+                        <div class="form-group">
+                            <label for="fy" id="fyLabel">Financial Year ({{ pl_fy_label or fy_settings.agri_label }})</label>
+                            <select id="fy" name="fy" onchange="applyFY(this)">
+                                <option value="all" {% if selected_fy == 'all' %}selected{% endif %}>-- All Time (All Records) --</option>
+                                <option value="" {% if not selected_fy %}selected{% endif %}>-- Custom dates --</option>
+                                {% for o in (pl_fy_options or fy_options_agri) %}
+                                <option value="{{ o.value }}" data-from="{{ o.from }}" data-to="{{ o.to }}"
+                                    {% if selected_fy|string == o.value|string %}selected{% endif %}>{{ o.label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="from_date">From</label>
+                            <input type="date" id="from_date" name="from_date" value="{{ from_date or '' }}">
+                        </div>
+                        <div class="form-group">
+                            <label for="to_date">To</label>
+                            <input type="date" id="to_date" name="to_date" value="{{ to_date or '' }}">
+                        </div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <button type="submit" class="btn btn-primary"><i class="fas fa-chart-line"></i> Show</button>
+                            <a id="currentFyLink" href="{{ url_for('profit_loss', fy_type=fy_type|default('agri'), dues_mode=dues_mode|default('all'), view=report_view|default('simple')) }}" class="btn btn-light" title="Auto-set current selected Financial Year"><i class="fas fa-calendar-check"></i> Current FY</a>
+                            <a id="allTimeLink" href="{{ url_for('profit_loss', fy='all', fy_type=fy_type|default('agri'), dues_mode=dues_mode|default('all'), view=report_view|default('simple')) }}" class="btn btn-light"><i class="fas fa-xmark"></i> All Time</a>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- Totals -->
+        <div class="summary">
+            <div class="stat"><div class="label">Total Income</div><div class="value">{{ format_currency(total_income) }}</div></div>
+            <div class="stat exp"><div class="label">Total Expenses</div><div class="value">{{ format_currency(total_expense) }}</div></div>
+            <div class="stat res"><div class="label">Margin</div><div class="value">{{ '{:,.1f}'.format(margin) }}%</div></div>
+            <div class="stat dues">
+                <div class="label">Pending Farmer Dues (c/f)</div>
+                <div class="value">{{ format_currency(total_dues_pending|default(farmer_dues_pending|default(0))) }}</div>
+                <div class="sub-break">Crop: {{ format_currency(farmer_dues_pending|default(0)) }} &middot; Tractor: {{ format_currency(tractor_dues_pending|default(0)) }}</div>
+            </div>
+        </div>
+
+        <!-- Result banner -->
+        <div class="result {% if profit >= 0 %}profit{% else %}loss{% endif %}">
+            <div>
+                <div class="tag">{% if profit >= 0 %}<i class="fas fa-arrow-trend-up"></i> Net Profit{% else %}<i class="fas fa-arrow-trend-down"></i> Net Loss{% endif %}</div>
+                <div class="big">{{ format_currency(profit|abs) }}</div>
+            </div>
+            <div class="margin">Income {{ format_currency(total_income) }} &minus; Expenses {{ format_currency(total_expense) }}</div>
+        </div>
+
+        <!-- Breakdown -->
+        {% if report_view == 'ca' and ca_meta %}
+        <section class="ca-sheet">
+            <div class="ca-title-block">
+                <div class="ca-org">AgriLedger &mdash; Agriculture Operations</div>
+                <div class="ca-doc">PROFIT &amp; LOSS ACCOUNT</div>
+                <div class="ca-sub">For the Period Ended {{ ca_meta.as_on_label }} ({{ ca_meta.period_display }})</div>
+            </div>
+            <div class="ca-meta-bar">
+                <span>
+                    {% if ca_meta.fy_short %}Financial Year: <strong>{{ ca_meta.fy_short }}</strong>{% else %}<strong>Custom / All-Time Statement</strong>{% endif %}
+                    {% if ca_meta.ay_short %} &nbsp;|&nbsp; Assessment Year: <strong>{{ ca_meta.ay_short }}</strong>{% endif %}
+                </span>
+                <span>Farmer Dues Basis: <strong>{{ 'Collected + Pending Receivable c/f' if dues_mode != 'paid' else 'Receipt / Paid Only' }}</strong></span>
+            </div>
+            <div class="ca-side-labels"><span>Dr. (Expenditure)</span><span>Cr. (Income / Receipts)</span></div>
+            <div class="ca-table-wrap">
+                <table class="ca-taccount">
+                    <thead>
+                        <tr>
+                            <th>Particulars</th>
+                            <th class="num mid-div">Amount (Rs.)</th>
+                            <th>Particulars</th>
+                            <th class="num">Amount (Rs.)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% set dr_rows = ca_meta.dr_rows %}
+                        {% set cr_rows = ca_meta.cr_rows %}
+                        {% set max_len = [dr_rows|length, cr_rows|length]|max %}
+                        {% for i in range(max_len) %}
+                        {% set dr = dr_rows[i] if i < dr_rows|length else none %}
+                        {% set cr = cr_rows[i] if i < cr_rows|length else none %}
+                        <tr class="{% if dr and dr.is_net %}net-row-profit{% endif %}{% if cr and cr.is_net %} net-row-loss{% endif %}">
+                            {% if dr %}
+                            <td class="dr-cell">
+                                {{ dr.label }}
+                                {% if not dr.is_net %}
+                                    {% if 't_amount' in dr.raw_name|lower %}
+                                        <span class="src-note">sugarcane_n.t_amount</span>
+                                    {% elif 'h_amount' in dr.raw_name|lower %}
+                                        <span class="src-note">sugarcane_n.h_amount</span>
+                                    {% endif %}
+                                {% endif %}
+                            </td>
+                            <td class="num mid-div dr-cell {% if not dr.amount %}zero{% endif %}">{{ '{:,.2f}'.format(dr.amount) }}</td>
+                            {% else %}
+                            <td>&nbsp;</td>
+                            <td class="num mid-div">&nbsp;</td>
+                            {% endif %}
+
+                            {% if cr %}
+                            <td class="cr-cell">
+                                {{ cr.label }}
+                                {% if not cr.is_net %}
+                                    {% if 'daily tractor dues collected' in cr.raw_name|lower %}
+                                        <span class="src-note">Advances + payments (Prior FY: {{ format_currency(tractor_dues_collected_prior|default(0)) }} &middot; Current FY: {{ format_currency(tractor_dues_collected_current|default(0)) }})</span>
+                                    {% elif 'daily tractor dues pending' in cr.raw_name|lower %}
+                                        <span class="src-note">Opening {{ format_currency(tractor_dues_opening|default(0)) }} + New {{ format_currency(tractor_dues_total|default(0)) }} &minus; Collected {{ format_currency(tractor_dues_paid|default(0)) }} = Unpaid balance c/f</span>
+                                    {% elif 'transport' in cr.raw_name|lower %}
+                                        <span class="src-note">sugarcane_transport.amount</span>
+                                    {% elif 'sugarcane sales' in cr.raw_name|lower %}
+                                        <span class="src-note">sugarcane_n.amount</span>
+                                    {% elif 'farmer dues collected' in cr.raw_name|lower %}
+                                        <span class="src-note">Payments received in period (Prior FY: {{ format_currency(farmer_dues_collected_prior|default(0)) }} &middot; Current FY: {{ format_currency(farmer_dues_collected_current|default(0)) }})</span>
+                                    {% elif 'farmer dues pending' in cr.raw_name|lower or 'farmer dues' in cr.raw_name|lower %}
+                                        <span class="src-note">Opening {{ format_currency(farmer_dues_opening|default(0)) }} + New {{ format_currency(farmer_dues_total|default(0)) }} &minus; Collected {{ format_currency(farmer_dues_paid|default(0)) }} = Unpaid balance c/f</span>
+                                    {% endif %}
+                                {% endif %}
+                            </td>
+                            <td class="num cr-cell {% if not cr.amount %}zero{% endif %}">{{ '{:,.2f}'.format(cr.amount) }}</td>
+                            {% else %}
+                            <td>&nbsp;</td>
+                            <td class="num">&nbsp;</td>
+                            {% endif %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td>Total (Dr.)</td>
+                            <td class="num mid-div">{{ format_currency(ca_meta.grand_total) }}</td>
+                            <td>Total (Cr.)</td>
+                            <td class="num">{{ format_currency(ca_meta.grand_total) }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <div class="ca-schedule">
+                <div>
+                    <strong>Schedule 1 &mdash; Farmer Dues (Crop Report Roll-Forward):</strong>
+                    Opening (b/f): <strong>{{ format_currency(farmer_dues_opening|default(0)) }}</strong> &middot;
+                    + New Dues: <strong>{{ format_currency(farmer_dues_total|default(0)) }}</strong> &middot;
+                    &minus; Collected in Period: <strong>{{ format_currency(farmer_dues_paid|default(0)) }}</strong>
+                    (Prior FY: {{ format_currency(farmer_dues_collected_prior|default(0)) }}, Current: {{ format_currency(farmer_dues_collected_current|default(0)) }}) &middot;
+                    = Closing Pending (c/f): <strong>{{ format_currency(farmer_dues_pending|default(0)) }}</strong>
+                </div>
+                <div class="ca-sched-row">
+                    <strong>Schedule 2 &mdash; Daily Tractor Farmer Dues (Roll-Forward):</strong>
+                    Opening (b/f): <strong>{{ format_currency(tractor_dues_opening|default(0)) }}</strong> &middot;
+                    + New Billed: <strong>{{ format_currency(tractor_dues_total|default(0)) }}</strong> &middot;
+                    &minus; Collected in Period: <strong>{{ format_currency(tractor_dues_paid|default(0)) }}</strong>
+                    (Prior FY: {{ format_currency(tractor_dues_collected_prior|default(0)) }}, Current: {{ format_currency(tractor_dues_collected_current|default(0)) }}) &middot;
+                    = Closing Pending (c/f): <strong>{{ format_currency(tractor_dues_pending|default(0)) }}</strong>
+                </div>
+            </div>
+            <div class="ca-sign-row">
+                <div class="ca-sign-box">
+                    <div class="ca-sign-line">Prepared By (Books of Account)</div>
+                </div>
+                <div class="ca-sign-box">
+                    <div class="ca-sign-line">Proprietor / Authorised Signatory</div>
+                </div>
+            </div>
+        </section>
+        {% else %}
+        <div class="two">
+            <section class="card">
+                <div class="card-head">
+                    <h2><i class="fas fa-arrow-down-long"></i> Income</h2>
+                    <span class="pill">{{ income|length }} sources</span>
+                </div>
+                <div class="table-wrap">
+                    <table class="pl">
+                        <colgroup>
+                            <col class="col-label">
+                            <col class="col-amt">
+                            <col class="col-pct">
+                        </colgroup>
+                        <thead><tr><th>Source</th><th class="num">Amount</th><th class="num">%</th></tr></thead>
+                        <tbody>
+                            {% for name, val in income %}
+                            <tr>
+                                <td>
+                                    {{ name }}
+                                    {% if 'daily tractor dues collected' in name|lower %}
+                                        <span class="src-note">Advances + payments (Prior FY: {{ format_currency(tractor_dues_collected_prior|default(0)) }} &middot; Current FY: {{ format_currency(tractor_dues_collected_current|default(0)) }})</span>
+                                    {% elif 'daily tractor dues pending' in name|lower %}
+                                        <span class="src-note">Opening {{ format_currency(tractor_dues_opening|default(0)) }} + New {{ format_currency(tractor_dues_total|default(0)) }} &minus; Collected {{ format_currency(tractor_dues_paid|default(0)) }} = Unpaid balance c/f</span>
+                                    {% elif 'transport' in name|lower %}
+                                        <span class="src-note">sugarcane_transport.amount</span>
+                                    {% elif 'sugarcane sales' in name|lower %}
+                                        <span class="src-note">sugarcane_n.amount</span>
+                                    {% elif 'farmer dues collected' in name|lower %}
+                                        <span class="src-note">Payments received in period (Prior FY: {{ format_currency(farmer_dues_collected_prior|default(0)) }} &middot; Current FY: {{ format_currency(farmer_dues_collected_current|default(0)) }})</span>
+                                    {% elif 'farmer dues pending' in name|lower or 'farmer dues' in name|lower %}
+                                        <span class="src-note">Opening {{ format_currency(farmer_dues_opening|default(0)) }} + New {{ format_currency(farmer_dues_total|default(0)) }} &minus; Collected {{ format_currency(farmer_dues_paid|default(0)) }} = Unpaid balance c/f</span>
+                                    {% endif %}
+                                </td>
+                                <td class="num {% if not val %}zero{% endif %}">{{ format_currency(val) }}</td>
+                                <td class="num pct">{{ '{:,.1f}'.format(val / total_income * 100) if total_income else '0.0' }}%</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <div class="table-spacer"></div>
+                    <div class="pl-total-bar">
+                        <div>Total Income</div>
+                        <div class="num">{{ format_currency(total_income) }}</div>
+                        <div class="num pct">{{ '100.0%' if total_income else '0.0%' }}</div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="card-head exp-head">
+                    <h2><i class="fas fa-arrow-up-long"></i> Expenses</h2>
+                    <span class="pill">{{ expenses|length }} items</span>
+                </div>
+                <div class="table-wrap">
+                    <table class="pl">
+                        <colgroup>
+                            <col class="col-label">
+                            <col class="col-amt">
+                            <col class="col-pct">
+                        </colgroup>
+                        <thead><tr><th>Item</th><th class="num">Amount</th><th class="num">%</th></tr></thead>
+                        <tbody>
+                            {% for name, val in expenses %}
+                            <tr>
+                                <td>
+                                    {{ name }}
+                                    {% if 't_amount' in name|lower or 'transport' in name|lower %}
+                                        <span class="src-note">sugarcane_n.t_amount</span>
+                                    {% elif 'h_amount' in name|lower or 'harvesting' in name|lower %}
+                                        <span class="src-note">sugarcane_n.h_amount</span>
+                                    {% endif %}
+                                </td>
+                                <td class="num {% if not val %}zero{% endif %}">{{ format_currency(val) }}</td>
+                                <td class="num pct">{{ '{:,.1f}'.format(val / total_expense * 100) if total_expense else '0.0' }}%</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <div class="table-spacer"></div>
+                    <div class="pl-total-bar">
+                        <div>Total Expenses</div>
+                        <div class="num">{{ format_currency(total_expense) }}</div>
+                        <div class="num pct">{{ '100.0%' if total_expense else '0.0%' }}</div>
+                    </div>
+                </div>
+            </section>
+        </div>
+        {% endif %}
+
+        <div class="rule-note">
+            <i class="fas fa-circle-info"></i>
+            <span>
+                <strong>Rules &amp; Next-FY Carry-Forward:</strong> Unpaid or partially paid <strong>Crop Farmer Dues</strong> and <strong>Daily Tractor Farmer Dues</strong> remain shown under their respective <strong>Pending (Receivable c/f)</strong> rows across Financial Years until the farmer clears them (and drop to Rs. 0.00 once paid). Uncheck <em>Include Pending Farmer Dues</em> for CA Receipt Basis so only <strong>Collected (Paid)</strong> amounts count in Income for the Financial Year received.
+            </span>
+        </div>
+
+        <div class="no-print pdf-actions">
+            <a href="{{ url_for('download_profit_loss_pdf', from_date=from_date, to_date=to_date, fy=selected_fy, fy_type=fy_type|default('agri'), dues_mode=dues_mode|default('all'), view=report_view|default('ca'), inline='1') }}" target="_blank" rel="noopener noreferrer" class="btn btn-pdf"><i class="fas fa-file-pdf"></i> Open CA Report (PDF)</a>
+            <a href="{{ url_for('download_profit_loss_pdf', from_date=from_date, to_date=to_date, fy=selected_fy, fy_type=fy_type|default('agri'), dues_mode=dues_mode|default('all'), view=report_view|default('ca')) }}" class="btn btn-primary"><i class="fas fa-download"></i> Download CA PDF</a>
+            <button type="button" class="btn btn-light" onclick="window.print()"><i class="fas fa-print"></i> Print / Save as PDF</button>
+        </div>
+    </div>
+
+    <script>
+        function closeAlert(el){ if(!el) return; el.classList.add('removing'); setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); },400); }
+        document.querySelectorAll('.alert').forEach(function(a){ setTimeout(function(){ closeAlert(a); }, parseInt(a.dataset.ms)||5000); });
+
+        var plFormEl = document.getElementById('plFilterForm');
+        var FY_OPTION_SETS = { agri: [], standard: [] };
+        var FY_CURRENT_DEFAULTS = { agri: {}, standard: {} };
+        try {
+            if (plFormEl && plFormEl.dataset.fyOptions) {
+                FY_OPTION_SETS = JSON.parse(plFormEl.dataset.fyOptions);
+            }
+            if (plFormEl && plFormEl.dataset.fyDefaults) {
+                FY_CURRENT_DEFAULTS = JSON.parse(plFormEl.dataset.fyDefaults);
+            }
+        } catch (e) {}
+
+        function applyFY(sel){
+            var o = sel.options[sel.selectedIndex];
+            document.getElementById('from_date').value = o && o.dataset.from ? o.dataset.from : '';
+            document.getElementById('to_date').value = o && o.dataset.to ? o.dataset.to : '';
+        }
+
+        function switchFyType(typeVal){
+            var targetType = (typeVal === 'standard') ? 'standard' : 'agri';
+            document.getElementById('fy_type').value = targetType;
+
+            document.querySelectorAll('.js-fy-type-chk').forEach(function(cb){
+                var matched = cb.getAttribute('data-type') === targetType;
+                cb.checked = matched;
+                if (cb.parentNode) cb.parentNode.classList.toggle('active', matched);
+            });
+
+            var fySel = document.getElementById('fy');
+            var prevVal = fySel.value;
+            var opts = FY_OPTION_SETS[targetType] || [];
+            var defInfo = FY_CURRENT_DEFAULTS[targetType] || {};
+            var chosenVal = (prevVal && prevVal !== 'all') ? prevVal : String(defInfo.value || '');
+            var matchedOpt = opts.find(function(o){ return String(o.value) === chosenVal; }) || opts[0];
+
+            while (fySel.options.length > 2) { fySel.remove(2); }
+            opts.forEach(function(o){
+                var opt = document.createElement('option');
+                opt.value = o.value;
+                opt.textContent = o.label;
+                opt.dataset.from = o.from;
+                opt.dataset.to = o.to;
+                fySel.appendChild(opt);
+            });
+
+            if (matchedOpt) {
+                fySel.value = matchedOpt.value;
+                document.getElementById('from_date').value = matchedOpt.from;
+                document.getElementById('to_date').value = matchedOpt.to;
+            }
+
+            var fyLabel = document.getElementById('fyLabel');
+            if (fyLabel) {
+                fyLabel.textContent = targetType === 'standard'
+                    ? 'Financial Year (1 Apr - 31 Mar)'
+                    : 'Financial Year (1 Jun - 31 May)';
+            }
+
+            var vm = document.getElementById('view_mode');
+            if (vm) vm.value = (targetType === 'standard') ? 'ca' : 'simple';
+
+            var form = document.getElementById('plFilterForm');
+            if (form) form.submit();
+        }
+
+        document.querySelectorAll('.js-fy-type-chk').forEach(function(cb){
+            cb.addEventListener('change', function(){
+                switchFyType(cb.getAttribute('data-type'));
+            });
+        });
+
+        var duesChk = document.getElementById('chk_dues_pending');
+        if (duesChk) {
+            duesChk.addEventListener('change', function(){
+                var dm = document.getElementById('dues_mode');
+                if (dm) dm.value = duesChk.checked ? 'all' : 'paid';
+                if (duesChk.parentNode) duesChk.parentNode.classList.toggle('active', duesChk.checked);
+                var form = document.getElementById('plFilterForm');
+                if (form) form.submit();
+            });
+        }
+
+        var caChk = document.getElementById('chk_ca_view');
+        if (caChk) {
+            caChk.addEventListener('change', function(){
+                var vm = document.getElementById('view_mode');
+                if (vm) vm.value = caChk.checked ? 'ca' : 'simple';
+                if (caChk.parentNode) caChk.parentNode.classList.toggle('active', caChk.checked);
+                var form = document.getElementById('plFilterForm');
+                if (form) form.submit();
+            });
+        }
+
+        ['from_date','to_date'].forEach(function(id){
+            document.getElementById(id).addEventListener('input', function(){
+                document.getElementById('fy').value = '';
+            });
+        });
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register('/sw.js').catch(function() {});
+            });
+        }
+    </script>
+</body>
+</html>

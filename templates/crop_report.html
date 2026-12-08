@@ -1185,15 +1185,15 @@
                                 <td><strong>Expenses 1 (Tractor + Weedicide)</strong></td>
                                 <td class="text-right text-amount">{{ format_currency(t_total + w_total) }}</td>
                                 <td></td>
-                                <td><strong>Expenses 2 (Fertilizer/3 + Thresher/3)</strong></td>
-                                <td class="text-right text-amount">{{ format_currency((f_total / 3) + (th_total / 3)) }}</td>
+                                <td><strong>Expenses 2 (Fertilizer/3 + Thresher/3 + Medicine/3)</strong></td>
+                                <td class="text-right text-amount">{{ format_currency((f_total / 3) + (th_total / 3) + (m_total / 3)) }}</td>
                             </tr>
                             <tr>
                                 <td colspan="5"></td>
                             </tr>
                             <tr style="background: var(--paper); font-weight: 700; border-top: 2px solid var(--rule);">
-                                <td><strong>Total Taken from Farmer</strong></td>
-                                <td class="text-right text-amount">{{ format_currency((t_total + w_total) + ((f_total / 3) + (th_total / 3))) }}</td>
+                                <td><strong>किसान से कुल लेना बाकी</strong></td>
+                                <td class="text-right text-amount">{{ format_currency(total_due) }}</td>
                                 <td></td>
                                 <td></td>
                                 <td></td>

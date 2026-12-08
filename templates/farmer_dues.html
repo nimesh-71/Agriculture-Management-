@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="{{ lang|default('en') }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farmer Dues</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --paper:#EBE3CC; --card:#FBF8EE; --ink:#26301E; --ink-soft:#5B6350; --ink-faint:#8C9078;
+            --green:#3F6B33; --green-deep:#294A20; --gold:#B9860F; --rule:#C7BC94; --rule-soft:#D9D0AE;
+            --shadow-card:0 10px 24px -8px rgba(38,48,30,.18),0 2px 6px rgba(38,48,30,.06);
+            --radius-sm:6px; --radius-md:10px;
+        }
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'Inter','Noto Sans Devanagari',sans-serif;color:var(--ink);line-height:1.55;min-height:100vh;padding:20px 16px 50px;
+            background-color:var(--paper);
+            background-image:repeating-linear-gradient(0deg,rgba(38,48,30,.05) 0,rgba(38,48,30,.05) 1px,transparent 1px,transparent 38px),radial-gradient(ellipse at top left,rgba(255,255,255,.5),transparent 55%)}
+        .container{max-width:1050px;margin:0 auto}
+
+        .alert-container{position:fixed;top:20px;right:20px;z-index:9999;max-width:430px;width:calc(100% - 40px);display:flex;flex-direction:column;gap:10px}
+        .alert{padding:14px 18px;border-radius:var(--radius-md);border-left:5px solid;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px;transition:opacity .4s,transform .4s;background:#fff}
+        .alert.success{border-color:var(--green);background:#f0fdf4;color:var(--green-deep)}
+        .alert.error,.alert.danger{border-color:#ef4444;background:#fef2f2;color:#991b1b}
+        .alert.warning{border-color:#f59e0b;background:#fffbeb;color:#92400e}
+        .alert .close{margin-left:auto;background:none;border:none;cursor:pointer;font-size:16px;color:inherit;opacity:.6}
+        .alert.removing{opacity:0;transform:translateX(60px)}
+
+        .page-header{background:var(--card);border:1px solid var(--rule);border-radius:var(--radius-md);box-shadow:var(--shadow-card);padding:20px 24px 20px 34px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;position:relative;overflow:hidden}
+        .page-header::before{content:'';position:absolute;top:0;left:0;bottom:0;width:11px;background-image:linear-gradient(var(--rule) 50%,transparent 50%);background-size:100% 10px;opacity:.6}
+        .header-left{display:flex;align-items:center;gap:16px}
+        .icon-tile{width:44px;height:44px;background:var(--green);color:#fff;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;box-shadow:0 6px 16px rgba(63,107,51,.25)}
+        .page-header h1{font-family:'Fraunces',serif;font-size:22px;font-weight:700;line-height:1.2}
+        .page-header .sub{font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink-soft)}
+        .btn-dash{display:inline-flex;align-items:center;gap:8px;background:#eef2f7;color:var(--ink);text-decoration:none;padding:7px 16px;border-radius:999px;font-size:12px;font-weight:600;transition:all .25s}
+        .btn-dash:hover{background:#dfe6ee}
+
+        .card{background:var(--card);border:1px solid var(--rule);border-radius:var(--radius-md);box-shadow:var(--shadow-card);margin-bottom:18px}
+        .card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 20px;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+        .card-head h2{font-family:'Fraunces',serif;font-size:16px;font-weight:600;display:flex;align-items:center;gap:10px}
+        .card-head h2 i{color:var(--green)}
+        .note{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-soft)}
+        .card-body{padding:18px 20px 22px}
+
+        .form-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 18px}
+        .form-group label{display:block;font-size:11.5px;font-weight:600;margin-bottom:4px}
+        .form-group label .req{color:#dc2626}
+        .form-group input,.form-group select{width:100%;padding:9px 12px;border:1px solid var(--rule);border-radius:var(--radius-sm);font-size:13.5px;font-family:inherit;background:#fff;color:var(--ink);transition:all .2s}
+        .form-group input:focus,.form-group select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(63,107,51,.12)}
+        .amount-row{display:flex;gap:8px}
+        .amount-row input{flex:1}
+        .btn{display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:var(--radius-sm);font-size:13.5px;font-weight:600;cursor:pointer;border:1px solid transparent;font-family:inherit;text-decoration:none;transition:all .25s}
+        .btn-primary{background:var(--green);color:#fff;box-shadow:0 6px 16px rgba(63,107,51,.25)}
+        .btn-primary:hover{transform:translateY(-2px)}
+        .btn-light{background:#eef2f7;color:var(--ink-soft)}
+        .btn-light:hover{background:#dfe6ee}
+        .btn-danger{background:#fdeaea;color:#c0392b;border-color:#f3c6c1;padding:5px 12px;font-size:12px;border-radius:999px}
+        .btn-danger:hover{background:#c0392b;color:#fff}
+        .form-actions{display:flex;gap:10px;margin-top:18px;padding-top:16px;border-top:1px solid var(--rule);flex-wrap:wrap}
+
+        .filters{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:12px;align-items:end}
+        .filter-actions{display:flex;gap:8px}
+
+        .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+        .stat{background:var(--card);border:1px solid var(--rule);border-left:5px solid var(--green);border-radius:var(--radius-md);box-shadow:var(--shadow-card);padding:14px 18px}
+        .stat.paid{border-left-color:#1f7a3a}
+        .stat.pending{border-left-color:#c0392b}
+        .stat .label{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--ink-soft);font-weight:600}
+        .stat .value{font-family:'IBM Plex Mono',monospace;font-size:21px;font-weight:600;color:var(--ink)}
+        .badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+        .badge.paid{background:#e6f6ea;color:#1f7a3a}
+        .badge.partial{background:#fef3c7;color:#92400e}
+        .badge.pending{background:#fdeaea;color:#c0392b}
+        .paid-on{display:block;font-size:10.5px;color:var(--ink-soft);margin-top:2px}
+        .pay-chips{display:flex;flex-direction:column;gap:3px;margin-top:4px}
+        .pay-chip{display:inline-flex;align-items:center;gap:5px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--ink-soft);background:#f3efe0;border:1px solid var(--rule-soft);border-radius:4px;padding:2px 6px}
+        .pay-chip form{display:inline}
+        .pay-chip-del{background:none;border:none;color:#c0392b;cursor:pointer;font-size:11px;padding:0 2px;line-height:1}
+        .pay-chip-del:hover{color:#7f1d1d}
+        .row-actions{display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+        .row-actions form{display:inline-flex;gap:6px;align-items:center}
+        .row-actions input[type=date]{padding:4px 6px;border:1px solid var(--rule);border-radius:var(--radius-sm);font-size:12px;font-family:inherit;width:126px}
+        .row-actions input[type=number]{padding:4px 7px;border:1px solid var(--rule);border-radius:var(--radius-sm);font-size:12px;font-family:'IBM Plex Mono',monospace;width:96px;text-align:right}
+        .btn-paid{background:#e6f6ea;color:#1f7a3a;border-color:#bfe3c9;padding:5px 12px;font-size:12px;border-radius:999px}
+        .btn-paid:hover{background:#1f7a3a;color:#fff}
+        .btn-undo{background:#eef2f7;color:var(--ink-soft);border-color:#d5dde6;padding:5px 12px;font-size:12px;border-radius:999px}
+        .btn-undo:hover{background:#dfe6ee}
+
+        .farmer-link{display:inline-flex;align-items:center;gap:7px;color:var(--green-deep);text-decoration:none;font-weight:700;padding:2px 6px;margin:-2px -6px;border-radius:5px;transition:background .15s,color .15s}
+        .farmer-link i{font-size:12px;color:#b91c1c;opacity:.85}
+        .farmer-link:hover{background:#e8f1e4;color:var(--green);text-decoration:underline;text-underline-offset:3px}
+
+        .table-wrap{overflow-x:auto}
+        table.dues{width:100%;border-collapse:collapse;font-size:13px}
+        table.dues th{background:#efe8d2;text-align:left;padding:10px 12px;font-size:11px;text-transform:uppercase;letter-spacing:.4px;border-bottom:2px solid var(--rule);white-space:nowrap}
+        table.dues td{padding:9px 12px;border-bottom:1px solid var(--rule-soft);vertical-align:middle}
+        table.dues tbody tr:hover{background:rgba(63,107,51,.04)}
+        table.dues tfoot td{background:#E8E0C8;font-weight:700;border-top:2px solid var(--rule)}
+        table.dues tfoot td.total-lbl{text-align:right}
+        .num{text-align:right;white-space:nowrap;font-family:'IBM Plex Mono',monospace}
+        .num-paid{color:#1f7a3a}
+        .num-pending{color:#c0392b}
+        .num-settled{color:var(--ink-soft)}
+        .strong{font-weight:700}
+        .empty{text-align:center;padding:40px 20px;color:var(--ink-faint)}
+        .empty i{font-size:40px;display:block;margin-bottom:10px}
+
+        .pay-modal-backdrop{position:fixed;inset:0;background:rgba(38,48,30,.52);backdrop-filter:blur(2px);display:none;align-items:center;justify-content:center;padding:16px;z-index:9998}
+        .pay-modal-backdrop.open{display:flex}
+        .pay-modal{background:var(--card);border:1.5px solid var(--rule);border-radius:var(--radius-md);box-shadow:0 24px 48px rgba(38,48,30,.32);width:100%;max-width:440px;overflow:hidden;animation:payPop .18s ease-out}
+        @keyframes payPop{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+        .pay-modal-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:#efe8d2;border-bottom:1px solid var(--rule)}
+        .pay-modal-head h3{font-family:'Fraunces',serif;font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px;color:var(--ink)}
+        .pay-modal-head h3 i{color:var(--green)}
+        .pay-modal-close{background:none;border:none;font-size:22px;line-height:1;color:var(--ink-soft);cursor:pointer;padding:0 4px}
+        .pay-modal-close:hover{color:var(--ink)}
+        .pay-modal-body{padding:18px}
+        .pay-modal-meta{background:#f4efe0;border:1px solid var(--rule);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:14px;font-size:12.5px}
+        .pay-modal-meta .farmer-title{font-weight:700;font-size:14px;color:var(--green-deep)}
+        .pay-modal-meta .crop-sub{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-soft);margin-top:2px}
+        .pay-modal-fields{display:flex;flex-direction:column;gap:12px}
+        .pay-modal-fields input[readonly]{background:#f3efe0;color:var(--ink);font-family:'IBM Plex Mono',monospace;font-weight:600;cursor:default}
+        .pay-field-hint{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-soft);margin-top:4px}
+        .pay-after-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:var(--radius-sm);border:1px dashed var(--rule);background:#faf7ed;font-size:12px;margin-top:4px}
+        .pay-after-bar.full{background:#e6f6ea;border-color:#9dd6ad;color:#14532d}
+        .pay-after-bar.partial{background:#fef3c7;border-color:#f59e0b;color:#92400e}
+        .pay-modal-foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 18px;border-top:1px solid var(--rule);background:#f6f1e1}
+
+        @media(max-width:900px){.form-grid{grid-template-columns:1fr 1fr}.filters{grid-template-columns:1fr 1fr}.summary{grid-template-columns:1fr}}
+        @media(max-width:520px){.form-grid,.filters{grid-template-columns:1fr}}
+    </style>
+</head>
+<body>
+    <div class="alert-container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+            <div class="alert {{ category }}" data-ms="{% if category == 'success' %}4000{% else %}12000{% endif %}">
+                <i class="fas fa-{% if category == 'success' %}check-circle{% elif category in ('error','danger') %}exclamation-circle{% else %}info-circle{% endif %}"></i>
+                <span>{{ message }}</span>
+                <button type="button" class="close" aria-label="Close">&times;</button>
+            </div>
+            {% endfor %}
+        {% endwith %}
+    </div>
+
+    <div class="container">
+        <header class="page-header">
+            <div class="header-left">
+                <div class="icon-tile"><i class="fas fa-hand-holding-dollar"></i></div>
+                <div>
+                    <h1>Farmer Dues</h1>
+                    <div class="sub">Record and search amounts to be taken from farmers &middot; Click a farmer name to view their PDF report</div>
+                </div>
+            </div>
+            <a href="{{ url_for('home') }}" class="btn-dash"><i class="fas fa-home"></i> Dashboard</a>
+        </header>
+
+        <!-- Search -->
+        <section class="card">
+            <div class="card-head"><h2><i class="fas fa-magnifying-glass"></i> Search</h2></div>
+            <div class="card-body">
+                <form method="GET" action="{{ url_for('farmer_dues') }}" class="filters">
+                    <div class="form-group">
+                        <label for="farmer">Farmer Name</label>
+                        <select id="farmer" name="farmer">
+                            <option value="">All farmers</option>
+                            {% for f in farmers %}
+                            <option value="{{ f }}" {% if selected_farmer == f %}selected{% endif %}>{{ f }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="from_date">From</label>
+                        <input type="date" id="from_date" name="from_date" value="{{ from_date }}">
+                    </div>
+                    <div class="form-group">
+                        <label for="to_date">To</label>
+                        <input type="date" id="to_date" name="to_date" value="{{ to_date }}">
+                    </div>
+                    <div class="form-group">
+                        <label for="status">Status</label>
+                        <select id="status" name="status">
+                            <option value="all" {% if status == 'all' %}selected{% endif %}>All</option>
+                            <option value="pending" {% if status == 'pending' %}selected{% endif %}>Pending (Unpaid)</option>
+                            <option value="partial" {% if status == 'partial' %}selected{% endif %}>Partial Paid</option>
+                            <option value="paid" {% if status == 'paid' %}selected{% endif %}>Paid</option>
+                        </select>
+                    </div>
+                    <div class="filter-actions">
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i> Search</button>
+                        <a href="{{ url_for('farmer_dues') }}" class="btn btn-light"><i class="fas fa-xmark"></i> Clear</a>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- Summary (for the rows shown below) -->
+        <div class="summary">
+            <div class="stat"><div class="label">Total Dues</div><div class="value">₹ {{ '{:,.2f}'.format(total_amount) }}</div></div>
+            <div class="stat paid"><div class="label">Paid</div><div class="value">₹ {{ '{:,.2f}'.format(paid_amount) }}</div></div>
+            <div class="stat pending"><div class="label">Pending</div><div class="value">₹ {{ '{:,.2f}'.format(pending_amount) }}</div></div>
+        </div>
+
+        <!-- List -->
+        <section class="card">
+            <div class="card-head">
+                <h2><i class="fas fa-list-ul"></i> Dues List</h2>
+                <span class="note">{{ dues|length }} records</span>
+            </div>
+            {% if dues %}
+            <div class="table-wrap">
+                <table class="dues">
+                    <thead>
+                        <tr><th>#</th><th>Date</th><th>Farmer</th><th>Crop</th><th class="num">Total Due (₹)</th><th class="num">Paid (₹)</th><th class="num">Pending (₹)</th><th>Status &amp; Payments</th>{% if not is_demo %}<th></th>{% endif %}</tr>
+                    </thead>
+                    <tbody>
+                        {% for d in dues %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td>{{ d.report_date.strftime('%d-%m-%Y') if d.report_date else '' }}</td>
+                            <td class="strong">
+                                <a class="farmer-link"
+                                   href="{{ url_for('download_crop_pdf', farmer=d.farmer_name, crop=d.crop_name, from_date=(d.from_date.isoformat() if d.from_date else ''), to_date=(d.to_date.isoformat() if d.to_date else ''), inline='1', no_save='1') }}"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   title="Open PDF report for {{ d.farmer_name }} ({{ d.crop_name }})">
+                                    <span>{{ d.farmer_name }}</span>
+                                    <i class="fas fa-file-pdf" aria-hidden="true"></i>
+                                </a>
+                            </td>
+                            <td>{{ d.crop_name }}</td>
+                            <td class="num strong">{{ '{:,.2f}'.format(d.total_due_amount) }}</td>
+                            <td class="num num-paid">{{ '{:,.2f}'.format(d.paid_amount|default(0)) }}</td>
+                            <td class="num strong {% if d.balance_amount|default(0) > 0 %}num-pending{% else %}num-settled{% endif %}">{{ '{:,.2f}'.format(d.balance_amount|default(0)) }}</td>
+                            <td>
+                                {% if d.status_key == 'paid' or d.is_paid %}
+                                <span class="badge paid"><i class="fas fa-check"></i> PAID</span>
+                                {% elif d.status_key == 'partial' %}
+                                <span class="badge partial"><i class="fas fa-circle-half-stroke"></i> PARTIAL</span>
+                                {% else %}
+                                <span class="badge pending"><i class="fas fa-hourglass-half"></i> PENDING</span>
+                                {% endif %}
+                                {% if d.payments %}
+                                <div class="pay-chips">
+                                    {% for p in d.payments %}
+                                    <span class="pay-chip">
+                                        <span>{{ p.payment_date.strftime('%d-%m-%Y') if p.payment_date else '' }}: ₹{{ '{:,.2f}'.format(p.amount) }}</span>
+                                        {% if not is_demo %}
+                                        <form method="POST" action="{{ url_for('delete_farmer_due_payment', payment_id=p.id) }}" class="js-confirm-form" data-confirm="Remove this payment entry (₹{{ '{:,.2f}'.format(p.amount) }})?">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                            <input type="hidden" name="farmer" value="{{ selected_farmer }}">
+                                            <input type="hidden" name="from_date" value="{{ from_date }}">
+                                            <input type="hidden" name="to_date" value="{{ to_date }}">
+                                            <input type="hidden" name="status" value="{{ status }}">
+                                            <button type="submit" class="pay-chip-del" title="Remove payment">&times;</button>
+                                        </form>
+                                        {% endif %}
+                                    </span>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
+                            </td>
+                            {% if not is_demo %}
+                            <td>
+                                <div class="row-actions">
+                                    {% if d.balance_amount|default(0) > 0 %}
+                                    <button type="button"
+                                            class="btn btn-paid js-open-pay-btn"
+                                            data-action="{{ url_for('farmer_due_status', due_id=d.id) }}"
+                                            data-farmer="{{ d.farmer_name }}"
+                                            data-crop="{{ d.crop_name }}"
+                                            data-total="{{ '%.2f'|format(d.total_due_amount) }}"
+                                            data-already-paid="{{ '%.2f'|format(d.paid_amount|default(0)) }}"
+                                            data-balance="{{ '%.2f'|format(d.balance_amount|default(0)) }}">
+                                        <i class="fas fa-indian-rupee-sign"></i> Pay
+                                    </button>
+                                    {% endif %}
+                                    {% if d.paid_amount|default(0) > 0 or d.is_paid %}
+                                    <form method="POST" action="{{ url_for('farmer_due_status', due_id=d.id) }}" class="js-confirm-form" data-confirm="Clear all payments and mark this due as pending again?">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                        <input type="hidden" name="farmer" value="{{ selected_farmer }}">
+                                        <input type="hidden" name="from_date" value="{{ from_date }}">
+                                        <input type="hidden" name="to_date" value="{{ to_date }}">
+                                        <input type="hidden" name="status" value="{{ status }}">
+                                        <input type="hidden" name="action" value="unpaid">
+                                        <button type="submit" class="btn btn-undo">
+                                            <i class="fas fa-rotate-left"></i> Reset
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                    <form method="POST" action="{{ url_for('delete_farmer_due', id=d.id) }}" class="js-confirm-form" data-confirm="Delete this record?">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                        <input type="hidden" name="farmer" value="{{ selected_farmer }}">
+                                        <input type="hidden" name="from_date" value="{{ from_date }}">
+                                        <input type="hidden" name="to_date" value="{{ to_date }}">
+                                        <input type="hidden" name="status" value="{{ status }}">
+                                        <button type="submit" class="btn btn-danger"><i class="fas fa-trash"></i> Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr><td colspan="4" class="total-lbl">TOTAL</td><td class="num">{{ '{:,.2f}'.format(total_amount) }}</td><td class="num num-paid">{{ '{:,.2f}'.format(paid_amount) }}</td><td class="num num-pending">{{ '{:,.2f}'.format(pending_amount) }}</td><td></td>{% if not is_demo %}<td></td>{% endif %}</tr>
+                    </tfoot>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty"><i class="fas fa-inbox"></i>No dues found.</div>
+            {% endif %}
+        </section>
+    </div>
+
+    {% if not is_demo %}
+    <div id="payModalBackdrop" class="pay-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="payModalTitle" data-today="{{ today|default('') }}">
+        <div class="pay-modal">
+            <div class="pay-modal-head">
+                <h3 id="payModalTitle"><i class="fas fa-hand-holding-dollar"></i> Record Payment</h3>
+                <button type="button" id="payModalClose" class="pay-modal-close" aria-label="Close">&times;</button>
+            </div>
+            <form id="payModalForm" method="POST" action="">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="farmer" value="{{ selected_farmer }}">
+                <input type="hidden" name="from_date" value="{{ from_date }}">
+                <input type="hidden" name="to_date" value="{{ to_date }}">
+                <input type="hidden" name="status" value="{{ status }}">
+                <input type="hidden" name="action" value="pay">
+                <div class="pay-modal-body">
+                    <div class="pay-modal-meta">
+                        <div class="farmer-title" id="payModalFarmer">-</div>
+                        <div class="crop-sub" id="payModalCrop">-</div>
+                    </div>
+                    <div class="pay-modal-fields">
+                        <div class="form-group">
+                            <label for="payModalDate">Date <span class="req">*</span></label>
+                            <input type="date" id="payModalDate" name="paid_date" value="{{ today }}" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="payModalDuesAmt">Dues Amount (Pending)</label>
+                            <input type="text" id="payModalDuesAmt" readonly>
+                            <div class="pay-field-hint" id="payModalBreakdown"></div>
+                        </div>
+                        <div class="form-group">
+                            <label for="payModalPaidAmt">Paid Amount (₹) <span class="req">*</span></label>
+                            <input type="number" id="payModalPaidAmt" name="payment_amount" step="0.01" min="0.01" required placeholder="Enter amount received">
+                        </div>
+                        <div id="payAfterBar" class="pay-after-bar full">
+                            <span id="payAfterStatus">Remaining Balance After Pay:</span>
+                            <strong id="payAfterAmt">₹ 0.00</strong>
+                        </div>
+                    </div>
+                </div>
+                <div class="pay-modal-foot">
+                    <button type="button" id="payModalCancel" class="btn btn-light">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i> Save Payment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <script>
+        (function () {
+            function closeAlert(el) {
+                if (!el) return;
+                el.classList.add('removing');
+                setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400);
+            }
+            document.querySelectorAll('.alert').forEach(function (a) {
+                var btn = a.querySelector('.close');
+                if (btn) {
+                    btn.addEventListener('click', function () { closeAlert(a); });
+                }
+                setTimeout(function () { closeAlert(a); }, parseInt(a.dataset.ms, 10) || 5000);
+            });
+            document.querySelectorAll('.js-confirm-form').forEach(function (form) {
+                form.addEventListener('submit', function (e) {
+                    var msg = form.getAttribute('data-confirm') || 'Are you sure?';
+                    if (!window.confirm(msg)) {
+                        e.preventDefault();
+                    }
+                });
+            });
+
+            var backdrop = document.getElementById('payModalBackdrop');
+            var modalForm = document.getElementById('payModalForm');
+            var modalFarmer = document.getElementById('payModalFarmer');
+            var modalCrop = document.getElementById('payModalCrop');
+            var modalDate = document.getElementById('payModalDate');
+            var modalDues = document.getElementById('payModalDuesAmt');
+            var modalBreakdown = document.getElementById('payModalBreakdown');
+            var modalPaid = document.getElementById('payModalPaidAmt');
+            var afterBar = document.getElementById('payAfterBar');
+            var afterStatus = document.getElementById('payAfterStatus');
+            var afterAmt = document.getElementById('payAfterAmt');
+            var currentBalance = 0;
+
+            function fmtRs(val) {
+                return '₹ ' + Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+
+            function getTodayIso() {
+                var serverToday = backdrop ? backdrop.getAttribute('data-today') : '';
+                if (serverToday) return serverToday;
+                var now = new Date();
+                var y = now.getFullYear();
+                var m = String(now.getMonth() + 1).padStart(2, '0');
+                var d = String(now.getDate()).padStart(2, '0');
+                return y + '-' + m + '-' + d;
+            }
+
+            function refreshAfterBar() {
+                if (!afterBar || !afterStatus || !afterAmt || !modalPaid) return;
+                var entered = parseFloat(modalPaid.value);
+                if (isNaN(entered) || entered < 0) entered = 0;
+                var remaining = Math.max(0, Math.round((currentBalance - entered) * 100) / 100);
+                afterAmt.textContent = fmtRs(remaining);
+                if (remaining <= 0.005) {
+                    afterBar.className = 'pay-after-bar full';
+                    afterStatus.textContent = 'Status after payment: Fully Paid';
+                } else {
+                    afterBar.className = 'pay-after-bar partial';
+                    afterStatus.textContent = 'Remaining Balance (Partial):';
+                }
+            }
+
+            function openPayModal(btn) {
+                if (!backdrop || !modalForm) return;
+                var actionUrl = btn.getAttribute('data-action') || '';
+                var farmer = btn.getAttribute('data-farmer') || '';
+                var crop = btn.getAttribute('data-crop') || '';
+                var total = parseFloat(btn.getAttribute('data-total') || '0') || 0;
+                var alreadyPaid = parseFloat(btn.getAttribute('data-already-paid') || '0') || 0;
+                currentBalance = parseFloat(btn.getAttribute('data-balance') || '0') || 0;
+
+                modalForm.action = actionUrl;
+                modalFarmer.textContent = farmer;
+                modalCrop.textContent = 'Crop: ' + crop;
+                modalDate.value = getTodayIso();
+                modalDues.value = fmtRs(currentBalance);
+                modalBreakdown.textContent = 'Total Due: ' + fmtRs(total) + '  |  Already Paid: ' + fmtRs(alreadyPaid);
+                modalPaid.max = currentBalance.toFixed(2);
+                modalPaid.value = currentBalance.toFixed(2);
+                refreshAfterBar();
+                backdrop.classList.add('open');
+                setTimeout(function () {
+                    modalPaid.focus();
+                    modalPaid.select();
+                }, 40);
+            }
+
+            function closePayModal() {
+                if (backdrop) backdrop.classList.remove('open');
+            }
+
+            document.querySelectorAll('.js-open-pay-btn').forEach(function (btn) {
+                btn.addEventListener('click', function () { openPayModal(btn); });
+            });
+            if (modalPaid) {
+                modalPaid.addEventListener('input', refreshAfterBar);
+            }
+            var closeBtn = document.getElementById('payModalClose');
+            var cancelBtn = document.getElementById('payModalCancel');
+            if (closeBtn) closeBtn.addEventListener('click', closePayModal);
+            if (cancelBtn) cancelBtn.addEventListener('click', closePayModal);
+            if (backdrop) {
+                backdrop.addEventListener('click', function (e) {
+                    if (e.target === backdrop) closePayModal();
+                });
+            }
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && backdrop && backdrop.classList.contains('open')) {
+                    closePayModal();
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
