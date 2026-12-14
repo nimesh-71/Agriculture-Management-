@@ -8,7 +8,10 @@ import string
 import time
 import calendar
 import unicodedata
+import json
 import urllib.parse
+import urllib.request
+import urllib.error
 import struct
 import zlib
 from decimal import Decimal, InvalidOperation
@@ -1424,29 +1427,29 @@ def is_wheat_crop(crop_name):
 def is_chana_crop(crop_name):
     if not crop_name: return False
     c = str(crop_name).lower().strip()
-    return any(p in c for p in ['chana', 'चना', 'channa', 'chan'])
+    return any(p in c for p in ['chana', 'चना', 'चने', 'channa', 'chan'])
 
 def is_paddy_crop(crop_name):
     if not crop_name: return False
     c = str(crop_name).lower().strip()
-    return any(p in c for p in ['paddy', 'धान', 'dhaan', 'dhan'])
+    return any(p in c for p in ['paddy', 'धान', 'dhaan', 'dhan', 'rice', 'चावल'])
 
 def is_moong_crop(crop_name):
     if not crop_name: return False
     c = str(crop_name).lower().strip()
-    return any(p in c for p in ['moong', 'मूंग', 'mung', 'moog'])
+    return any(p in c for p in ['moong', 'मूंग', 'मूँग', 'मुंग', 'mung', 'moog'])
 
 def calculate_seed_return(crop_name, seed_qty):
     try:
         if not seed_qty: return 0
-        if not crop_name: return float(seed_qty)
-        if is_wheat_crop(crop_name): return float(seed_qty) * 1.5
-        if is_chana_crop(crop_name): return float(seed_qty) * 1.5
-        if is_paddy_crop(crop_name): return float(seed_qty) * 2
-        if is_moong_crop(crop_name): return float(seed_qty) * 2
-        return float(seed_qty)
+        qty = float(seed_qty)
+        if is_wheat_crop(crop_name): return qty * 1.5
+        if is_chana_crop(crop_name): return qty * 1.5
+        if is_paddy_crop(crop_name) or is_moong_crop(crop_name): return qty * 2
+        # Other seed crops (Urad, Tuar, Soybean, Maize, Masoor, etc.) also return double (2x)
+        return qty * 2
     except Exception:
-        return float(seed_qty) if seed_qty else 0
+        return float(seed_qty) * 2 if seed_qty else 0
 
 def calculate_koota(crop_name, seed_qty):
     try:
@@ -1823,9 +1826,12 @@ ENDPOINT_PERMISSION_MAP = {
     'expenses_report': 'expenses_report',
     'daily_tractor_report': 'daily_tractor_report',
     'download_daily_tractor_pdf': 'daily_tractor_report',
-    'send_whatsapp_tractor': 'daily_tractor_report',
+    'send_whatsapp_tractor': ('daily_tractor_report', 'daily_tractor'),
+    'tractor_whatsapp_receipt_image': ('daily_tractor_report', 'daily_tractor'),
     'tractor_running_time': 'tractor_running_time',
     'sugarcane_transport_report': 'sugarcane_transport_report',
+    'download_transport_report_pdf': 'sugarcane_transport_report',
+    'record_transport_payment': 'payments',
     'profit_loss': 'profit_loss',
     'download_profit_loss_pdf': 'profit_loss',
     # Entries
@@ -3659,6 +3665,7 @@ def ensure_sugarcane_transport_columns(conn):
     cur = conn.cursor()
     cur.execute("ALTER TABLE public.sugarcane_transport ADD COLUMN IF NOT EXISTS entered_by VARCHAR(100)")
     cur.execute("ALTER TABLE public.sugarcane_transport ADD COLUMN IF NOT EXISTS entered_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP")
+    cur.execute("ALTER TABLE public.sugarcane_transport ADD COLUMN IF NOT EXISTS paid BOOLEAN DEFAULT FALSE")
     conn.commit()
     cur.close()
 
@@ -4078,24 +4085,62 @@ def _daily_entry_locked(cur, conn, sl_no, paid_flag):
         conn.rollback()          # payment_transactions missing -> treat as no payments
         return False
 
+def ensure_daily_tractor_whatsapp_column(conn):
+    try:
+        cur = conn.cursor()
+        cur.execute("ALTER TABLE public.daily_tractor ADD COLUMN IF NOT EXISTS whatsapp_full_sent BOOLEAN NOT NULL DEFAULT FALSE")
+        conn.commit()
+        cur.close()
+    except Exception as e:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        logger.debug(f"ensure_daily_tractor_whatsapp_column skipped: {e}")
+
+
 @app.route("/tractor_daily_form")
 def tractor_daily_form():
     reason_options = list(TRACTOR_REASON_OPTIONS)
     edit_id = request.args.get('edit', type=int)
+    selected_farmer = request.args.get('farmer_name', '').strip()
     entries = []
+    farmer_names = []
+    farmer_phones = {}
     edit_entry = None
 
     conn = get_db_connection()
     if conn:
         try:
+            ensure_daily_tractor_whatsapp_column(conn)
             cur = conn.cursor()
+            cur.execute("""
+                SELECT DISTINCT iname
+                FROM daily_tractor
+                WHERE iname IS NOT NULL AND TRIM(iname) != ''
+                ORDER BY iname
+            """)
+            farmer_names = [r[0] for r in cur.fetchall()]
+
+            cur.execute("""
+                SELECT DISTINCT ON (iname) iname, phone::text
+                FROM daily_tractor
+                WHERE iname IS NOT NULL AND TRIM(iname) != ''
+                  AND phone IS NOT NULL AND TRIM(phone::text) != ''
+                ORDER BY iname, s_date DESC, sl_no DESC
+            """)
+            for r in cur.fetchall():
+                cleaned_phone = str(r[1]).strip().replace('.0', '')
+                farmer_phones[r[0]] = cleaned_phone
+
             cur.execute("""
                 SELECT sl_no, s_date, iname, phone, start_time, stop_time,
                        total_time, rate, amount, advance_amount, balance_amount,
-                       reason, paid, COALESCE(remaining_balance, 0)
+                       reason, paid, COALESCE(remaining_balance, 0),
+                       COALESCE(whatsapp_full_sent, FALSE)
                 FROM daily_tractor
                 ORDER BY s_date DESC, sl_no DESC
-                LIMIT 200
+                LIMIT 500
             """)
             for r in cur.fetchall():
                 tt = r[6]
@@ -4109,8 +4154,8 @@ def tractor_daily_form():
                     'sl_no': r[0],
                     's_date': r[1],
                     'date_str': r[1].strftime('%d-%m-%Y') if r[1] else '',
-                    'iname': r[2],
-                    'phone': r[3],
+                    'iname': r[2] or '',
+                    'phone': str(r[3] or '').replace('.0', ''),
                     'start_time': r[4],
                     'stop_time': r[5],
                     'start_str': _hhmm(r[4]),
@@ -4120,9 +4165,10 @@ def tractor_daily_form():
                     'amount': float(r[8] or 0),
                     'advance_amount': float(r[9] or 0),
                     'balance_amount': float(r[10] or 0),
-                    'reason': r[11],
+                    'reason': r[11] or '',
                     'paid': bool(r[12]),
                     'remaining_balance': float(r[13] or 0),
+                    'whatsapp_full_sent': bool(r[14]),
                 })
 
             if edit_id:
@@ -4136,7 +4182,7 @@ def tractor_daily_form():
                         'date_val': row[1].isoformat() if row[1] else '',
                         'date_str': row[1].strftime('%d-%m-%Y') if row[1] else '',
                         'iname': row[2] or '',
-                        'phone': row[3] or '',
+                        'phone': str(row[3] or '').replace('.0', ''),
                         'start_val': _hhmm(row[4]),
                         'stop_val': _hhmm(row[5]),
                         'rate': float(row[6] or 0),
@@ -4156,16 +4202,34 @@ def tractor_daily_form():
         finally:
             conn.close()
 
+    batayidars = get_batayidars()
+    seen_names = set()
+    all_farmer_names = []
+    for n in farmer_names + batayidars:
+        if n and n not in seen_names:
+            seen_names.add(n)
+            all_farmer_names.append(n)
+
     total_amount = sum(e['amount'] for e in entries)
     total_advance = sum(e['advance_amount'] for e in entries)
     total_balance = sum(e['balance_amount'] for e in entries)
 
+    whatsapp_auto_enabled = bool(
+        os.environ.get('WHATSAPP_PHONE_NUMBER_ID', '').strip()
+        and os.environ.get('WHATSAPP_ACCESS_TOKEN', '').strip()
+    )
+
     return render_template("tractor_daily_form.html",
-                           names=get_batayidars(),
+                           names=all_farmer_names,
+                           farmer_names=farmer_names,
+                           farmer_phones=farmer_phones,
+                           selected_farmer=selected_farmer,
+                           whatsapp_auto_enabled=whatsapp_auto_enabled,
                            reason_options=reason_options,
                            entries=entries,
                            edit_entry=edit_entry,
                            today=datetime.now().strftime('%Y-%m-%d'),
+                           now_str=datetime.now().strftime('%d %b %Y %I:%M %p'),
                            total_amount=total_amount,
                            total_advance=total_advance,
                            total_balance=total_balance)
@@ -4244,6 +4308,154 @@ def insert_tractor_daily():
         cur.close(); conn.close()
     return redirect(url_for('tractor_daily_form'))
 
+def _fmt_tractor_duration_hi(tt, start_time=None, stop_time=None):
+    total_secs = None
+    if tt is not None and hasattr(tt, 'total_seconds'):
+        total_secs = int(max(0, tt.total_seconds()))
+    elif tt is not None and hasattr(tt, 'hour') and hasattr(tt, 'minute'):
+        total_secs = tt.hour * 3600 + tt.minute * 60 + getattr(tt, 'second', 0)
+    elif tt is not None and str(tt).strip():
+        s = str(tt).strip()
+        m = re.match(r'^(\d+):(\d+)', s)
+        if m:
+            total_secs = int(m.group(1)) * 3600 + int(m.group(2)) * 60
+        else:
+            return s
+    if total_secs is None and start_time is not None and stop_time is not None:
+        if hasattr(start_time, 'hour') and hasattr(stop_time, 'hour'):
+            s1 = start_time.hour * 3600 + start_time.minute * 60
+            s2 = stop_time.hour * 3600 + stop_time.minute * 60
+            if s2 < s1:
+                s2 += 86400
+            total_secs = s2 - s1
+    if total_secs is None:
+        return '-'
+    hrs = total_secs // 3600
+    mins = (total_secs % 3600) // 60
+    if hrs > 0 and mins > 0:
+        return f"{hrs} घंटे {mins} मिनट"
+    if hrs > 0:
+        return f"{hrs} घंटे"
+    return f"{mins} मिनट"
+
+
+def _build_tractor_receipt_html(rows, padded=False):
+    def _d(v): return v.strftime('%d-%m-%Y') if v else ''
+    def _t(v): return fmt_time_12h(v)
+    def _n(v):
+        try: return f"{float(v or 0):,.2f}"
+        except: return "0.00"
+    def _esc(v):
+        s = str(v) if v is not None else ''
+        return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+    cards_html = ""
+    for r in rows:
+        remaining = float(r[13] or 0)
+        original = float(r[10] or 0)
+        shown_balance = 0.0 if r[12] else (remaining if remaining > 0 else original)
+        dur_str = _fmt_tractor_duration_hi(r[6], r[4], r[5])
+
+        cards_html += f"""
+        <div class="card">
+            <div class="row"><span class="lbl">नाम</span><span class="sep">:</span><span class="val">{_esc(r[2])}</span></div>
+            <div class="row"><span class="lbl">तारीख</span><span class="sep">:</span><span class="val">{_d(r[1])}</span></div>
+            <div class="row"><span class="lbl">चालू</span><span class="sep">:</span><span class="val">{_t(r[4])}</span></div>
+            <div class="row"><span class="lbl">बंद</span><span class="sep">:</span><span class="val">{_t(r[5])}</span></div>
+            <div class="row"><span class="lbl">टोटल समय</span><span class="sep">:</span><span class="val">{_esc(dur_str)}</span></div>
+            <div class="row"><span class="lbl">रेट</span><span class="sep">:</span><span class="val">Rs. {_n(r[7])}</span></div>
+            <div class="row"><span class="lbl">कुल</span><span class="sep">:</span><span class="val">Rs. {_n(r[8])}</span></div>
+            <div class="row"><span class="lbl">एडवांस</span><span class="sep">:</span><span class="val">Rs. {_n(r[9])}</span></div>
+            <div class="row"><span class="lbl">कारण</span><span class="sep">:</span><span class="val">{_esc(r[11])}</span></div>
+            <div class="row grand"><span class="lbl">वाकी</span><span class="sep">:</span><span class="val">Rs. {shown_balance:,.2f}</span></div>
+        </div>
+        """
+
+    print_date = datetime.now().strftime('%d/%m/%Y %I:%M %p')
+    body_pad = "10px 14px" if padded else "0"
+    body_width = "380px" if padded else "76mm"
+
+    return f"""<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><style>
+* {{ box-sizing: border-box; margin: 0; padding: 0; }}
+body {{
+    font-family: "Noto Sans Devanagari", "Nirmala UI", "Mangal", "Arial", sans-serif;
+    font-size: 10pt;
+    color: #000;
+    background: #fff;
+    width: {body_width};
+    margin: 0;
+    padding: {body_pad};
+}}
+
+.page-header {{
+    text-align: center;
+    padding-bottom: 2mm;
+    margin-bottom: 2mm;
+    border-bottom: 1px dashed #000;
+}}
+.page-header .title {{
+    font-size: 12pt;
+    font-weight: 700;
+    color: #000;
+    letter-spacing: 0.3px;
+}}
+.page-header .meta {{
+    font-size: 8pt;
+    color: #333;
+    margin-top: 0.5mm;
+}}
+
+.card {{
+    padding: 1mm 0;
+    margin-bottom: 2mm;
+    page-break-inside: avoid;
+}}
+.row {{
+    display: flex;
+    align-items: flex-start;
+    font-size: 10pt;
+    line-height: 1.25;
+    padding: 0.3mm 0;
+}}
+.row .lbl {{
+    width: 32%;
+    font-weight: 700;
+    color: #000;
+}}
+.row .sep {{
+    width: 5%;
+    text-align: center;
+    color: #000;
+}}
+.row .val {{
+    width: 63%;
+    color: #000;
+    word-break: break-word;
+}}
+.row.grand {{
+    border-top: 1px dashed #000;
+    margin-top: 1mm;
+    padding-top: 1mm;
+    font-weight: 700;
+    color: #000;
+}}
+.card + .card {{
+    border-top: 1px dashed #aaa;
+    padding-top: 2mm;
+}}
+</style></head><body>
+
+<div class="page-header">
+    <div class="title">Tractor Report</div>
+    <div class="meta">{print_date}</div>
+</div>
+
+{cards_html}
+
+</body></html>"""
+
+
 @app.route("/tractor_entries_pdf", methods=["POST"])
 def tractor_entries_pdf():
     try:
@@ -4283,115 +4495,7 @@ def tractor_entries_pdf():
             flash("No records found for the selection.", "warning")
             return redirect(url_for('tractor_daily_form'))
 
-        def _d(v): return v.strftime('%d-%m-%Y') if v else ''
-        def _t(v): return fmt_time_12h(v)
-        def _n(v):
-            try: return f"{float(v or 0):,.2f}"
-            except: return "0.00"
-        def _esc(v):
-            s = str(v) if v is not None else ''
-            return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
-
-        cards_html = ""
-        for r in rows:
-            remaining = float(r[13] or 0)
-            original = float(r[10] or 0)
-            shown_balance = 0.0 if r[12] else (remaining if remaining > 0 else original)
-
-            cards_html += f"""
-            <div class="card">
-                <div class="row"><span class="lbl">नाम</span><span class="sep">:</span><span class="val">{_esc(r[2])}</span></div>
-                <div class="row"><span class="lbl">तारीख</span><span class="sep">:</span><span class="val">{_d(r[1])}</span></div>
-                <div class="row"><span class="lbl">चालू</span><span class="sep">:</span><span class="val">{_t(r[4])}</span></div>
-                <div class="row"><span class="lbl">बंद</span><span class="sep">:</span><span class="val">{_t(r[5])}</span></div>
-                <div class="row"><span class="lbl">रेट</span><span class="sep">:</span><span class="val">Rs. {_n(r[7])}</span></div>
-                <div class="row"><span class="lbl">कुल</span><span class="sep">:</span><span class="val">Rs. {_n(r[8])}</span></div>
-                <div class="row"><span class="lbl">एडवांस</span><span class="sep">:</span><span class="val">Rs. {_n(r[9])}</span></div>
-                <div class="row"><span class="lbl">कारण</span><span class="sep">:</span><span class="val">{_esc(r[11])}</span></div>
-                <div class="row grand"><span class="lbl">वाकी</span><span class="sep">:</span><span class="val">Rs. {shown_balance:,.2f}</span></div>
-            </div>
-            """
-
-        print_date = datetime.now().strftime('%d/%m/%Y %I:%M %p')
-
-        html = f"""<!DOCTYPE html>
-<html><head><meta charset="UTF-8"><style>
-* {{ box-sizing: border-box; margin: 0; padding: 0; }}
-body {{
-    font-family: "Noto Sans Devanagari", "Nirmala UI", "Mangal", "Arial", sans-serif;
-    font-size: 10pt;
-    color: #000;
-    width: 76mm;
-    margin: 0;
-    padding: 0;
-}}
-
-.page-header {{
-    text-align: center;
-    padding-bottom: 2mm;
-    margin-bottom: 2mm;
-    border-bottom: 1px dashed #000;
-}}
-.page-header .title {{
-    font-size: 12pt;
-    font-weight: 700;
-    color: #000;
-    letter-spacing: 0.3px;
-}}
-.page-header .meta {{
-    font-size: 8pt;
-    color: #333;
-    margin-top: 0.5mm;
-}}
-
-.card {{
-    padding: 1mm 0;
-    margin-bottom: 2mm;
-    page-break-inside: avoid;
-}}
-.row {{
-    display: flex;
-    align-items: flex-start;
-    font-size: 10pt;
-    line-height: 1.2;
-    padding: 0.3mm 0;
-}}
-.row .lbl {{
-    width: 32%;
-    font-weight: 700;
-    color: #000;
-}}
-.row .sep {{
-    width: 5%;
-    text-align: center;
-    color: #000;
-}}
-.row .val {{
-    width: 63%;
-    color: #000;
-    word-break: break-word;
-}}
-.row.grand {{
-    border-top: 1px dashed #000;
-    margin-top: 1mm;
-    padding-top: 1mm;
-    font-weight: 700;
-    color: #000;
-}}
-.card + .card {{
-    border-top: 1px dashed #aaa;
-    padding-top: 2mm;
-}}
-</style></head><body>
-
-<div class="page-header">
-    <div class="title">Tractor Report</div>
-    <div class="meta">{print_date}</div>
-</div>
-
-{cards_html}
-
-</body></html>"""
+        html = _build_tractor_receipt_html(rows, padded=False)
 
         est_height_mm = 20 + (len(rows) * 48) + 10
         if est_height_mm < 60:
@@ -4541,85 +4645,313 @@ def daily_tractor_report():
 # ================================================
 # WHATSAPP TRACTOR REPORT
 # ================================================
+def _fetch_tractor_unpaid_rows_for_whatsapp(cur, farmer, selected_ids):
+    base_sql = """
+        SELECT sl_no, s_date, iname, phone, start_time, stop_time,
+               total_time, rate, amount, advance_amount, balance_amount,
+               reason, paid, COALESCE(remaining_balance, 0),
+               COALESCE(NULLIF(remaining_balance, 0), balance_amount) AS outstanding,
+               COALESCE(whatsapp_full_sent, FALSE) AS whatsapp_full_sent
+        FROM daily_tractor
+        WHERE LOWER(TRIM(iname)) = LOWER(TRIM(%s))
+          AND COALESCE(paid, FALSE) = FALSE
+    """
+    if selected_ids:
+        cur.execute(base_sql + " AND sl_no = ANY(%s) ORDER BY s_date ASC, sl_no ASC", (farmer, selected_ids))
+        rows = cur.fetchall()
+        if rows:
+            return rows
+    cur.execute(base_sql + " ORDER BY s_date ASC, sl_no ASC", (farmer,))
+    return cur.fetchall()
+
+
+def _render_tractor_receipt_png(rows):
+    if not rows or not PLAYWRIGHT_AVAILABLE:
+        return None
+    html = _build_tractor_receipt_html(rows, padded=True)
+    with sync_playwright() as p:
+        browser = p.chromium.launch(args=['--no-sandbox', '--disable-dev-shm-usage'])
+        page = browser.new_page(device_scale_factor=2)
+        page.set_viewport_size({'width': 380, 'height': 60})
+        page.set_content(html, wait_until='domcontentloaded')
+        page.evaluate("() => document.fonts && document.fonts.ready")
+        png_bytes = page.screenshot(full_page=True, type='png')
+        browser.close()
+    return png_bytes
+
+
+def _send_whatsapp_cloud_api_with_image(phone, message, png_bytes=None, filename="tractor_report.png"):
+    """Send WhatsApp image + Hindi statement automatically via Meta WhatsApp Cloud API when configured."""
+    phone_number_id = os.environ.get('WHATSAPP_PHONE_NUMBER_ID', '').strip()
+    access_token = os.environ.get('WHATSAPP_ACCESS_TOKEN', '').strip()
+    if not phone_number_id or not access_token:
+        return False, "not_configured"
+
+    api_version = os.environ.get('WHATSAPP_API_VERSION', 'v21.0').strip() or 'v21.0'
+    auth_headers = {'Authorization': f'Bearer {access_token}'}
+
+    def _send_text(text_body):
+        msg_url = f"https://graph.facebook.com/{api_version}/{phone_number_id}/messages"
+        payload = json.dumps({
+            'messaging_product': 'whatsapp',
+            'recipient_type': 'individual',
+            'to': phone,
+            'type': 'text',
+            'text': {'preview_url': False, 'body': text_body},
+        }).encode('utf-8')
+        req = urllib.request.Request(
+            msg_url,
+            data=payload,
+            headers={**auth_headers, 'Content-Type': 'application/json'},
+            method='POST',
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return json.loads(resp.read().decode('utf-8'))
+
+    try:
+        if png_bytes:
+            boundary = f"----AgriLedgerBoundary{uuid.uuid4().hex}"
+            body = bytearray()
+            body.extend(f"--{boundary}\r\n".encode('utf-8'))
+            body.extend(b'Content-Disposition: form-data; name="messaging_product"\r\n\r\nwhatsapp\r\n')
+            body.extend(f"--{boundary}\r\n".encode('utf-8'))
+            body.extend(b'Content-Disposition: form-data; name="type"\r\n\r\nimage/png\r\n')
+            body.extend(f"--{boundary}\r\n".encode('utf-8'))
+            body.extend(
+                (
+                    f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
+                    'Content-Type: image/png\r\n\r\n'
+                ).encode('utf-8')
+            )
+            body.extend(png_bytes)
+            body.extend(f"\r\n--{boundary}--\r\n".encode('utf-8'))
+
+            media_url = f"https://graph.facebook.com/{api_version}/{phone_number_id}/media"
+            media_req = urllib.request.Request(
+                media_url,
+                data=bytes(body),
+                headers={**auth_headers, 'Content-Type': f'multipart/form-data; boundary={boundary}'},
+                method='POST',
+            )
+            with urllib.request.urlopen(media_req, timeout=25) as resp:
+                media_res = json.loads(resp.read().decode('utf-8'))
+            media_id = media_res.get('id')
+            if media_id:
+                caption = message if len(message) <= 1024 else message[:1020] + "..."
+                msg_url = f"https://graph.facebook.com/{api_version}/{phone_number_id}/messages"
+                img_payload = json.dumps({
+                    'messaging_product': 'whatsapp',
+                    'recipient_type': 'individual',
+                    'to': phone,
+                    'type': 'image',
+                    'image': {'id': media_id, 'caption': caption},
+                }).encode('utf-8')
+                img_req = urllib.request.Request(
+                    msg_url,
+                    data=img_payload,
+                    headers={**auth_headers, 'Content-Type': 'application/json'},
+                    method='POST',
+                )
+                with urllib.request.urlopen(img_req, timeout=20) as resp:
+                    json.loads(resp.read().decode('utf-8'))
+                if len(message) > 1024:
+                    _send_text(message)
+                return True, "sent_with_image"
+
+        _send_text(message)
+        return True, "sent_text"
+    except urllib.error.HTTPError as e:
+        err_body = e.read().decode('utf-8', errors='replace')
+        logger.error(f"WhatsApp Cloud API HTTP error: {e.code} {err_body}")
+        return False, f"WhatsApp API error ({e.code}): {err_body}"
+    except Exception as e:
+        logger.error(f"WhatsApp Cloud API error: {e}")
+        return False, str(e)
+
+
 @app.route("/send_whatsapp_tractor")
 def send_whatsapp_tractor():
-    farmer = request.args.get('farmer_name', '')
+    farmer = request.args.get('farmer_name', '').strip()
+    selected_raw = request.args.get('selected', '').strip()
+    next_endpoint = request.args.get('next', 'daily_tractor_report').strip()
+    if next_endpoint not in ('daily_tractor_report', 'tractor_daily_form'):
+        next_endpoint = 'daily_tractor_report'
+
+    def _redirect_back(with_farmer=True):
+        if with_farmer and farmer:
+            return redirect(url_for(next_endpoint, farmer_name=farmer))
+        return redirect(url_for(next_endpoint))
+
     if not farmer:
         flash("Please select a farmer first.", "error")
-        return redirect(url_for('daily_tractor_report'))
+        return _redirect_back(with_farmer=False)
+
+    selected_ids = []
+    if selected_raw:
+        for part in selected_raw.split(','):
+            part = part.strip()
+            if part.isdigit():
+                selected_ids.append(int(part))
 
     conn = get_db_connection()
     if not conn:
         flash("Database connection failed", "error")
-        return redirect(url_for('daily_tractor_report'))
+        return _redirect_back(with_farmer=False)
 
+    ensure_daily_tractor_whatsapp_column(conn)
     cur = conn.cursor()
     try:
-        # 1. Fetch the phone number from the database (Casting to text to avoid numeric errors)
         cur.execute("""
             SELECT phone::text FROM daily_tractor 
-            WHERE iname = %s AND phone IS NOT NULL AND phone::text != '' 
-            ORDER BY s_date DESC LIMIT 1
+            WHERE LOWER(TRIM(iname)) = LOWER(TRIM(%s))
+              AND phone IS NOT NULL AND TRIM(phone::text) != '' 
+            ORDER BY s_date DESC, sl_no DESC LIMIT 1
         """, (farmer,))
         phone_row = cur.fetchone()
         
-        # 2. Validate phone number
         if not phone_row or not phone_row[0]:
             flash(f"WhatsApp number not found for {farmer}. Please ensure a phone number is entered in their tractor records.", "error")
-            return redirect(url_for('daily_tractor_report', farmer_name=farmer))
+            return _redirect_back()
         
         phone = str(phone_row[0]).strip()
-
-        # 3. Clean the phone number (ensure it has 91 for India)
-        # Removes spaces, dashes, plus signs, and decimal points (in case numeric type added ".0")
         phone = phone.replace("+", "").replace(" ", "").replace("-", "").replace(".0", "")
-        
-        # If the number is exactly 10 digits, add 91 to the front
         if len(phone) == 10:
             phone = "91" + phone
 
-        # 4. Fetch all unpaid records for this farmer to build the message
-        cur.execute("""
-            SELECT s_date, reason, amount, advance_amount, 
-                   COALESCE(NULLIF(remaining_balance, 0), balance_amount) AS outstanding
-            FROM daily_tractor
-            WHERE iname = %s AND COALESCE(paid, FALSE) = FALSE
-            ORDER BY s_date ASC
-        """, (farmer,))
-        unpaid_rows = cur.fetchall()
-        
+        unpaid_rows = _fetch_tractor_unpaid_rows_for_whatsapp(cur, farmer, selected_ids)
         if not unpaid_rows:
             flash(f"No unpaid records found for {farmer}.", "warning")
-            return redirect(url_for('daily_tractor_report', farmer_name=farmer))
+            return _redirect_back()
 
-        total_due = sum(float(r[4] or 0) for r in unpaid_rows)
+        total_due = sum(float(r[14] or 0) for r in unpaid_rows)
+        unsent_full_rows = [r for r in unpaid_rows if not bool(r[15])]
+        send_full_report = (next_endpoint == 'tractor_daily_form' and len(unsent_full_rows) > 0)
 
-        # 5. Build the message
-        message = f"*Daily Tractor Statement*\n\n"
-        message += f"Namaste {farmer},\n"
-        message += f"Here is your pending balance summary:\n\n"
-        
+        summary_lines = []
         for r in unpaid_rows:
-            date_str = r[0].strftime('%d-%m-%Y') if r[0] else ''
-            message += f"• {date_str} | {r[1]} | Due: ₹{float(r[4]):.2f}\n"
-            
-        message += f"\n💵 *Total Pending Balance:* ₹{total_due:,.2f}\n\n"
-        message += "Please clear the dues at your earliest convenience.\n\n"
-        message += f"*Pay via UPI:* {UPI_ID}\n"
-        message += f"Payee: {UPI_PAYEE_NAME}"
+            date_str = r[1].strftime('%d-%m-%Y') if r[1] else ''
+            reason_str = (r[11] or '-').strip()
+            out_val = float(r[14] or 0)
+            summary_lines.append(f"• {date_str} | {reason_str} | बकाया: ₹{out_val:.2f}")
 
-        # 6. Encode and redirect
-        encoded_message = urllib.parse.quote(message)
+        blocks = []
+        if send_full_report:
+            for r in unsent_full_rows:
+                entry_name = (r[2] or farmer).strip()
+                date_str = r[1].strftime('%d-%m-%Y') if r[1] else ''
+                start_str = fmt_time_12h(r[4]) or '-'
+                stop_str = fmt_time_12h(r[5]) or '-'
+                dur_str = _fmt_tractor_duration_hi(r[6], r[4], r[5])
+                rate_val = float(r[7] or 0)
+                amt_val = float(r[8] or 0)
+                adv_val = float(r[9] or 0)
+                reason_str = (r[11] or '-').strip()
+                out_val = float(r[14] or 0)
+                blocks.append(
+                    f"*नाम :* {entry_name}\n"
+                    f"*तारीख :* {date_str}\n"
+                    f"*चालू :* {start_str}\n"
+                    f"*बंद :* {stop_str}\n"
+                    f"*टोटल समय :* {dur_str}\n"
+                    f"*रेट :* Rs. {rate_val:,.2f}\n"
+                    f"*कुल :* Rs. {amt_val:,.2f}\n"
+                    f"*एडवांस :* Rs. {adv_val:,.2f}\n"
+                    f"*कारण :* {reason_str}\n"
+                    f"*बाकी :* Rs. {out_val:,.2f}"
+                )
+
+        footer_hindi = (
+            f"\n\n*कुल बकाया राशि:* ₹{total_due:,.2f}\n\n"
+            "कृपया शीघ्र ही बकाया राशि जमा करें।\n\n"
+            f"*UPI से भुगतान करें:* {UPI_ID}\n"
+            f"नाम: {UPI_PAYEE_NAME}"
+        )
+        header_hindi = (
+            "*दैनिक ट्रैक्टर विवरण*\n\n"
+            f"नमस्ते {farmer},\n"
+            "आपकी बकाया राशि का विवरण नीचे दिया गया है:\n\n"
+        )
+        summary_message = header_hindi + "\n".join(summary_lines) + footer_hindi
+        full_message = header_hindi + "\n----------------------\n".join(blocks) + footer_hindi if send_full_report else summary_message
+
+        # Mark first-time full report entries as sent so subsequent reminders only send summary
+        if send_full_report and not is_demo_user():
+            sent_sl_nos = [r[0] for r in unsent_full_rows]
+            cur.execute(
+                "UPDATE daily_tractor SET whatsapp_full_sent = TRUE WHERE sl_no = ANY(%s)",
+                (sent_sl_nos,)
+            )
+            conn.commit()
+
+        # Try automatic background send via WhatsApp Cloud API if configured
+        safe_name = re.sub(r'[^A-Za-z0-9_-]+', '_', farmer).strip('_') or 'farmer'
+        png_bytes = None
+        if os.environ.get('WHATSAPP_PHONE_NUMBER_ID', '').strip() and os.environ.get('WHATSAPP_ACCESS_TOKEN', '').strip():
+            if send_full_report:
+                try:
+                    png_bytes = _render_tractor_receipt_png(unsent_full_rows)
+                except Exception as img_err:
+                    logger.warning(f"Receipt PNG render skipped during auto-send: {img_err}")
+            sent_ok, send_status = _send_whatsapp_cloud_api_with_image(
+                phone, summary_message, png_bytes=png_bytes, filename=f"tractor_report_{safe_name}.png"
+            )
+            if sent_ok:
+                flash(f"✅ WhatsApp message automatically sent to {farmer} ({phone})!", "success")
+                return _redirect_back()
+            if send_status != "not_configured":
+                flash(f"Auto WhatsApp send failed ({send_status}). Opening WhatsApp link instead.", "warning")
+
+        # Fallback to wa.me deep link when Cloud API credentials are not set
+        encoded_message = urllib.parse.quote(full_message)
         whatsapp_url = f"https://wa.me/{phone}?text={encoded_message}"
-        
         return redirect(whatsapp_url)
 
     except Exception as e:
         flash(f"Error: {str(e)}", "error")
-        return redirect(url_for('daily_tractor_report', farmer_name=farmer))
+        return _redirect_back()
     finally:
         cur.close()
         conn.close()
+
+
+@app.route("/tractor_whatsapp_receipt_image")
+def tractor_whatsapp_receipt_image():
+    farmer = request.args.get('farmer_name', '').strip()
+    selected_raw = request.args.get('selected', '').strip()
+    if not farmer or not PLAYWRIGHT_AVAILABLE:
+        return ("", 204)
+
+    selected_ids = []
+    if selected_raw:
+        for part in selected_raw.split(','):
+            part = part.strip()
+            if part.isdigit():
+                selected_ids.append(int(part))
+
+    conn = get_db_connection()
+    if not conn:
+        return ("Database connection failed", 500)
+    cur = conn.cursor()
+    try:
+        rows = _fetch_tractor_unpaid_rows_for_whatsapp(cur, farmer, selected_ids)
+    finally:
+        cur.close()
+        conn.close()
+
+    if not rows:
+        return ("", 204)
+
+    png_bytes = _render_tractor_receipt_png(rows)
+    if not png_bytes:
+        return ("", 204)
+
+    safe_name = re.sub(r'[^A-Za-z0-9_-]+', '_', farmer).strip('_') or 'farmer'
+    return send_file(
+        BytesIO(png_bytes),
+        as_attachment=True,
+        download_name=f"tractor_report_{safe_name}.png",
+        mimetype='image/png'
+    )
 
 # ================================================
 # RECORD PAYMENT
@@ -5546,11 +5878,12 @@ def sugarcane_transport_report():
         selected_fy = request.args.get('fy', '').strip()
         allow_auto = ('fy' not in request.args and 'from_date' not in request.args and 'to_date' not in request.args)
         from_date, to_date, selected_fy = resolve_fy_state('sugarcane', from_date, to_date, selected_fy, allow_auto=allow_auto)
-        farmer_name = request.args.get('farmer_name', '')
-        cur.execute("SELECT DISTINCT i_name FROM sugarcane_transport ORDER BY i_name")
+        farmer_name = request.args.get('farmer_name', '').strip()
+        cur.execute("SELECT DISTINCT i_name FROM sugarcane_transport WHERE i_name IS NOT NULL ORDER BY i_name")
         farmer_names = [row[0] for row in cur.fetchall()]
-        query = """SELECT sl_no, i_date, slip_no, i_name, wet, transport_charge, amount,
-                          COALESCE(entered_by, ''), entered_at
+        query = """SELECT sl_no, i_date, slip_no, i_name, wet, transport_charge,
+                          COALESCE(amount, wet * transport_charge),
+                          COALESCE(entered_by, ''), entered_at, COALESCE(paid, FALSE)
                    FROM sugarcane_transport WHERE 1=1"""
         params = []
         if from_date:
@@ -5563,28 +5896,220 @@ def sugarcane_transport_report():
         cur.execute(query, params)
         rows = cur.fetchall()
         processed_rows = []
-        total_wet = total_transport_charge = total_amount = 0
+        total_wet = total_transport_charge = total_amount = 0.0
+        paid_amount = unpaid_amount = 0.0
+        paid_records = unpaid_records = 0
         for row in rows:
+            amt = float(row[6] or 0)
+            is_paid = bool(row[9])
             processed_rows.append({
                 'sl_no': row[0], 'i_date': row[1], 'slip_no': row[2], 'i_name': row[3],
                 'wet': float(row[4] or 0),
                 'transport_charge': float(row[5] or 0),
-                'amount': float(row[6] or 0),
+                'amount': amt,
                 'entered_by': row[7] or '',
                 'entered_at': row[8],
+                'paid': is_paid,
             })
             total_wet += float(row[4] or 0)
             total_transport_charge += float(row[5] or 0)
-            total_amount += float(row[6] or 0)
+            total_amount += amt
+            if is_paid:
+                paid_records += 1
+                paid_amount += amt
+            else:
+                unpaid_records += 1
+                unpaid_amount += amt
         cur.close(); conn.close()
         return render_template("sugarcane_transport_report.html",
             rows=processed_rows, farmer_names=farmer_names,
             selected_farmer=farmer_name, from_date=from_date, to_date=to_date,
             selected_fy=selected_fy, total_wet=total_wet, total_transport_charge=total_transport_charge,
-            total_amount=total_amount)
+            total_amount=total_amount, paid_amount=paid_amount, unpaid_amount=unpaid_amount,
+            paid_records=paid_records, unpaid_records=unpaid_records,
+            upi_id=UPI_ID, upi_payee_name=UPI_PAYEE_NAME)
     except Exception as e:
+        traceback.print_exc()
         flash(f'Error: {str(e)}', 'error')
         return redirect(url_for('home'))
+
+
+@app.route("/download_transport_report_pdf")
+def download_transport_report_pdf():
+    open_inline = request.args.get('inline', '').strip() == '1'
+    farmer_name = request.args.get('farmer_name', '').strip()
+    from_date = request.args.get('from_date', '').strip()
+    to_date = request.args.get('to_date', '').strip()
+    conn = get_db_connection()
+    if not conn:
+        flash("Database connection failed", "error")
+        return redirect(url_for('sugarcane_transport_report'))
+    try:
+        ensure_sugarcane_transport_columns(conn)
+        cur = conn.cursor()
+        query = """SELECT i_date, slip_no, i_name, wet, transport_charge,
+                          COALESCE(amount, wet * transport_charge),
+                          COALESCE(entered_by, ''), COALESCE(paid, FALSE)
+                   FROM sugarcane_transport WHERE 1=1"""
+        params = []
+        if from_date:
+            query += " AND i_date >= %s"; params.append(from_date)
+        if to_date:
+            query += " AND i_date <= %s"; params.append(to_date)
+        if farmer_name:
+            query += " AND i_name = %s"; params.append(farmer_name)
+        query += " ORDER BY i_date DESC, sl_no DESC"
+        cur.execute(query, params)
+        rows = cur.fetchall()
+        cur.close(); conn.close()
+
+        total_wet = sum(float(r[3] or 0) for r in rows)
+        total_tc = sum(float(r[4] or 0) for r in rows)
+        total_amt = sum(float(r[5] or 0) for r in rows)
+        paid_cnt = sum(1 for r in rows if r[7])
+        unpaid_cnt = len(rows) - paid_cnt
+
+        def _esc(v):
+            s = str(v) if v is not None else ''
+            return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+        def _num(v):
+            return f"{float(v or 0):,.2f}"
+
+        period_label = (
+            f"{from_date} to {to_date}" if (from_date and to_date)
+            else (f"From {from_date}" if from_date else (f"Up to {to_date}" if to_date else "All Time"))
+        )
+        farmer_label = farmer_name or "All Farmers"
+        filename_farmer = sanitize_filename(farmer_name) if farmer_name else "all_farmers"
+        download_name = f"sugarcane_transport_{filename_farmer}_{datetime.now().strftime('%Y%m%d')}.pdf"
+
+        if PLAYWRIGHT_AVAILABLE:
+            tr_html = "".join(
+                f"<tr>"
+                f"<td>{idx}</td>"
+                f"<td>{r[0].strftime('%d-%m-%Y') if r[0] else ''}</td>"
+                f"<td><b>{_esc(r[1])}</b></td>"
+                f"<td>{_esc(r[2])}</td>"
+                f"<td class='num'>{_num(r[3])}</td>"
+                f"<td class='num'>Rs. {_num(r[4])}</td>"
+                f"<td class='num'><b>Rs. {_num(r[5])}</b></td>"
+                f"<td>{_esc(r[6] or '-')}</td>"
+                f"<td>{'PAID' if r[7] else 'UNPAID'}</td>"
+                f"</tr>"
+                for idx, r in enumerate(rows, 1)
+            ) or '<tr><td colspan="9" style="text-align:center;padding:16px;">No transport records found</td></tr>'
+
+            html = f"""<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><style>
+@page {{ size: A4 landscape; margin: 10mm; }}
+* {{ box-sizing: border-box; margin: 0; padding: 0; }}
+body {{ font-family: Arial, sans-serif; color: #1f2937; font-size: 9.5pt; }}
+.hdr {{ border-bottom: 2px solid #0f3460; padding-bottom: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: flex-end; }}
+.hdr h1 {{ font-size: 16pt; color: #0f3460; }}
+.hdr .meta {{ font-size: 9pt; color: #4b5563; text-align: right; }}
+.stats {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }}
+.sbox {{ border: 1px solid #d1d5db; border-radius: 6px; padding: 7px 10px; background: #f8fafc; }}
+.sbox .lbl {{ font-size: 7.5pt; text-transform: uppercase; color: #6b7280; font-weight: 700; }}
+.sbox .val {{ font-size: 12pt; font-weight: 700; color: #111827; margin-top: 2px; }}
+table {{ width: 100%; border-collapse: collapse; font-size: 9pt; }}
+th {{ background: #e5e7eb; padding: 6px 8px; text-align: left; border: 1px solid #9ca3af; font-size: 8.5pt; text-transform: uppercase; }}
+td {{ padding: 5px 8px; border: 1px solid #d1d5db; }}
+th.num, td.num {{ text-align: right; white-space: nowrap; }}
+tfoot td {{ background: #f3f4f6; font-weight: 700; border-top: 2px solid #374151; }}
+</style></head><body>
+<div class="hdr">
+    <div><h1>Sugarcane Transport Report</h1><div>Farmer: <b>{_esc(farmer_label)}</b> &nbsp;|&nbsp; Period: <b>{_esc(period_label)}</b></div></div>
+    <div class="meta">Generated: {datetime.now().strftime('%d-%m-%Y %I:%M %p')}</div>
+</div>
+<div class="stats">
+    <div class="sbox"><div class="lbl">Records</div><div class="val">{len(rows)} ({paid_cnt} Paid / {unpaid_cnt} Unpaid)</div></div>
+    <div class="sbox"><div class="lbl">Total Wet (kg)</div><div class="val">{_num(total_wet)}</div></div>
+    <div class="sbox"><div class="lbl">Transport Charge Sum</div><div class="val">Rs. {_num(total_tc)}</div></div>
+    <div class="sbox"><div class="lbl">Total Amount</div><div class="val">Rs. {_num(total_amt)}</div></div>
+</div>
+<table>
+    <thead><tr><th>#</th><th>Date</th><th>Slip No</th><th>Farmer</th><th class="num">Wet (kg)</th><th class="num">Rate / Charge</th><th class="num">Amount</th><th>Entered By</th><th>Status</th></tr></thead>
+    <tbody>{tr_html}</tbody>
+    <tfoot><tr><td colspan="4">TOTAL ({len(rows)} records)</td><td class="num">{_num(total_wet)}</td><td class="num">Rs. {_num(total_tc)}</td><td class="num">Rs. {_num(total_amt)}</td><td colspan="2"></td></tr></tfoot>
+</table>
+</body></html>"""
+
+            with sync_playwright() as p:
+                browser = p.chromium.launch(args=['--no-sandbox', '--disable-dev-shm-usage'])
+                page = browser.new_page()
+                page.set_content(html, wait_until='domcontentloaded')
+                pdf_bytes = page.pdf(format='A4', landscape=True, print_background=True,
+                                     margin={'top': '8mm', 'bottom': '8mm', 'left': '8mm', 'right': '8mm'})
+                browser.close()
+            return send_file(BytesIO(pdf_bytes), as_attachment=not open_inline,
+                             download_name=download_name, mimetype='application/pdf')
+
+        # ReportLab fallback if Playwright is unavailable
+        buf = BytesIO()
+        doc = SimpleDocTemplate(buf, pagesize=landscape(A4),
+                                topMargin=10*mm, bottomMargin=10*mm, leftMargin=10*mm, rightMargin=10*mm)
+        styles = getSampleStyleSheet()
+        elems = [
+            Paragraph(f"Sugarcane Transport Report — {_esc(farmer_label)} ({_esc(period_label)})", styles['Heading2']),
+            Spacer(1, 0.15*inch),
+        ]
+        tbl_data = [["#", "Date", "Slip No", "Farmer", "Wet (kg)", "Charge", "Amount", "Status"]]
+        for idx, r in enumerate(rows, 1):
+            tbl_data.append([
+                str(idx), r[0].strftime('%d-%m-%Y') if r[0] else '', str(r[1] or ''),
+                str(r[2] or ''), _num(r[3]), _num(r[4]), _num(r[5]),
+                'PAID' if r[7] else 'UNPAID'
+            ])
+        tbl_data.append(["", "", "", "TOTAL", _num(total_wet), _num(total_tc), _num(total_amt), ""])
+        t = Table(tbl_data)
+        t.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e5e7eb')),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+            ('FONTNAME', (0, 0), (-1, -1), HINDI_FONT),
+            ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ]))
+        elems.append(t)
+        doc.build(elems)
+        buf.seek(0)
+        return send_file(buf, as_attachment=not open_inline,
+                         download_name=download_name, mimetype='application/pdf')
+    except Exception as e:
+        traceback.print_exc()
+        flash(f'Error generating PDF: {str(e)}', 'error')
+        return redirect(url_for('sugarcane_transport_report', farmer_name=farmer_name, from_date=from_date, to_date=to_date))
+
+
+@app.route("/record_transport_payment", methods=["POST"])
+def record_transport_payment():
+    if not verify_csrf_token():
+        return jsonify({'success': False, 'error': 'Invalid security token. Please refresh and try again.'}), 403
+    data = request.get_json(silent=True) or request.form
+    farmer = (data.get('farmer') or '').strip()
+    from_date = (data.get('from_date') or '').strip()
+    to_date = (data.get('to_date') or '').strip()
+    if not farmer:
+        return jsonify({'success': False, 'error': 'Farmer name is required.'}), 400
+    conn = get_db_connection()
+    if not conn:
+        return jsonify({'success': False, 'error': 'Database connection failed.'}), 500
+    try:
+        ensure_sugarcane_transport_columns(conn)
+        cur = conn.cursor()
+        sql = "UPDATE sugarcane_transport SET paid = TRUE WHERE i_name = %s AND COALESCE(paid, FALSE) = FALSE"
+        params = [farmer]
+        if from_date:
+            sql += " AND i_date >= %s"; params.append(from_date)
+        if to_date:
+            sql += " AND i_date <= %s"; params.append(to_date)
+        cur.execute(sql, params)
+        updated = cur.rowcount
+        conn.commit()
+        cur.close(); conn.close()
+        return jsonify({'success': True, 'updated': updated})
+    except Exception as e:
+        conn.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 # ================================================
 # OTHER FORM ROUTES

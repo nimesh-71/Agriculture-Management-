@@ -1,494 +1,474 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang|default('en') }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🚜 Daily Tractor Entry</title>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700;9..144,900&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <title>Daily Tractor Entry — Agriculture Ledger</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         :root {
             --paper: #EBE3CC;
-            --paper-dark: #E1D7B9;
             --card: #FBF8EE;
             --ink: #26301E;
             --ink-soft: #5B6350;
             --ink-faint: #8C9078;
             --green: #3F6B33;
             --green-deep: #294A20;
-            --gold: #B9860F;
-            --gold-light: #D9A63A;
-            --rust: #9C4529;
-            --teal: #00897B;
-            --orange: #E65100;
-            --blue: #2563eb;
-            --purple: #7c3aed;
+            --whatsapp: #25D366;
+            --whatsapp-deep: #1DA851;
+            --danger: #dc2626;
+            --danger-deep: #b91c1c;
             --rule: #C7BC94;
-            --rule-soft: #D9D0AE;
-            --shadow-sm: 0 2px 8px rgba(38, 48, 30, 0.08);
-            --shadow-card: 0 10px 24px -8px rgba(38, 48, 30, 0.18), 0 2px 6px rgba(38, 48, 30, 0.06);
-            --shadow-card-hover: 0 22px 40px -12px rgba(38, 48, 30, 0.26), 0 6px 14px rgba(38, 48, 30, 0.1);
+            --rule-soft: #E1D9BA;
+            --shadow-card: 0 10px 24px -8px rgba(38,48,30,0.16), 0 2px 6px rgba(38,48,30,0.06);
             --radius-sm: 6px;
             --radius-md: 10px;
-            --radius-lg: 20px;
         }
-
         * { margin: 0; padding: 0; box-sizing: border-box; }
-
         body {
-            font-family: 'Inter', sans-serif;
+            font-family: 'Noto Sans Devanagari', 'Inter', sans-serif;
             color: var(--ink);
-            line-height: 1.6;
+            line-height: 1.5;
             min-height: 100vh;
-            padding: 40px 24px 64px;
-            position: relative;
+            padding: 20px 18px 50px;
             background-color: var(--paper);
             background-image:
-                repeating-linear-gradient(0deg, rgba(38,48,30,0.05) 0px, rgba(38,48,30,0.05) 1px, transparent 1px, transparent 38px),
-                radial-gradient(ellipse at top left, rgba(255,255,255,0.5), transparent 55%),
-                radial-gradient(ellipse at bottom right, rgba(38,48,30,0.05), transparent 60%);
+                repeating-linear-gradient(0deg, rgba(38,48,30,0.045) 0px, rgba(38,48,30,0.045) 1px, transparent 1px, transparent 36px),
+                radial-gradient(ellipse at top left, rgba(255,255,255,0.45), transparent 55%);
         }
+        .container { max-width: 1180px; margin: 0 auto; }
 
-        .motes { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-        .mote {
-            position: absolute; width: 5px; height: 5px;
-            background: var(--gold-light); border-radius: 50%;
-            opacity: 0.18; animation: moteDrift linear infinite;
-        }
-        .mote:nth-child(1) { left: 8%; top: 100%; width: 4px; height: 4px; animation-duration: 26s; }
-        .mote:nth-child(2) { left: 28%; top: 100%; width: 3px; height: 3px; animation-duration: 21s; animation-delay: 4s; }
-        .mote:nth-child(3) { left: 52%; top: 100%; width: 6px; height: 6px; animation-duration: 30s; animation-delay: 2s; }
-        .mote:nth-child(4) { left: 71%; top: 100%; width: 3px; height: 3px; animation-duration: 23s; animation-delay: 8s; }
-        .mote:nth-child(5) { left: 88%; top: 100%; width: 5px; height: 5px; animation-duration: 27s; animation-delay: 5s; }
-        @keyframes moteDrift {
-            0% { transform: translateY(0) translateX(0); opacity: 0; }
-            8% { opacity: 0.22; }
-            92% { opacity: 0.18; }
-            100% { transform: translateY(-110vh) translateX(30px); opacity: 0; }
-        }
+        /* flash */
+        .alert-container { position: fixed; top: 18px; right: 18px; z-index: 9999; max-width: 420px; width: calc(100% - 36px); display: flex; flex-direction: column; gap: 10px; }
+        .alert { padding: 13px 16px; border-radius: var(--radius-md); border-left: 5px solid; display: flex; gap: 10px; align-items: center; box-shadow: 0 10px 30px rgba(0,0,0,0.12); font-size: 13.5px; background: #fff; transition: opacity .35s, transform .35s; }
+        .alert.success { border-color: var(--green); background: #f0fdf4; color: var(--green-deep); }
+        .alert.error, .alert.danger { border-color: #ef4444; background: #fef2f2; color: #991b1b; }
+        .alert.warning { border-color: #f59e0b; background: #fffbeb; color: #92400e; }
+        .alert .close { margin-left: auto; background: none; border: none; cursor: pointer; font-size: 16px; color: inherit; opacity: .65; }
+        .alert.removing { opacity: 0; transform: translateX(60px); }
 
-        .container { max-width: 1280px; width: 100%; margin: 0 auto; position: relative; z-index: 1; }
-
-        /* ===== HEADER ===== */
-        .main-header {
-            background: var(--card);
-            border: 1px solid var(--rule);
-            border-radius: var(--radius-md);
-            box-shadow: var(--shadow-card);
-            padding: 28px 32px 24px;
+        /* header */
+        .page-header {
+            background: var(--card); border: 1px solid var(--rule); border-radius: var(--radius-md);
+            box-shadow: var(--shadow-card); padding: 18px 24px 18px 34px; margin-bottom: 18px;
+            display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
             position: relative; overflow: hidden;
-            animation: fadeInUp 0.7s ease-out;
-            margin-bottom: 28px;
         }
-        .main-header::before {
-            content: ''; position: absolute;
-            top: 0; left: 0; bottom: 0; width: 14px;
+        .page-header::before {
+            content: ''; position: absolute; top: 0; left: 0; bottom: 0; width: 11px;
             background-image: linear-gradient(var(--rule) 50%, transparent 50%);
-            background-size: 100% 12px; background-repeat: repeat-y;
-            opacity: 0.6;
+            background-size: 100% 10px; opacity: .65;
         }
-        @keyframes fadeInUp {
-            from { opacity: 0; transform: translateY(16px); }
-            to { opacity: 1; transform: translateY(0); }
+        .header-left { display: flex; align-items: center; gap: 14px; }
+        .icon-tile {
+            width: 44px; height: 44px; background: var(--green); color: #fff; border-radius: 11px;
+            display: flex; align-items: center; justify-content: center; font-size: 20px;
+            box-shadow: 0 6px 16px rgba(63,107,51,0.25);
         }
-        .header-content { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
-        .header-icon {
-            width: 52px; height: 52px; background: var(--green);
-            border-radius: 14px; display: flex; align-items: center;
-            justify-content: center; color: white; font-size: 22px;
-            flex-shrink: 0; box-shadow: 0 8px 20px rgba(63, 107, 51, 0.25);
+        .page-header h1 { font-size: 22px; font-weight: 700; line-height: 1.2; font-family: Georgia, 'Times New Roman', serif; }
+        .page-header .sub { font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; color: var(--ink-soft); margin-top: 2px; }
+        .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .date-pill {
+            display: inline-flex; align-items: center; gap: 7px;
+            background: #EFE8D2; border: 1px solid var(--rule); color: var(--ink);
+            padding: 7px 14px; border-radius: 999px; font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; font-weight: 500;
         }
-        .header-title h1 {
-            font-family: 'Fraunces', serif; font-size: 26px;
-            font-weight: 700; color: var(--ink); letter-spacing: -0.5px;
+        .btn-dash {
+            display: inline-flex; align-items: center; gap: 7px;
+            background: #eef2f7; color: var(--ink); text-decoration: none;
+            padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 600;
+            border: 1px solid #d7dfe9; transition: all .2s;
         }
-        .header-title .sub {
-            font-family: 'IBM Plex Mono', monospace;
-            font-size: 13px; color: var(--ink-soft); font-weight: 500;
+        .btn-dash:hover { background: #dfe6ee; transform: translateX(-2px); }
+
+        /* cards */
+        .card { background: var(--card); border: 1px solid var(--rule); border-radius: var(--radius-md); box-shadow: var(--shadow-card); margin-bottom: 18px; overflow: hidden; }
+        .card-head {
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            padding: 13px 22px; border-bottom: 1px solid var(--rule); flex-wrap: wrap;
         }
-        .header-actions { margin-left: auto; display: flex; align-items: center; gap: 12px; }
-        .btn-back {
-            display: inline-flex; align-items: center; gap: 8px;
-            padding: 8px 18px; background: #f1f5f9; border: none;
-            border-radius: 999px; font-weight: 600; font-size: 13px;
-            cursor: pointer; transition: all 0.3s ease;
-            text-decoration: none; font-family: 'Inter', sans-serif;
-            color: var(--ink-soft);
-        }
-        .btn-back:hover { background: #e2e8f0; transform: translateX(-4px); }
-        .header-badge {
-            background: var(--paper); padding: 6px 14px;
-            border-radius: 999px; font-size: 12px; font-weight: 600;
-            color: var(--ink-soft); border: 1px solid var(--rule);
-            font-family: 'IBM Plex Mono', monospace;
+        .card-head-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .card-head h2 { font-size: 16.5px; font-weight: 700; display: flex; align-items: center; gap: 8px; font-family: Georgia, 'Times New Roman', serif; }
+        .card-head h2 i { color: var(--green); }
+        .card-head .note { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--ink-soft); }
+        .card-head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .card-body { padding: 18px 22px 20px; }
+
+        .editing-banner {
+            background: #fff6d6; border: 1px solid #e6c866; color: #7a5b00;
+            border-radius: var(--radius-sm); padding: 8px 14px; font-size: 13px; margin-bottom: 14px;
+            display: flex; align-items: center; gap: 8px;
         }
 
-        /* ===== FORM ===== */
-        .form-container {
-            background: var(--card); border: 1px solid var(--rule);
-            border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
-            padding: 24px 28px; margin-bottom: 28px;
-        }
-        .section-title {
-            font-family: 'Fraunces', serif; font-size: 18px;
-            font-weight: 600; color: var(--ink); margin-bottom: 18px;
-            padding-bottom: 10px; border-bottom: 2px solid var(--rule-soft);
-            display: flex; align-items: center; gap: 10px;
-        }
-        .section-title i { color: var(--green); }
-        .section-title .required-note {
-            font-size: 12px; font-weight: 400; color: var(--ink-soft);
-            font-family: 'IBM Plex Mono', monospace; margin-left: auto;
-        }
-        .form-row {
-            display: grid; grid-template-columns: 1fr 1fr 1fr 1fr;
-            gap: 16px; margin-bottom: 14px;
-        }
-        .form-group { margin-bottom: 2px; }
-        .form-group label {
-            display: block; font-weight: 600; font-size: 12px;
-            color: var(--ink); margin-bottom: 4px; letter-spacing: 0.3px;
-        }
-        .form-group label .required { color: #ef4444; margin-left: 2px; }
+        /* form */
+        .form-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 16px; }
+        .form-group label { display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; margin-bottom: 5px; color: var(--ink); }
+        .form-group label .req { color: #dc2626; }
         .form-group input, .form-group select {
-            width: 100%; padding: 9px 12px; border: 2px solid var(--rule);
-            border-radius: var(--radius-sm); font-size: 13px;
-            font-family: 'Inter', sans-serif; transition: all 0.3s ease;
-            background: white; color: var(--ink);
+            width: 100%; padding: 8px 11px; border: 1px solid var(--rule); border-radius: var(--radius-sm);
+            font-size: 13.5px; font-family: inherit; background: #fff; color: var(--ink); transition: all .2s;
         }
-        .form-group input:focus, .form-group select:focus {
-            outline: none; border-color: var(--purple);
-            box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.08);
-            transform: translateY(-1px);
-        }
-        .form-group input:hover, .form-group select:hover { border-color: var(--purple); }
-        .form-group input::placeholder { color: var(--ink-faint); opacity: 0.7; }
-        .form-group select {
-            appearance: none;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%235B6350' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
-            background-repeat: no-repeat;
-            background-position: right 12px center;
-            padding-right: 36px; cursor: pointer;
-        }
-
-        .form-actions {
-            display: flex; gap: 12px; margin-top: 16px;
-            padding-top: 16px; border-top: 2px solid var(--rule-soft);
-            flex-wrap: wrap;
-        }
+        .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(63,107,51,0.12); }
+        .form-group input:disabled, .form-group select:disabled { background: #f3efe0; color: var(--ink-soft); cursor: not-allowed; }
+        .form-actions { display: flex; align-items: center; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--rule-soft); flex-wrap: wrap; }
 
         .btn {
+            display: inline-flex; align-items: center; gap: 7px; padding: 9px 18px;
+            border-radius: var(--radius-sm); font-size: 13px; font-weight: 600;
+            cursor: pointer; border: none; font-family: inherit; text-decoration: none; transition: all .2s;
+        }
+        .btn-primary { background: var(--green); color: #fff; box-shadow: 0 4px 12px rgba(63,107,51,0.22); }
+        .btn-primary:hover { background: var(--green-deep); transform: translateY(-1px); }
+        .btn-light { background: #eef2f7; color: var(--ink-soft); border: 1px solid #d9e0ea; }
+        .btn-light:hover { background: #dfe6ee; color: var(--ink); }
+        .btn-outline-paper { background: #fff; color: var(--ink); border: 1px solid var(--rule); }
+        .btn-outline-paper:hover { background: #f5f0de; }
+        .btn-pdf { background: var(--danger); color: #fff; box-shadow: 0 4px 12px rgba(220,38,38,0.2); }
+        .btn-pdf:hover { background: var(--danger-deep); transform: translateY(-1px); }
+        .btn-whatsapp {
+            background: var(--whatsapp); color: #fff; box-shadow: 0 4px 12px rgba(37,211,102,0.25);
+        }
+        .btn-whatsapp:hover { background: var(--whatsapp-deep); color: #fff; transform: translateY(-1px); }
+        .btn-whatsapp.is-idle {
+            background: #eefcf3; color: #16803d; border: 1.5px solid #86efac; box-shadow: none;
+        }
+        .btn-whatsapp.is-idle:hover {
+            background: #dcfce7; color: #166534; transform: none;
+        }
+        .is-hidden { display: none !important; }
+
+        /* farmer filter bar */
+        .farmer-filter-wrap {
             display: inline-flex; align-items: center; gap: 8px;
-            padding: 10px 24px; border: none; border-radius: var(--radius-sm);
-            font-size: 14px; font-weight: 700; cursor: pointer;
-            transition: all 0.3s ease; font-family: 'Inter', sans-serif;
-            text-decoration: none;
+            background: #f5f0de; border: 1px solid var(--rule); border-radius: var(--radius-sm); padding: 4px 8px;
         }
-        .btn-primary {
-            background: var(--green); color: white;
-            box-shadow: 0 4px 15px rgba(63, 107, 51, 0.3);
+        .farmer-filter-wrap label {
+            font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px;
+            color: var(--ink-soft); white-space: nowrap; display: inline-flex; align-items: center; gap: 5px;
         }
-        .btn-primary:hover {
-            background: var(--green-deep); transform: translateY(-3px);
-            box-shadow: 0 8px 25px rgba(63, 107, 51, 0.35);
+        .farmer-filter-select {
+            border: 1px solid var(--rule); border-radius: 5px; background: #fff; color: var(--ink);
+            padding: 5px 10px; font-size: 13px; font-weight: 600; min-width: 170px; font-family: inherit;
         }
-        .btn-secondary { background: #f1f5f9; color: var(--ink-soft); }
-        .btn-secondary:hover { background: #e2e8f0; transform: translateY(-3px); }
-        .btn-outline {
-            background: transparent; color: var(--ink-soft);
-            border: 2px solid var(--rule);
-        }
-        .btn-outline:hover {
-            border-color: var(--green); color: var(--green);
-            transform: translateY(-3px);
-        }
-        .btn-pdf {
-            background: #dc2626; color: white;
-            box-shadow: 0 4px 15px rgba(220, 38, 38, 0.3);
-        }
-        .btn-pdf:hover {
-            background: #b91c1c; transform: translateY(-3px);
-            box-shadow: 0 8px 25px rgba(220, 38, 38, 0.4);
-        }
+        .farmer-filter-select:focus { outline: none; border-color: var(--green); }
 
-        /* ===== TABLE ===== */
-        .table-container {
-            background: var(--card); border: 1px solid var(--rule);
-            border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
-            overflow: hidden;
+        /* table */
+        .table-wrap { overflow-x: auto; }
+        table.entries { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        table.entries th {
+            background: #f4eed9; text-align: left; padding: 10px 10px;
+            font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .35px;
+            border-bottom: 2px solid var(--rule); white-space: nowrap; color: var(--ink-soft);
         }
-        .table-header {
-            display: flex; justify-content: space-between;
-            align-items: center; padding: 16px 22px 12px;
-            border-bottom: 2px solid var(--rule-soft);
-            flex-wrap: wrap; gap: 10px;
-        }
-        .table-header h3 {
-            font-family: 'Fraunces', serif; font-size: 17px;
-            font-weight: 600; color: var(--ink);
-            display: flex; align-items: center; gap: 10px;
-        }
-        .table-header h3 i { color: var(--green); }
-        .table-header .count {
-            font-family: 'IBM Plex Mono', monospace; font-size: 13px;
-            color: var(--ink-soft); font-weight: 500;
-        }
-        .table-wrapper { overflow-x: auto; padding: 0 4px 4px 4px; }
-        .table-wrapper::-webkit-scrollbar { height: 8px; width: 8px; }
-        .table-wrapper::-webkit-scrollbar-track { background: var(--paper-dark); border-radius: 4px; }
-        .table-wrapper::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 4px; }
-        .table-wrapper::-webkit-scrollbar-thumb:hover { background: var(--green); }
-
-        table {
-            width: 100%; border-collapse: collapse;
-            font-size: 12px; min-width: 1100px;
-        }
-        table thead th {
-            background: var(--paper); color: var(--ink);
-            padding: 10px 12px; text-align: left; font-weight: 700;
-            font-size: 11px; text-transform: uppercase;
-            letter-spacing: 0.5px; border-bottom: 2px solid var(--rule);
-            position: sticky; top: 0; z-index: 10; white-space: nowrap;
-        }
-        table tbody td {
-            padding: 10px 12px; border-bottom: 1px solid var(--rule-soft);
+        table.entries td {
+            padding: 9px 10px; border-bottom: 1px solid var(--rule-soft);
             vertical-align: middle; white-space: nowrap;
         }
-        table tbody tr:hover { background: rgba(63, 107, 51, 0.04); }
-        table tbody tr:nth-child(even) { background: rgba(0, 0, 0, 0.02); }
+        table.entries tbody tr:hover { background: rgba(63,107,51,0.04); }
+        table.entries tr.is-editing { background: #fff6d6; }
+        table.entries th.col-check, table.entries td.col-check { text-align: center; width: 38px; }
+        table.entries th.col-idx, table.entries td.col-idx { text-align: center; width: 38px; color: var(--ink-soft); }
+        table.entries td.mono { font-family: 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; }
+        table.entries td.farmer-cell { font-weight: 600; }
+        table.entries td.amount-cell { font-weight: 700; color: var(--green); }
+        table.entries input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--green); cursor: pointer; }
 
-        table tbody td input[type="checkbox"],
-        table thead th input[type="checkbox"] {
-            width: 16px; height: 16px;
-            accent-color: var(--green); cursor: pointer;
-            vertical-align: middle;
+        .reason-pill {
+            display: inline-block; padding: 2px 9px; border-radius: 999px;
+            background: #EFE8D2; border: 1px solid var(--rule); font-size: 11px; font-weight: 600; color: var(--ink);
         }
+        .status-paid {
+            display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px;
+            font-size: 10.5px; font-weight: 700; background: #dcfce7; color: #166534; border: 1px solid #bbf7d0;
+        }
+        .status-unpaid {
+            display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px;
+            font-size: 10.5px; font-weight: 700; background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca;
+        }
+        .btn-edit-sm {
+            display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px;
+            background: #e8f1e4; color: var(--green-deep); text-decoration: none; font-size: 11px; font-weight: 600;
+            border: 1px solid #cfe0c8;
+        }
+        .btn-edit-sm:hover { background: var(--green); color: #fff; }
 
-        .badge-paid {
-            display: inline-block; padding: 2px 12px; border-radius: 999px;
-            font-size: 10px; font-weight: 700;
-            background: #e8f5e9; color: var(--green);
+        .summary-bar {
+            display: flex; align-items: center; justify-content: flex-end; gap: 22px; flex-wrap: wrap;
+            padding: 11px 18px; background: #f4eed9; border-top: 1px solid var(--rule);
+            font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; color: var(--ink);
         }
-        .badge-unpaid {
-            display: inline-block; padding: 2px 12px; border-radius: 999px;
-            font-size: 10px; font-weight: 700;
-            background: #fef2f2; color: #dc2626;
-        }
-        .badge-reason {
-            display: inline-block; padding: 2px 10px; border-radius: 999px;
-            font-size: 10px; font-weight: 600;
-            background: var(--paper); color: var(--ink-soft);
-            border: 1px solid var(--rule);
-        }
-        .phone-cell { font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 12px; }
-        .amount-col { font-weight: 700; color: var(--green-deep); }
+        .summary-bar span.item { display: inline-flex; align-items: center; gap: 6px; }
+        .summary-bar .val { font-weight: 700; }
 
-        .empty-state { text-align: center; padding: 40px 20px; color: var(--ink-soft); }
-        .empty-state i { font-size: 48px; color: var(--ink-faint); display: block; margin-bottom: 12px; }
-        .empty-state p { font-size: 14px; }
+        .empty { text-align: center; padding: 40px 20px; color: var(--ink-faint); }
+        .empty i { font-size: 40px; margin-bottom: 10px; display: block; }
 
-        .total-summary {
-            display: flex; justify-content: flex-end; align-items: center;
-            gap: 30px; padding: 12px 22px; background: var(--paper);
-            border-top: 2px solid var(--rule); flex-wrap: wrap;
-            font-family: 'IBM Plex Mono', monospace;
-            font-size: 13px; font-weight: 600; color: var(--ink);
+        /* contextual numeric keypad */
+        .num-keypad {
+            position: fixed;
+            z-index: 9500;
+            width: 264px;
+            background: var(--card);
+            border: 1.5px solid var(--green);
+            border-radius: 12px;
+            box-shadow: 0 18px 36px -8px rgba(38,48,30,0.28), 0 4px 12px rgba(38,48,30,0.12);
+            padding: 10px;
+            user-select: none;
         }
-        .total-summary span { display: flex; align-items: center; gap: 6px; }
-        .total-summary .amount { color: var(--green-deep); font-size: 15px; }
+        .num-keypad.is-hidden { display: none !important; }
+        .num-keypad-head {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            padding: 4px 6px 8px; border-bottom: 1px solid var(--rule-soft); margin-bottom: 8px;
+        }
+        .num-keypad-title {
+            font-size: 11px; font-weight: 700; color: var(--ink-soft);
+            text-transform: uppercase; letter-spacing: .3px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .num-keypad-preview {
+            font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 700;
+            color: var(--green-deep); background: #EFE8D2; border: 1px solid var(--rule);
+            border-radius: 5px; padding: 2px 7px; max-width: 120px;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .num-keypad-close {
+            background: none; border: none; color: var(--ink-soft); cursor: pointer;
+            font-size: 16px; line-height: 1; padding: 2px 5px; border-radius: 4px;
+        }
+        .num-keypad-close:hover { background: #EFE8D2; color: var(--ink); }
+        .num-keypad-grid {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+        }
+        .nk-btn {
+            height: 40px; border-radius: 7px; border: 1px solid var(--rule);
+            background: #fff; color: var(--ink); font-family: 'IBM Plex Mono', monospace;
+            font-size: 16px; font-weight: 600; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center;
+            transition: background .12s, transform .08s;
+        }
+        .nk-btn:hover { background: #f4eed9; }
+        .nk-btn:active { transform: scale(0.96); background: #e8dec0; }
+        .nk-btn.nk-fn { background: #EFE8D2; font-size: 13px; font-family: inherit; font-weight: 700; }
+        .nk-btn.nk-fn:hover { background: #e4d8b6; }
+        .nk-btn.nk-done {
+            background: var(--green); color: #fff; border-color: var(--green-deep);
+            font-size: 13px; font-family: inherit; font-weight: 700;
+        }
+        .nk-btn.nk-done:hover { background: var(--green-deep); }
+        .nk-btn.nk-zero { grid-column: span 2; }
+        .nk-btn:disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
 
-        /* ===== ALERTS ===== */
-        .alert-container { margin-bottom: 20px; }
-        .alert {
-            padding: 12px 18px; border-radius: var(--radius-sm);
-            display: flex; align-items: center; gap: 12px;
-            font-weight: 500; font-size: 13px;
-            border-left: 5px solid; animation: slideIn 0.4s ease-out;
+        @media (max-width: 960px) {
+            .form-grid { grid-template-columns: repeat(2, 1fr); }
         }
-        .alert-success { background: rgba(240, 253, 244, 0.95); border-color: var(--green); color: var(--green-deep); }
-        .alert-error   { background: rgba(254, 242, 242, 0.95); border-color: #ef4444; color: #991b1b; }
-        .alert-warning { background: rgba(255, 248, 225, 0.95); border-color: #f0ad4e; color: #8a6d00; }
-        .alert .close {
-            background: none; border: none; font-size: 18px;
-            cursor: pointer; color: inherit; opacity: 0.5;
-            margin-left: auto; padding: 0 4px;
-        }
-        .alert .close:hover { opacity: 1; }
-        @keyframes slideIn {
-            from { opacity: 0; transform: translateX(30px); }
-            to { opacity: 1; transform: translateX(0); }
-        }
-
-        /* ===== RESPONSIVE ===== */
-        @media (max-width: 1200px) { .form-row { grid-template-columns: 1fr 1fr 1fr; } }
-        @media (max-width: 992px)  { .form-row { grid-template-columns: 1fr 1fr; } }
-        @media (max-width: 768px) {
-            body { padding: 20px 14px 40px; }
-            .main-header { padding: 20px 18px; }
-            .header-title h1 { font-size: 20px; }
-            .header-actions { margin-left: 0; width: 100%; }
-            .header-content { gap: 12px; }
-            .form-container { padding: 16px; }
-            .form-row { grid-template-columns: 1fr; gap: 12px; }
-            .form-actions { flex-direction: column; }
-            .btn { justify-content: center; }
-            .total-summary { flex-direction: column; align-items: center; text-align: center; }
-            .table-header { flex-direction: column; align-items: flex-start; }
-            table { font-size: 11px; min-width: 800px; }
-            table thead th, table tbody td { padding: 6px 8px; }
-        }
-        @media (max-width: 480px) {
-            .main-header { padding: 14px 12px; }
-            .header-icon { width: 40px; height: 40px; font-size: 16px; }
-            .header-title h1 { font-size: 17px; }
-            .header-badge { font-size: 10px; padding: 4px 10px; }
-            .form-container { padding: 12px; }
-            .form-group input, .form-group select { padding: 7px 10px; font-size: 12px; }
-            .btn { padding: 8px 16px; font-size: 12px; }
-            .table-header { padding: 10px 14px; }
-            .total-summary { padding: 8px 14px; font-size: 11px; }
-            table { font-size: 10px; min-width: 650px; }
-            table thead th, table tbody td { padding: 4px 6px; }
+        @media (max-width: 560px) {
+            .form-grid { grid-template-columns: 1fr; }
+            .page-header h1 { font-size: 19px; }
+            .farmer-filter-select { min-width: 135px; }
         }
         @media print {
-            .motes { display: none; }
-            .main-header, .form-container, .table-container { box-shadow: none !important; border: 1px solid #ccc; }
-            .btn, .btn-back { display: none !important; }
-            body { background: white; padding: 20px; }
+            body { background: #fff; padding: 0; }
+            .btn, .form-actions, .farmer-filter-wrap, .col-check, .col-action, .alert-container, .num-keypad { display: none !important; }
+            .card { box-shadow: none; }
         }
     </style>
 </head>
 <body>
+    {% set can_admin_edit = is_admin if is_admin is defined else (current_user and current_user.is_admin) %}
+    {% set active_edit = edit_entry if (edit_entry and can_admin_edit) else none %}
 
-    <div class="motes">
-        <div class="mote"></div>
-        <div class="mote"></div>
-        <div class="mote"></div>
-        <div class="mote"></div>
-        <div class="mote"></div>
+    <script type="application/json" id="tractorDailyData">{{ {
+        'farmerPhones': farmer_phones|default({}),
+        'farmerNames': farmer_names|default([]),
+        'selectedFarmer': selected_farmer|default(''),
+        'whatsappBaseUrl': url_for('send_whatsapp_tractor'),
+        'receiptImageUrl': url_for('tractor_whatsapp_receipt_image'),
+        'whatsappAutoEnabled': whatsapp_auto_enabled|default(false)
+    }|tojson }}</script>
+
+    <!-- Flash messages -->
+    <div class="alert-container" id="alertContainer">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+            <div class="alert {{ category }}" data-ms="{% if category == 'success' %}3500{% else %}12000{% endif %}">
+                <i class="fas fa-{% if category == 'success' %}check-circle{% elif category in ('error','danger') %}exclamation-circle{% else %}info-circle{% endif %}"></i>
+                <span>{{ message }}</span>
+                <button type="button" class="close" aria-label="Close">&times;</button>
+            </div>
+            {% endfor %}
+        {% endwith %}
     </div>
 
     <div class="container">
-
-        <header class="main-header">
-            <div class="header-content">
-                <div class="header-icon"><i class="fas fa-tractor"></i></div>
-                <div class="header-title">
+        <!-- Header -->
+        <header class="page-header">
+            <div class="header-left">
+                <div class="icon-tile"><i class="fas fa-tractor"></i></div>
+                <div>
                     <h1>Daily Tractor Entry</h1>
                     <div class="sub">Manage tractor records &amp; farmer details</div>
                 </div>
-                <div class="header-actions">
-                    <span class="header-badge">
-                        <i class="fas fa-calendar-alt"></i>
-                        {{ datetime.now().strftime('%d %b %Y %I:%M %p') }}
-                    </span>
-                    <a href="{{ url_for('home') }}" class="btn-back">
-                        <i class="fas fa-home"></i> Dashboard
-                    </a>
-                </div>
+            </div>
+            <div class="header-right">
+                <span class="date-pill"><i class="fas fa-calendar-alt"></i> {{ now_str|default('') }}</span>
+                <a href="{{ url_for('home') }}" class="btn-dash"><i class="fas fa-home"></i> Dashboard</a>
             </div>
         </header>
 
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                <div class="alert-container">
-                    {% for category, message in messages %}
-                        <div class="alert alert-{{ category }}">
-                            <i class="fas fa-{% if category == 'success' %}check-circle{% elif category == 'error' %}exclamation-circle{% elif category == 'warning' %}exclamation-triangle{% else %}info-circle{% endif %}"></i>
-                            {{ message }}
-                            <button class="close" onclick="this.parentElement.remove()">&times;</button>
-                        </div>
-                    {% endfor %}
-                </div>
-            {% endif %}
-        {% endwith %}
-
-        <div class="form-container">
-            <div class="section-title">
-                <i class="fas fa-plus-circle"></i> New Entry
-                <span class="required-note">All fields marked * are required</span>
+        <!-- New Entry Form -->
+        <section class="card" id="form">
+            <div class="card-head">
+                <h2>
+                    <i class="fas fa-{% if active_edit %}pen-to-square{% else %}circle-plus{% endif %}"></i>
+                    {% if active_edit %}Edit Entry #{{ active_edit.sl_no }}{% else %}New Entry{% endif %}
+                </h2>
+                <span class="note">All fields marked * are required</span>
             </div>
-
-            <form method="POST" action="{{ url_for('insert_tractor_daily') }}">
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="dateInput">📅 Date <span class="required">*</span></label>
-                        <input type="date" class="form-control" id="dateInput" name="s_date" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="iname">👤 Farmer Name <span class="required">*</span></label>
-                        <input type="text" class="form-control" id="iname" name="iname" placeholder="Enter farmer name" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="phone">📞 Phone <span class="required">*</span></label>
-                        <input type="text" class="form-control" id="phone" name="phone" placeholder="10 digits" maxlength="10" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="advance_amount">💰 Advance (₹) <span class="required">*</span></label>
-                        <input type="number" step="0.01" class="form-control" id="advance_amount" name="advance_amount" value="0" required>
-                    </div>
+            <div class="card-body">
+                {% if is_demo %}
+                <div class="editing-banner">
+                    <i class="fas fa-eye"></i>
+                    {{ t('demo_readonly_msg', 'View-only Demo mode: saving or modifying records is disabled.') }}
                 </div>
+                {% endif %}
 
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="start_time">⏰ Start Time <span class="required">*</span></label>
-                        <input type="time" class="form-control" id="start_time" name="start_time" required>
+                {% if active_edit %}
+                <div class="editing-banner">
+                    <i class="fas fa-pen"></i>
+                    Editing entry #{{ active_edit.sl_no }} ({{ active_edit.date_str }} &middot; {{ active_edit.iname }})
+                    {% if active_edit.locked %} &mdash; Payments exist, so only Phone and Reason can be changed.{% endif %}
+                </div>
+                {% endif %}
+
+                <form method="POST" id="dailyEntryForm"
+                      action="{% if active_edit %}{{ url_for('update_tractor_daily', sl_no=active_edit.sl_no) }}{% else %}{{ url_for('insert_tractor_daily') }}{% endif %}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="s_date"><i class="fas fa-calendar"></i> Date <span class="req">*</span></label>
+                            <input type="date" id="s_date" name="s_date" required
+                                   value="{{ active_edit.date_val if active_edit else today }}"
+                                   {% if active_edit and active_edit.locked %}disabled{% endif %}>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="iname"><i class="fas fa-user"></i> Farmer Name <span class="req">*</span></label>
+                            <input type="text" id="iname" name="iname" list="farmerNameList" required autocomplete="off"
+                                   placeholder="Enter farmer name"
+                                   value="{{ active_edit.iname if active_edit else (selected_farmer or '') }}"
+                                   {% if active_edit and active_edit.locked %}disabled{% endif %}>
+                            <datalist id="farmerNameList">
+                                {% for n in names %}
+                                <option value="{{ n }}"></option>
+                                {% endfor %}
+                            </datalist>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="phone"><i class="fas fa-phone"></i> Phone <span class="req">*</span></label>
+                            <input type="tel" id="phone" name="phone" required maxlength="15"
+                                   inputmode="numeric" pattern="[0-9]{10,15}" data-keypad="numeric" data-keypad-label="Phone"
+                                   placeholder="10 digits"
+                                   value="{{ active_edit.phone if active_edit else (farmer_phones.get(selected_farmer, '') if selected_farmer else '') }}">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="advance_amount"><i class="fas fa-sack-dollar"></i> Advance (&#8377;) <span class="req">*</span></label>
+                            <input type="number" id="advance_amount" name="advance_amount" step="0.01" min="0" required
+                                   inputmode="decimal" data-keypad="decimal" data-keypad-label="Advance (₹)"
+                                   value="{{ active_edit.advance if active_edit else '0' }}"
+                                   {% if active_edit and active_edit.locked %}disabled{% endif %}>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="start_time"><i class="fas fa-clock"></i> Start Time <span class="req">*</span></label>
+                            <input type="time" id="start_time" name="start_time" required
+                                   value="{{ active_edit.start_val if active_edit else '' }}"
+                                   {% if active_edit and active_edit.locked %}disabled{% endif %}>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="stop_time"><i class="fas fa-stopwatch"></i> Stop Time <span class="req">*</span></label>
+                            <input type="time" id="stop_time" name="stop_time" required
+                                   value="{{ active_edit.stop_val if active_edit else '' }}"
+                                   {% if active_edit and active_edit.locked %}disabled{% endif %}>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="rate"><i class="fas fa-money-bill-wave"></i> Rate (&#8377;/hr) <span class="req">*</span></label>
+                            <input type="number" id="rate" name="rate" step="0.01" min="0" required
+                                   inputmode="decimal" data-keypad="decimal" data-keypad-label="Rate (₹/hr)"
+                                   placeholder="Enter rate"
+                                   value="{% if active_edit %}{{ active_edit.rate }}{% endif %}"
+                                   {% if active_edit and active_edit.locked %}disabled{% endif %}>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="reason"><i class="fas fa-tag"></i> Reason <span class="req">*</span></label>
+                            <select id="reason" name="reason" required>
+                                <option value="">— चुनें —</option>
+                                {% for value, label in reason_options %}
+                                <option value="{{ value }}" {% if active_edit and active_edit.reason == value %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
                     </div>
-                    <div class="form-group">
-                        <label for="stop_time">⏹️ Stop Time <span class="required">*</span></label>
-                        <input type="time" class="form-control" id="stop_time" name="stop_time" required>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary" {% if is_demo %}disabled title="{{ t('demo_readonly_msg', 'View-only Demo mode: saving or modifying records is disabled.') }}"{% endif %}>
+                            <i class="fas fa-floppy-disk"></i> {% if active_edit %}Update Entry{% else %}Save Entry{% endif %}
+                        </button>
+                        {% if active_edit %}
+                        <a href="{{ url_for('tractor_daily_form') }}" class="btn btn-light"><i class="fas fa-xmark"></i> Cancel</a>
+                        {% else %}
+                        <button type="reset" id="btnResetEntry" class="btn btn-light"><i class="fas fa-rotate-left"></i> Reset</button>
+                        {% endif %}
+                        <button type="button" id="btnPrintPage" class="btn btn-outline-paper"><i class="fas fa-print"></i> Print</button>
+                        <a href="#" id="entryWhatsappBtn" class="btn btn-whatsapp is-hidden" target="_blank" rel="noopener noreferrer">
+                            <i class="fab fa-whatsapp"></i> Send WhatsApp
+                        </a>
                     </div>
-                    <div class="form-group">
-                        <label for="rate">💵 Rate (₹/hr) <span class="required">*</span></label>
-                        <input type="number" step="0.01" class="form-control" id="rate" name="rate" placeholder="Enter rate" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="reason">📝 Reason <span class="required">*</span></label>
-                        <select class="form-control" id="reason" name="reason" required>
-                            <option value="">— चुने —</option>
-                            {% for value, label in reason_options %}
-                                <option value="{{ value }}">{{ label }}</option>
+                </form>
+            </div>
+        </section>
+
+        <!-- Previous Entries -->
+        <section class="card">
+            <div class="card-head">
+                <div class="card-head-left">
+                    <h2><i class="fas fa-list-ul"></i> Previous Entries</h2>
+                    <span class="note"><span id="visibleCount">{{ entries|length }}</span> records</span>
+                </div>
+                <div class="card-head-actions">
+                    <div class="farmer-filter-wrap">
+                        <label for="filterFarmer"><i class="fas fa-user"></i> Select Farmer</label>
+                        <select id="filterFarmer" class="farmer-filter-select">
+                            <option value="">-- All Farmers --</option>
+                            {% for fname in farmer_names %}
+                            <option value="{{ fname }}" {% if selected_farmer == fname %}selected{% endif %}>{{ fname }}</option>
                             {% endfor %}
                         </select>
                     </div>
-                </div>
-
-                <div class="form-actions">
-                    <button type="submit" class="btn btn-primary">
-                        <i class="fas fa-save"></i> Save Entry
-                    </button>
-                    <button type="reset" class="btn btn-secondary">
-                        <i class="fas fa-undo"></i> Reset
-                    </button>
-                    <button type="button" class="btn btn-outline" onclick="window.print()">
-                        <i class="fas fa-print"></i> Print
-                    </button>
-                </div>
-            </form>
-        </div>
-
-        <!-- Previous Entries with checkboxes + instant PDF -->
-        <div class="table-container">
-            <div class="table-header">
-                <h3><i class="fas fa-list"></i> Previous Entries</h3>
-                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-                    <span class="count">{{ entries|length if entries else 0 }} records</span>
-                    <button type="submit" form="entriesForm" class="btn btn-pdf" style="padding:8px 18px;">
+                    <a href="#" id="filterWhatsappBtn" class="btn btn-whatsapp is-idle" target="_blank" rel="noopener noreferrer" title="Select a farmer or check a farmer's row to send WhatsApp">
+                        <i class="fab fa-whatsapp"></i> <span id="filterWhatsappLabel">Send WhatsApp</span>
+                    </a>
+                    <button type="submit" form="pdfForm" class="btn btn-pdf">
                         <i class="fas fa-file-pdf"></i> Download Selected as PDF
                     </button>
                 </div>
             </div>
 
-            <form id="entriesForm" method="POST" action="{{ url_for('tractor_entries_pdf') }}">
-                <div class="table-wrapper">
-                    {% if entries and entries|length > 0 %}
-                    <table>
+            {% if entries %}
+            <form id="pdfForm" method="POST" action="{{ url_for('tractor_entries_pdf') }}" target="_blank">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="table-wrap">
+                    <table class="entries">
                         <thead>
                             <tr>
-                                <th style="width:36px;">
-                                    <input type="checkbox" id="selectAll" title="Select all">
-                                </th>
-                                <th>#</th>
+                                <th class="col-check"><input type="checkbox" id="selectAllCheckbox" title="Select all visible"></th>
+                                <th class="col-idx">#</th>
                                 <th>Date</th>
                                 <th>Farmer</th>
                                 <th>Phone</th>
@@ -501,117 +481,691 @@
                                 <th>Balance</th>
                                 <th>Reason</th>
                                 <th>Status</th>
+                                {% if can_admin_edit %}
+                                <th class="col-action">Edit</th>
+                                {% endif %}
                             </tr>
                         </thead>
-                        <tbody>
-                            {% for entry in entries %}
-                            <tr>
-                                <td>
-                                    <input type="checkbox" name="selected" value="{{ entry.sl_no }}" class="row-check">
+                        <tbody id="entriesTableBody">
+                            {% for e in entries %}
+                            {% set shown_bal = 0.0 if e.paid else (e.remaining_balance if e.remaining_balance > 0 else e.balance_amount) %}
+                            <tr class="entry-row {% if active_edit and active_edit.sl_no == e.sl_no %}is-editing{% endif %}"
+                                data-farmer="{{ e.iname }}"
+                                data-paid="{{ '1' if e.paid else '0' }}"
+                                data-wa-sent="{{ '1' if e.whatsapp_full_sent else '0' }}"
+                                data-amount="{{ '%.2f'|format(e.amount) }}"
+                                data-advance="{{ '%.2f'|format(e.advance_amount) }}"
+                                data-balance="{{ '%.2f'|format(shown_bal) }}">
+                                <td class="col-check">
+                                    <input type="checkbox" class="row-check" name="selected" value="{{ e.sl_no }}">
                                 </td>
-                                <td>{{ loop.index }}</td>
-                                <td>{{ entry.s_date.strftime('%d-%m-%Y') if entry.s_date else '-' }}</td>
-                                <td><strong>{{ entry.iname }}</strong></td>
-                                <td class="phone-cell">{{ entry.phone|default('-') }}</td>
-                                <td>{{ entry.start_time.strftime('%H:%M') if entry.start_time else '-' }}</td>
-                                <td>{{ entry.stop_time.strftime('%H:%M') if entry.stop_time else '-' }}</td>
-                                <td>{{ entry.total_time if entry.total_time else '0h 0m' }}</td>
-                                <td>₹{{ "%.2f"|format(entry.rate|float) }}</td>
-                                <td class="amount-col">₹{{ "%.2f"|format(entry.amount|float) }}</td>
-                                <td>₹{{ "%.2f"|format(entry.advance_amount|float) }}</td>
-                                <td>₹{{ "%.2f"|format(entry.remaining_balance|float) }}</td>
-                                <td><span class="badge-reason">{{ entry.reason }}</span></td>
+                                <td class="col-idx row-num">{{ loop.index }}</td>
+                                <td class="mono">{{ e.date_str }}</td>
+                                <td class="farmer-cell">{{ e.iname }}</td>
+                                <td class="mono">{{ e.phone }}</td>
+                                <td class="mono">{{ e.start_str }}</td>
+                                <td class="mono">{{ e.stop_str }}</td>
+                                <td class="mono">{{ e.total_time }}</td>
+                                <td class="mono">&#8377;{{ '%.2f'|format(e.rate) }}</td>
+                                <td class="mono amount-cell">&#8377;{{ '%.2f'|format(e.amount) }}</td>
+                                <td class="mono">&#8377;{{ '%.2f'|format(e.advance_amount) }}</td>
+                                <td class="mono">&#8377;{{ '%.2f'|format(shown_bal) }}</td>
+                                <td><span class="reason-pill">{{ e.reason }}</span></td>
                                 <td>
-                                    {% if entry.paid %}
-                                        <span class="badge-paid"><i class="fas fa-check"></i> PAID</span>
+                                    {% if e.paid %}
+                                    <span class="status-paid"><i class="fas fa-check"></i> PAID</span>
                                     {% else %}
-                                        <span class="badge-unpaid"><i class="fas fa-times"></i> UNPAID</span>
+                                    <span class="status-unpaid"><i class="fas fa-xmark"></i> UNPAID</span>
                                     {% endif %}
                                 </td>
+                                {% if can_admin_edit %}
+                                <td class="col-action">
+                                    <a class="btn-edit-sm" href="{{ url_for('tractor_daily_form', edit=e.sl_no) }}#form" title="Edit">
+                                        <i class="fas fa-pen"></i>
+                                    </a>
+                                </td>
+                                {% endif %}
                             </tr>
                             {% endfor %}
                         </tbody>
                     </table>
-                    {% else %}
-                    <div class="empty-state">
-                        <i class="fas fa-inbox"></i>
-                        <p>No records found</p>
-                        <p style="font-size:13px;color:var(--ink-faint);">Add your first tractor entry using the form above.</p>
-                    </div>
-                    {% endif %}
+                </div>
+                <div id="noFilteredRows" class="empty is-hidden">
+                    <i class="fas fa-filter"></i>
+                    No tractor records found for the selected farmer.
+                </div>
+                <div class="summary-bar">
+                    <span class="item"><i class="fas fa-receipt"></i> Total Entries: <span class="val" id="sumEntries">{{ entries|length }}</span></span>
+                    <span class="item"><i class="fas fa-coins"></i> Total Amount: <span class="val" id="sumAmount">&#8377;{{ '%.2f'|format(total_amount) }}</span></span>
+                    <span class="item"><i class="fas fa-hand-holding-dollar"></i> Total Advance: <span class="val" id="sumAdvance">&#8377;{{ '%.2f'|format(total_advance) }}</span></span>
+                    <span class="item"><i class="fas fa-scale-balanced"></i> Total Balance: <span class="val" id="sumBalance">&#8377;{{ '%.2f'|format(total_balance) }}</span></span>
                 </div>
             </form>
-
-            {% if entries and entries|length > 0 %}
-            <div class="total-summary">
-                <span>📋 Total Entries: <strong>{{ entries|length }}</strong></span>
-                <span>💰 Total Amount: <strong class="amount">₹{{ "%.2f"|format(entries|sum(attribute='amount')) }}</strong></span>
-                <span>📦 Total Advance: <strong class="amount">₹{{ "%.2f"|format(entries|sum(attribute='advance_amount')) }}</strong></span>
-                <span>⚖️ Total Balance: <strong class="amount">₹{{ "%.2f"|format(entries|sum(attribute='balance_amount')) }}</strong></span>
+            {% else %}
+            <div class="empty">
+                <i class="fas fa-inbox"></i>
+                No daily tractor entries found yet.
             </div>
             {% endif %}
-        </div>
+        </section>
+    </div>
 
+    <!-- Contextual Numeric Keypad -->
+    <div id="numericKeypad" class="num-keypad is-hidden" role="dialog" aria-label="Numeric Keypad">
+        <div class="num-keypad-head">
+            <span class="num-keypad-title" id="nkTitle">Numeric Keypad</span>
+            <span class="num-keypad-preview" id="nkPreview">0</span>
+            <button type="button" class="num-keypad-close" id="nkCloseBtn" aria-label="Close">&times;</button>
+        </div>
+        <div class="num-keypad-grid">
+            <button type="button" class="nk-btn" data-nk-key="7">7</button>
+            <button type="button" class="nk-btn" data-nk-key="8">8</button>
+            <button type="button" class="nk-btn" data-nk-key="9">9</button>
+            <button type="button" class="nk-btn nk-fn" data-nk-action="backspace" title="Backspace"><i class="fas fa-delete-left"></i></button>
+
+            <button type="button" class="nk-btn" data-nk-key="4">4</button>
+            <button type="button" class="nk-btn" data-nk-key="5">5</button>
+            <button type="button" class="nk-btn" data-nk-key="6">6</button>
+            <button type="button" class="nk-btn nk-fn" data-nk-action="clear" title="Clear">C</button>
+
+            <button type="button" class="nk-btn" data-nk-key="1">1</button>
+            <button type="button" class="nk-btn" data-nk-key="2">2</button>
+            <button type="button" class="nk-btn" data-nk-key="3">3</button>
+            <button type="button" class="nk-btn nk-fn" data-nk-action="next" title="Next Field">Next</button>
+
+            <button type="button" class="nk-btn nk-zero" data-nk-key="0">0</button>
+            <button type="button" class="nk-btn" id="nkDotBtn" data-nk-key=".">.</button>
+            <button type="button" class="nk-btn nk-done" data-nk-action="done">Done</button>
+        </div>
     </div>
 
     <script>
-        // Set today's date
-        document.addEventListener('DOMContentLoaded', function() {
-            const dateInput = document.getElementById('dateInput');
-            if (dateInput) {
-                const today = new Date();
-                const year = today.getFullYear();
-                const month = String(today.getMonth() + 1).padStart(2, '0');
-                const day = String(today.getDate()).padStart(2, '0');
-                dateInput.value = year + '-' + month + '-' + day;
+        (function () {
+            function closeAlert(el) {
+                if (!el) return;
+                el.classList.add('removing');
+                setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 350);
             }
-
-            // Auto-dismiss alerts
-            document.querySelectorAll('.alert').forEach(function(alert) {
-                setTimeout(function() {
-                    alert.style.opacity = '0';
-                    alert.style.transition = 'opacity 0.4s ease';
-                    setTimeout(function() {
-                        if (alert.parentNode) alert.remove();
-                    }, 400);
-                }, 4000);
+            document.querySelectorAll('.alert').forEach(function (a) {
+                var closeBtn = a.querySelector('.close');
+                if (closeBtn) closeBtn.addEventListener('click', function () { closeAlert(a); });
+                setTimeout(function () { closeAlert(a); }, parseInt(a.dataset.ms, 10) || 5000);
             });
 
-            // Select-all checkbox logic
-            var master = document.getElementById('selectAll');
-            var rowChecks = document.querySelectorAll('.row-check');
+            var alertContainer = document.getElementById('alertContainer');
+            function showFlash(message, category) {
+                if (!alertContainer) return;
+                var cat = category || 'warning';
+                var icon = cat === 'success' ? 'check-circle' : (cat === 'error' || cat === 'danger' ? 'exclamation-circle' : 'info-circle');
+                var div = document.createElement('div');
+                div.className = 'alert ' + cat;
+                div.innerHTML = '<i class="fas fa-' + icon + '"></i><span></span><button type="button" class="close" aria-label="Close">&times;</button>';
+                div.querySelector('span').textContent = message;
+                div.querySelector('.close').addEventListener('click', function () { closeAlert(div); });
+                alertContainer.appendChild(div);
+                setTimeout(function () { closeAlert(div); }, 5000);
+            }
 
-            if (master) {
-                master.addEventListener('change', function() {
-                    rowChecks.forEach(function(c) { c.checked = master.checked; });
+            var dataEl = document.getElementById('tractorDailyData');
+            var appData = {};
+            try {
+                appData = dataEl ? JSON.parse(dataEl.textContent || '{}') : {};
+            } catch (err) {
+                appData = {};
+            }
+            var farmerPhones = appData.farmerPhones || {};
+            var farmerNames = appData.farmerNames || [];
+            var whatsappBase = appData.whatsappBaseUrl || '/send_whatsapp_tractor';
+            var receiptImageBase = appData.receiptImageUrl || '/tractor_whatsapp_receipt_image';
+            var whatsappAutoEnabled = Boolean(appData.whatsappAutoEnabled);
+
+            var phoneByLower = {};
+            var canonicalByLower = {};
+            Object.keys(farmerPhones).forEach(function (k) {
+                phoneByLower[k.trim().toLowerCase()] = farmerPhones[k];
+            });
+            farmerNames.forEach(function (k) {
+                canonicalByLower[k.trim().toLowerCase()] = k;
+            });
+
+            function buildWhatsappUrl(farmer, selectedIds) {
+                var url = whatsappBase + '?farmer_name=' + encodeURIComponent(farmer) + '&next=tractor_daily_form';
+                if (selectedIds && selectedIds.length) {
+                    url += '&selected=' + encodeURIComponent(selectedIds.join(','));
+                }
+                return url;
+            }
+
+            function buildReceiptImageUrl(farmer, selectedIds) {
+                var url = receiptImageBase + '?farmer_name=' + encodeURIComponent(farmer);
+                if (selectedIds && selectedIds.length) {
+                    url += '&selected=' + encodeURIComponent(selectedIds.join(','));
+                }
+                return url;
+            }
+
+            // Print button
+            var printBtn = document.getElementById('btnPrintPage');
+            if (printBtn) {
+                printBtn.addEventListener('click', function () { window.print(); });
+            }
+
+            // New Entry Farmer Name input -> auto-fill phone & show Send WhatsApp button when matching existing farmer
+            var inameInput = document.getElementById('iname');
+            var phoneInput = document.getElementById('phone');
+            var entryWaBtn = document.getElementById('entryWhatsappBtn');
+            var resetBtn = document.getElementById('btnResetEntry');
+
+            function syncEntryFarmerControls() {
+                if (!inameInput) return;
+                var raw = (inameInput.value || '').trim();
+                var key = raw.toLowerCase();
+                var canonical = canonicalByLower[key] || '';
+
+                if (canonical && phoneInput && !phoneInput.value.trim() && phoneByLower[key]) {
+                    phoneInput.value = phoneByLower[key];
+                }
+
+                if (entryWaBtn) {
+                    if (canonical) {
+                        entryWaBtn.href = buildWhatsappUrl(canonical);
+                        entryWaBtn.classList.remove('is-hidden');
+                    } else {
+                        entryWaBtn.href = '#';
+                        entryWaBtn.classList.add('is-hidden');
+                    }
+                }
+                syncFilterWhatsappState();
+            }
+
+            if (inameInput) {
+                inameInput.addEventListener('input', syncEntryFarmerControls);
+                inameInput.addEventListener('change', syncEntryFarmerControls);
+            }
+            if (resetBtn) {
+                resetBtn.addEventListener('click', function () {
+                    setTimeout(syncEntryFarmerControls, 0);
                 });
             }
-            rowChecks.forEach(function(c) {
-                c.addEventListener('change', function() {
-                    var total = rowChecks.length;
-                    var checked = document.querySelectorAll('.row-check:checked').length;
-                    if (master) {
-                        master.checked = (checked === total);
-                        master.indeterminate = (checked > 0 && checked < total);
+
+            // Previous Entries Select Farmer filter + Send WhatsApp button
+            var filterSelect = document.getElementById('filterFarmer');
+            var filterWaBtn = document.getElementById('filterWhatsappBtn');
+            var filterWaLabel = document.getElementById('filterWhatsappLabel');
+            var selectAllCb = document.getElementById('selectAllCheckbox');
+            var rows = Array.prototype.slice.call(document.querySelectorAll('.entry-row'));
+            var visibleCountEl = document.getElementById('visibleCount');
+            var noFilteredEl = document.getElementById('noFilteredRows');
+            var sumEntriesEl = document.getElementById('sumEntries');
+            var sumAmountEl = document.getElementById('sumAmount');
+            var sumAdvanceEl = document.getElementById('sumAdvance');
+            var sumBalanceEl = document.getElementById('sumBalance');
+
+            function getCheckedInfo() {
+                var seen = {};
+                var farmers = [];
+                var ids = [];
+                rows.forEach(function (tr) {
+                    if (tr.classList.contains('is-hidden')) return;
+                    var cb = tr.querySelector('.row-check');
+                    if (cb && cb.checked) {
+                        ids.push(cb.value);
+                        var fname = (tr.dataset.farmer || '').trim();
+                        var key = fname.toLowerCase();
+                        if (fname && !seen[key]) {
+                            seen[key] = true;
+                            farmers.push(fname);
+                        }
                     }
                 });
-            });
-        });
+                return { farmers: farmers, ids: ids };
+            }
 
-        // Phone number validation
-        const phoneInput = document.getElementById('phone');
-        if (phoneInput) {
-            phoneInput.addEventListener('input', function() {
-                this.value = this.value.replace(/[^0-9]/g, '');
-                if (this.value.length > 10) {
-                    this.value = this.value.slice(0, 10);
+            function getActiveWhatsappTarget() {
+                var info = getCheckedInfo();
+                var dropdownFarmer = filterSelect ? (filterSelect.value || '').trim() : '';
+                if (dropdownFarmer) {
+                    return { farmer: dropdownFarmer, selectedIds: info.ids, multiError: false };
+                }
+                if (info.farmers.length === 1) {
+                    return { farmer: info.farmers[0], selectedIds: info.ids, multiError: false };
+                }
+                if (info.farmers.length > 1) {
+                    return { farmer: '', selectedIds: [], multiError: true };
+                }
+                var typedRaw = inameInput ? (inameInput.value || '').trim() : '';
+                var typedCanonical = typedRaw ? (canonicalByLower[typedRaw.toLowerCase()] || '') : '';
+                if (typedCanonical) {
+                    return { farmer: typedCanonical, selectedIds: [], multiError: false };
+                }
+                return { farmer: '', selectedIds: [], multiError: false };
+            }
+
+            function getUnsentFullRows(farmer, selectedIds) {
+                var key = (farmer || '').trim().toLowerCase();
+                if (!key) return [];
+                var matching = rows.filter(function (tr) {
+                    return (tr.dataset.farmer || '').trim().toLowerCase() === key && tr.dataset.paid !== '1';
+                });
+                if (selectedIds && selectedIds.length) {
+                    var idSet = {};
+                    selectedIds.forEach(function (id) { idSet[String(id)] = true; });
+                    var selectedUnpaid = matching.filter(function (tr) {
+                        var cb = tr.querySelector('.row-check');
+                        return cb && idSet[String(cb.value)];
+                    });
+                    if (selectedUnpaid.length > 0) {
+                        matching = selectedUnpaid;
+                    }
+                }
+                return matching.filter(function (tr) { return tr.dataset.waSent !== '1'; });
+            }
+
+            function triggerReceiptAttachment(farmer, selectedIds) {
+                if (!farmer) return;
+                var unsentRows = getUnsentFullRows(farmer, selectedIds);
+                if (!unsentRows.length) return;
+                unsentRows.forEach(function (tr) { tr.dataset.waSent = '1'; });
+                if (!navigator.clipboard || !window.ClipboardItem || !navigator.clipboard.write) return;
+                var imgUrl = buildReceiptImageUrl(farmer, selectedIds);
+                fetch(imgUrl, { credentials: 'same-origin' })
+                    .then(function (resp) {
+                        if (!resp.ok || resp.status === 204) return null;
+                        return resp.blob();
+                    })
+                    .then(function (blob) {
+                        if (!blob || blob.size === 0) return;
+                        try {
+                            navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).catch(function () {});
+                        } catch (e) {}
+                    })
+                    .catch(function () {});
+            }
+
+            function syncFilterWhatsappState() {
+                if (!filterWaBtn) return;
+                if (whatsappAutoEnabled) {
+                    filterWaBtn.removeAttribute('target');
+                } else {
+                    filterWaBtn.setAttribute('target', '_blank');
+                }
+                if (entryWaBtn) {
+                    if (whatsappAutoEnabled) {
+                        entryWaBtn.removeAttribute('target');
+                    } else {
+                        entryWaBtn.setAttribute('target', '_blank');
+                    }
+                }
+                var target = getActiveWhatsappTarget();
+                if (target.farmer) {
+                    filterWaBtn.href = buildWhatsappUrl(target.farmer, target.selectedIds);
+                    filterWaBtn.classList.remove('is-idle');
+                    var isFirst = getUnsentFullRows(target.farmer, target.selectedIds).length > 0;
+                    filterWaBtn.title = isFirst
+                        ? 'Send full Tractor Report (1st time) to ' + target.farmer
+                        : 'Send pending balance summary to ' + target.farmer;
+                    if (filterWaLabel) filterWaLabel.textContent = 'Send WhatsApp (' + target.farmer + ')';
+                } else {
+                    filterWaBtn.href = '#';
+                    filterWaBtn.classList.add('is-idle');
+                    filterWaBtn.title = 'Select a farmer or check a farmer\'s row to send WhatsApp';
+                    if (filterWaLabel) filterWaLabel.textContent = 'Send WhatsApp';
+                }
+            }
+
+            if (filterWaBtn) {
+                filterWaBtn.addEventListener('click', function (e) {
+                    var target = getActiveWhatsappTarget();
+                    if (!target.farmer) {
+                        e.preventDefault();
+                        if (target.multiError) {
+                            showFlash('Multiple farmers are checked. Please select one farmer in Select Farmer or check rows for one farmer only.', 'warning');
+                        } else {
+                            showFlash('Please select a farmer from Select Farmer or check an entry first.', 'warning');
+                        }
+                        return;
+                    }
+                    filterWaBtn.href = buildWhatsappUrl(target.farmer, target.selectedIds);
+                    if (!whatsappAutoEnabled) {
+                        triggerReceiptAttachment(target.farmer, target.selectedIds);
+                    }
+                });
+            }
+
+            if (entryWaBtn) {
+                entryWaBtn.addEventListener('click', function () {
+                    var raw = inameInput ? (inameInput.value || '').trim() : '';
+                    var canonical = raw ? (canonicalByLower[raw.toLowerCase()] || '') : '';
+                    if (canonical && !whatsappAutoEnabled) {
+                        triggerReceiptAttachment(canonical, []);
+                    }
+                });
+            }
+
+            function applyFarmerFilter() {
+                if (!filterSelect) {
+                    syncFilterWhatsappState();
+                    return;
+                }
+                var selected = (filterSelect.value || '').trim();
+                var selectedLower = selected.toLowerCase();
+
+                var visibleIdx = 0;
+                var totAmt = 0;
+                var totAdv = 0;
+                var totBal = 0;
+
+                rows.forEach(function (tr) {
+                    var rowFarmer = (tr.dataset.farmer || '').trim().toLowerCase();
+                    var matches = !selectedLower || rowFarmer === selectedLower;
+                    tr.classList.toggle('is-hidden', !matches);
+                    var cb = tr.querySelector('.row-check');
+                    if (!matches && cb) {
+                        cb.checked = false;
+                    }
+                    if (matches) {
+                        visibleIdx += 1;
+                        var numCell = tr.querySelector('.row-num');
+                        if (numCell) numCell.textContent = String(visibleIdx);
+                        totAmt += parseFloat(tr.dataset.amount || '0') || 0;
+                        totAdv += parseFloat(tr.dataset.advance || '0') || 0;
+                        totBal += parseFloat(tr.dataset.balance || '0') || 0;
+                    }
+                });
+
+                if (visibleCountEl) visibleCountEl.textContent = String(visibleIdx);
+                if (sumEntriesEl) sumEntriesEl.textContent = String(visibleIdx);
+                if (sumAmountEl) sumAmountEl.innerHTML = '&#8377;' + totAmt.toFixed(2);
+                if (sumAdvanceEl) sumAdvanceEl.innerHTML = '&#8377;' + totAdv.toFixed(2);
+                if (sumBalanceEl) sumBalanceEl.innerHTML = '&#8377;' + totBal.toFixed(2);
+                if (noFilteredEl) noFilteredEl.classList.toggle('is-hidden', visibleIdx > 0 || rows.length === 0);
+
+                syncSelectAllState();
+                syncFilterWhatsappState();
+            }
+
+            function syncSelectAllState() {
+                if (!selectAllCb) return;
+                var visibleCbs = rows
+                    .filter(function (tr) { return !tr.classList.contains('is-hidden'); })
+                    .map(function (tr) { return tr.querySelector('.row-check'); })
+                    .filter(Boolean);
+                selectAllCb.checked = visibleCbs.length > 0 && visibleCbs.every(function (cb) { return cb.checked; });
+            }
+
+            if (selectAllCb) {
+                selectAllCb.addEventListener('change', function () {
+                    var checked = selectAllCb.checked;
+                    rows.forEach(function (tr) {
+                        if (!tr.classList.contains('is-hidden')) {
+                            var cb = tr.querySelector('.row-check');
+                            if (cb) cb.checked = checked;
+                        }
+                    });
+                    syncFilterWhatsappState();
+                });
+            }
+
+            rows.forEach(function (tr) {
+                var cb = tr.querySelector('.row-check');
+                if (cb) {
+                    cb.addEventListener('change', function () {
+                        syncSelectAllState();
+                        syncFilterWhatsappState();
+                    });
                 }
             });
-        }
 
-        console.log('%c🚜 Daily Tractor Entry', 'font-size: 20px; font-weight: bold; color: #3F6B33;');
-        console.log('%c📊 Total Records: {{ entries|length if entries else 0 }}', 'font-size: 14px; color: #5B6350;');
+            if (filterSelect) {
+                filterSelect.addEventListener('change', function () {
+                    applyFarmerFilter();
+                    if (filterSelect.value && inameInput && !inameInput.disabled) {
+                        inameInput.value = filterSelect.value;
+                        if (phoneInput && phoneByLower[filterSelect.value.trim().toLowerCase()]) {
+                            phoneInput.value = phoneByLower[filterSelect.value.trim().toLowerCase()];
+                        }
+                        syncEntryFarmerControls();
+                    }
+                });
+                applyFarmerFilter();
+            }
+            syncEntryFarmerControls();
+
+            // Contextual numeric keypad for Phone, Advance, and Rate fields
+            var keypadEl = document.getElementById('numericKeypad');
+            var nkTitleEl = document.getElementById('nkTitle');
+            var nkPreviewEl = document.getElementById('nkPreview');
+            var nkDotBtn = document.getElementById('nkDotBtn');
+            var nkCloseBtn = document.getElementById('nkCloseBtn');
+            var dailyForm = document.getElementById('dailyEntryForm');
+            var activeNkInput = null;
+            var pendingDot = false;
+            var freshOnFocus = false;
+            var syncingFromKeypad = false;
+
+            function dispatchInputFromKeypad(el) {
+                syncingFromKeypad = true;
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+                syncingFromKeypad = false;
+            }
+
+            function isMobilePhoneViewport() {
+                return window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 768;
+            }
+
+            function updateNkPreview() {
+                if (!nkPreviewEl || !activeNkInput) return;
+                var val = activeNkInput.value || '';
+                if (pendingDot) {
+                    val = (val === '' ? '0' : val) + '.';
+                }
+                nkPreviewEl.textContent = val || '—';
+            }
+
+            function positionKeypad(inputEl) {
+                if (!keypadEl || !inputEl) return;
+                var rect = inputEl.getBoundingClientRect();
+                var kpW = 264;
+                var kpH = keypadEl.offsetHeight || 230;
+                var margin = 8;
+                var left = Math.min(Math.max(margin, rect.left), window.innerWidth - kpW - margin);
+                var top = rect.bottom + 6;
+                if (top + kpH > window.innerHeight - margin && rect.top - kpH - 6 >= margin) {
+                    top = rect.top - kpH - 6;
+                } else if (top + kpH > window.innerHeight - margin) {
+                    top = Math.max(margin, window.innerHeight - kpH - margin);
+                }
+                keypadEl.style.left = left + 'px';
+                keypadEl.style.top = top + 'px';
+            }
+
+            function hideKeypad() {
+                if (!keypadEl) return;
+                keypadEl.classList.add('is-hidden');
+                activeNkInput = null;
+                pendingDot = false;
+                freshOnFocus = false;
+            }
+
+            function openKeypadFor(inputEl) {
+                if (!keypadEl || !inputEl || inputEl.disabled || inputEl.readOnly) return;
+                if (isMobilePhoneViewport()) return;
+                activeNkInput = inputEl;
+                pendingDot = false;
+                freshOnFocus = (inputEl.dataset.keypad === 'decimal' && inputEl.value === '0');
+                if (nkTitleEl) {
+                    nkTitleEl.textContent = inputEl.dataset.keypadLabel || 'Numeric';
+                }
+                if (nkDotBtn) {
+                    nkDotBtn.disabled = inputEl.dataset.keypad !== 'decimal';
+                }
+                updateNkPreview();
+                keypadEl.classList.remove('is-hidden');
+                positionKeypad(inputEl);
+            }
+
+            if (keypadEl && dailyForm) {
+                keypadEl.addEventListener('mousedown', function (e) {
+                    e.preventDefault();
+                });
+
+                if (resetBtn) {
+                    resetBtn.addEventListener('click', hideKeypad);
+                }
+
+                var formControls = Array.prototype.slice.call(
+                    dailyForm.querySelectorAll('input:not([type="hidden"]), select')
+                );
+
+                formControls.forEach(function (ctrl) {
+                    if (ctrl.dataset.keypad) {
+                        ctrl.addEventListener('focus', function () {
+                            openKeypadFor(ctrl);
+                        });
+                        ctrl.addEventListener('click', function () {
+                            openKeypadFor(ctrl);
+                        });
+                        ctrl.addEventListener('input', function () {
+                            if (activeNkInput === ctrl && !syncingFromKeypad) {
+                                pendingDot = false;
+                                freshOnFocus = false;
+                                updateNkPreview();
+                            }
+                        });
+                    } else {
+                        ctrl.addEventListener('focus', hideKeypad);
+                        ctrl.addEventListener('click', hideKeypad);
+                    }
+                });
+
+                if (nkCloseBtn) {
+                    nkCloseBtn.addEventListener('click', hideKeypad);
+                }
+
+                keypadEl.querySelectorAll('.nk-btn').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        if (!activeNkInput || activeNkInput.disabled) return;
+                        var mode = activeNkInput.dataset.keypad;
+                        var key = btn.dataset.nkKey;
+                        var action = btn.dataset.nkAction;
+
+                        if (action === 'done') {
+                            var currentEl = activeNkInput;
+                            hideKeypad();
+                            currentEl.blur();
+                            return;
+                        }
+
+                        if (action === 'next') {
+                            var enabled = formControls.filter(function (c) { return !c.disabled && !c.readOnly; });
+                            var idx = enabled.indexOf(activeNkInput);
+                            if (idx >= 0 && idx + 1 < enabled.length) {
+                                enabled[idx + 1].focus();
+                            } else {
+                                hideKeypad();
+                            }
+                            return;
+                        }
+
+                        if (action === 'clear') {
+                            pendingDot = false;
+                            freshOnFocus = false;
+                            activeNkInput.value = '';
+                            dispatchInputFromKeypad(activeNkInput);
+                            updateNkPreview();
+                            return;
+                        }
+
+                        if (action === 'backspace') {
+                            if (pendingDot) {
+                                pendingDot = false;
+                            } else {
+                                var cur = activeNkInput.value || '';
+                                if (cur.length > 0) {
+                                    var sliced = cur.slice(0, -1);
+                                    if (mode === 'decimal' && sliced.endsWith('.')) {
+                                        pendingDot = true;
+                                        sliced = sliced.slice(0, -1);
+                                    }
+                                    activeNkInput.value = sliced;
+                                    dispatchInputFromKeypad(activeNkInput);
+                                }
+                            }
+                            freshOnFocus = false;
+                            updateNkPreview();
+                            return;
+                        }
+
+                        if (key === '.') {
+                            if (mode !== 'decimal') return;
+                            var curVal = activeNkInput.value || '';
+                            if (!pendingDot && curVal.indexOf('.') === -1) {
+                                if (curVal === '') {
+                                    activeNkInput.value = '0';
+                                }
+                                pendingDot = true;
+                                freshOnFocus = false;
+                                updateNkPreview();
+                            }
+                            return;
+                        }
+
+                        if (key >= '0' && key <= '9') {
+                            var maxLen = parseInt(activeNkInput.getAttribute('maxlength') || '0', 10);
+                            var curStr = activeNkInput.value || '';
+                            if (maxLen > 0 && curStr.length >= maxLen) return;
+
+                            var nextStr;
+                            if (mode === 'decimal') {
+                                if (pendingDot) {
+                                    nextStr = (curStr === '' ? '0' : curStr) + '.' + key;
+                                    pendingDot = false;
+                                } else if (freshOnFocus && curStr === '0') {
+                                    nextStr = key;
+                                } else {
+                                    nextStr = curStr + key;
+                                }
+                            } else {
+                                nextStr = curStr + key;
+                            }
+                            freshOnFocus = false;
+                            activeNkInput.value = nextStr;
+                            dispatchInputFromKeypad(activeNkInput);
+                            updateNkPreview();
+                        }
+                    });
+                });
+
+                document.addEventListener('mousedown', function (e) {
+                    if (!activeNkInput || keypadEl.classList.contains('is-hidden')) return;
+                    if (keypadEl.contains(e.target) || e.target === activeNkInput) return;
+                    if (e.target && e.target.dataset && e.target.dataset.keypad) return;
+                    hideKeypad();
+                });
+
+                document.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape' && activeNkInput) {
+                        hideKeypad();
+                    }
+                });
+
+                window.addEventListener('resize', function () {
+                    if (activeNkInput && !keypadEl.classList.contains('is-hidden')) {
+                        if (isMobilePhoneViewport()) {
+                            hideKeypad();
+                        } else {
+                            positionKeypad(activeNkInput);
+                        }
+                    }
+                });
+
+                window.addEventListener('scroll', function () {
+                    if (activeNkInput && !keypadEl.classList.contains('is-hidden')) {
+                        positionKeypad(activeNkInput);
+                    }
+                }, true);
+            }
+        })();
     </script>
-
 </body>
 </html>
