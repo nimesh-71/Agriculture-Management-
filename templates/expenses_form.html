@@ -671,9 +671,9 @@
         const dateInput = document.getElementById('idate');
         if (dateInput && !dateInput.value) {
             const today = new Date();
-            const day = today.getFullYear();
+            const day = String(today.getDate()).padStart(2, '0');
             const month = String(today.getMonth() + 1).padStart(2, '0');
-            const year = String(today.getDate()).padStart(2, '0');
+            const year = today.getFullYear();
             dateInput.value =  day + '-' + month + '-' + year;
         }
 
