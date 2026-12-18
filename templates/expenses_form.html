@@ -671,10 +671,10 @@
         const dateInput = document.getElementById('idate');
         if (dateInput && !dateInput.value) {
             const today = new Date();
-            const year = today.getFullYear();
+            const day = today.getFullYear();
             const month = String(today.getMonth() + 1).padStart(2, '0');
-            const day = String(today.getDate()).padStart(2, '0');
-            dateInput.value = year + '-' + month + '-' + day;
+            const year = String(today.getDate()).padStart(2, '0');
+            dateInput.value =  day + '-' + month + '-' + year;
         }
 
         // Console welcome
