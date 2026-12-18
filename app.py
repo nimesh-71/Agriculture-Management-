@@ -14,6 +14,9 @@ import urllib.request
 import urllib.error
 import struct
 import zlib
+import shutil
+import glob
+from html import escape as html_escape
 from decimal import Decimal, InvalidOperation
 
 # ================================================
@@ -173,6 +176,17 @@ def fmt_time_12h(v):
     except Exception:
         return str(v)
 
+def _normalize_entry_date(raw_val):
+    s = (raw_val or '').strip()
+    if not s:
+        return ''
+    for fmt in ('%Y-%m-%d', '%d/%m/%y', '%d-%m-%y', '%d.%m.%y', '%d/%m/%Y', '%d-%m-%Y', '%d.%m.%Y'):
+        try:
+            return datetime.strptime(s, fmt).strftime('%Y-%m-%d')
+        except ValueError:
+            continue
+    return s
+
 def fmt_duration(v):
     if v is None:
         return ''
@@ -193,6 +207,25 @@ def fmt_duration(v):
 # ================================================
 # FONT SETUP
 # ================================================
+def _ensure_noto_devanagari_font(filename, url):
+    target = os.path.join(LOCAL_FONTS_DIR, filename)
+    if os.path.exists(target) and os.path.getsize(target) > 10000:
+        return target
+    try:
+        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = resp.read()
+        if data and len(data) > 10000:
+            tmp_path = target + '.tmp'
+            with open(tmp_path, 'wb') as f:
+                f.write(data)
+            os.replace(tmp_path, target)
+            return target
+    except Exception as e:
+        logger.warning(f"Could not download {filename}: {e}")
+    return None
+
+
 def get_hindi_font_name():
     for name, path in [
         ('NotoSansDevanagari', os.path.join(LOCAL_FONTS_DIR, 'NotoSansDevanagari-Regular.ttf')),
@@ -212,6 +245,34 @@ def get_hindi_font_name():
             return name
         except Exception:
             continue
+    for search_root in (LOCAL_FONTS_DIR, '/usr/share/fonts'):
+        if not search_root or not os.path.isdir(search_root):
+            continue
+        for root, _, files in os.walk(search_root):
+            for fname in sorted(files):
+                low = fname.lower()
+                if not low.endswith('.ttf'):
+                    continue
+                if any(k in low for k in ('notosansdevanagari', 'lohit-devanagari', 'samyak-devanagari', 'kalimati', 'freesans')):
+                    fpath = os.path.join(root, fname)
+                    font_id = os.path.splitext(fname)[0].replace('-', '')
+                    try:
+                        pdfmetrics.registerFont(TTFont(font_id, fpath))
+                        print(f"✓ Hindi font registered: {font_id} ({fpath})")
+                        return font_id
+                    except Exception:
+                        continue
+    downloaded = _ensure_noto_devanagari_font(
+        'NotoSansDevanagari-Regular.ttf',
+        'https://raw.githubusercontent.com/googlefonts/noto-fonts/main/hinted/ttf/NotoSansDevanagari/NotoSansDevanagari-Regular.ttf',
+    )
+    if downloaded:
+        try:
+            pdfmetrics.registerFont(TTFont('NotoSansDevanagari', downloaded))
+            print(f"✓ Hindi font downloaded and registered: NotoSansDevanagari")
+            return 'NotoSansDevanagari'
+        except Exception:
+            pass
     print("⚠️  No Hindi font found — falling back to Helvetica")
     return 'Helvetica'
 
@@ -228,6 +289,34 @@ def get_bold_font_name():
                 return name
             except Exception:
                 continue
+    return HINDI_FONT if HINDI_FONT != 'Helvetica' else 'Helvetica-Bold'
+
+def get_hindi_bold_font_name():
+    if HINDI_FONT == 'Helvetica':
+        return 'Helvetica-Bold'
+    for name, path in [
+        ('NotoSansDevanagari-Bold', os.path.join(LOCAL_FONTS_DIR, 'NotoSansDevanagari-Bold.ttf')),
+        ('NotoSansDevanagari-Bold', '/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf'),
+        ('NirmalaUI-Bold', 'C:/Windows/Fonts/NirmalaB.ttf'),
+        ('FreeSansBold', '/usr/share/fonts/truetype/freefont/FreeSansBold.ttf'),
+    ]:
+        if path and os.path.exists(path):
+            try:
+                pdfmetrics.registerFont(TTFont(name, path))
+                return name
+            except Exception:
+                continue
+    if 'NotoSansDevanagari' in HINDI_FONT:
+        downloaded = _ensure_noto_devanagari_font(
+            'NotoSansDevanagari-Bold.ttf',
+            'https://raw.githubusercontent.com/googlefonts/noto-fonts/main/hinted/ttf/NotoSansDevanagari/NotoSansDevanagari-Bold.ttf',
+        )
+        if downloaded:
+            try:
+                pdfmetrics.registerFont(TTFont('NotoSansDevanagari-Bold', downloaded))
+                return 'NotoSansDevanagari-Bold'
+            except Exception:
+                pass
     return HINDI_FONT
 
 def get_mono_font_name():
@@ -267,6 +356,13 @@ def get_rupee_font_name():
 
 HINDI_FONT = get_hindi_font_name()
 BOLD_FONT = get_bold_font_name()
+HINDI_BOLD_FONT = get_hindi_bold_font_name()
+if HINDI_FONT != 'Helvetica':
+    try:
+        from reportlab.pdfbase.pdfmetrics import registerFontFamily
+        registerFontFamily(HINDI_FONT, normal=HINDI_FONT, bold=HINDI_BOLD_FONT, italic=HINDI_FONT, boldItalic=HINDI_BOLD_FONT)
+    except Exception:
+        pass
 MONO_FONT = get_mono_font_name()
 RUPEE_FONT = get_rupee_font_name()
 
@@ -1197,17 +1293,23 @@ def get_db_connection():
     try:
         if DATABASE_URL:
             dsn = DATABASE_URL
+            if dsn.startswith("postgres://"):
+                dsn = "postgresql://" + dsn[len("postgres://"):]
             if "sslmode=" not in dsn and (DB_SSLMODE or ("localhost" not in dsn and "127.0.0.1" not in dsn)):
                 sep = "&" if "?" in dsn else "?"
                 dsn = f"{dsn}{sep}sslmode={DB_SSLMODE or 'require'}"
-            conn = psycopg2.connect(dsn)
+            conn = psycopg2.connect(dsn, connect_timeout=10)
         else:
             cfg = dict(DB_CONFIG)
+            host_str = str(cfg.get("host", "") or "").lower()
             if DB_SSLMODE:
                 cfg["sslmode"] = DB_SSLMODE
-            elif cfg.get("host") not in ("localhost", "127.0.0.1", "") and ("supabase" in str(cfg.get("host", ""))):
-                cfg["sslmode"] = "require"
-            conn = psycopg2.connect(**cfg)
+            elif host_str not in ("localhost", "127.0.0.1", ""):
+                if "supabase" in host_str or "render.com" in host_str:
+                    cfg["sslmode"] = "require"
+                else:
+                    cfg["sslmode"] = "prefer"
+            conn = psycopg2.connect(connect_timeout=10, **cfg)
         conn.autocommit = False
         conn.set_client_encoding('UTF8')
         return conn
@@ -1601,6 +1703,107 @@ def build_pdf_header():
                          "View records, payments & generate reports")
 
     return HeaderFlowable
+
+
+# ================================================
+# PLAYWRIGHT LAUNCH & HTML-TO-PDF HELPERS
+# ================================================
+def _find_playwright_chromium_exe():
+    for cmd in ('chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable'):
+        found = shutil.which(cmd)
+        if found and os.path.isfile(found):
+            return found
+
+    for static_path in (
+        '/usr/bin/chromium',
+        '/usr/bin/chromium-browser',
+        '/usr/bin/google-chrome',
+        '/usr/bin/google-chrome-stable',
+    ):
+        if os.path.isfile(static_path):
+            return static_path
+
+    cache_roots = []
+    env_pw = os.environ.get('PLAYWRIGHT_BROWSERS_PATH', '').strip()
+    if env_pw:
+        cache_roots.append(env_pw)
+    cache_roots.extend([
+        '/opt/render/.cache/ms-playwright',
+        os.path.expanduser('~/.cache/ms-playwright'),
+    ])
+    for root in cache_roots:
+        if not root or not os.path.isdir(root):
+            continue
+        for pat in (
+            os.path.join(root, 'chromium*', 'chrome-linux*', 'chrome'),
+            os.path.join(root, 'chromium_headless_shell*', 'chrome-headless-shell-linux*', 'chrome-headless-shell'),
+            os.path.join(root, 'chromium_headless_shell*', 'chrome-linux*', 'headless_shell'),
+        ):
+            for match in sorted(glob.glob(pat), reverse=True):
+                if os.path.isfile(match):
+                    return match
+    return None
+
+
+def _launch_playwright_browser(p):
+    launch_args = ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu']
+    try:
+        return p.chromium.launch(args=launch_args)
+    except Exception as first_err:
+        exe = _find_playwright_chromium_exe()
+        if exe:
+            try:
+                return p.chromium.launch(executable_path=exe, args=launch_args)
+            except Exception as second_err:
+                logger.warning(f"Playwright launch with {exe} failed: {second_err}")
+                return None
+        logger.warning(f"Playwright browser unavailable, using ReportLab fallback: {first_err}")
+        return None
+
+
+def _render_html_to_pdf_via_playwright(
+    html,
+    format='A4',
+    landscape=False,
+    width=None,
+    height=None,
+    margin=None,
+    viewport=None,
+):
+    if not PLAYWRIGHT_AVAILABLE:
+        return None
+    try:
+        with sync_playwright() as p:
+            browser = _launch_playwright_browser(p)
+            if not browser:
+                return None
+            try:
+                page = browser.new_page()
+                if viewport:
+                    page.set_viewport_size(viewport)
+                page.set_content(html, wait_until='domcontentloaded')
+                try:
+                    page.evaluate("() => document.fonts && document.fonts.ready")
+                except Exception:
+                    pass
+                pdf_kwargs = {'print_background': True}
+                if margin:
+                    pdf_kwargs['margin'] = margin
+                if width and height:
+                    pdf_kwargs['width'] = width
+                    pdf_kwargs['height'] = height
+                else:
+                    pdf_kwargs['format'] = format
+                    pdf_kwargs['landscape'] = landscape
+                return page.pdf(**pdf_kwargs)
+            finally:
+                try:
+                    browser.close()
+                except Exception:
+                    pass
+    except Exception as e:
+        logger.warning(f"Playwright HTML-to-PDF failed, falling back to ReportLab: {e}")
+        return None
 
 # ================================================
 # AUTHENTICATION & ACCESS CONTROL (public.user_name)
@@ -2013,6 +2216,341 @@ def inject_demo_readonly_ui(response):
         idx = html.lower().rfind('</body>')
         if idx != -1:
             response.set_data(html[:idx] + snippet + html[idx:])
+    except Exception:
+        pass
+    return response
+
+ENTRY_FORM_ENDPOINTS = {
+    'tractor_form',
+    'tractor_daily_form',
+    'threshar_form',
+    'seed_form',
+    'crop_form',
+    'fertilizer_purchase_form',
+    'fertilizer_uses_form',
+    'medicine_purchase_form',
+    'medicine_uses_form',
+    'weedicide_purchase_form',
+    'weedicide_uses_form',
+    'sold_crop_form',
+    'labour_payment_form',
+    'expenses_form',
+    'sugarcane_form',
+    'sugarcane_transport_form',
+    'diesel_add',
+    'add_purchase_route',
+    'diesel_edit',
+}
+
+@app.after_request
+def inject_responsive_viewport_and_layout(response):
+    try:
+        ctype = (response.content_type or '').lower()
+        if 'text/html' not in ctype or response.status_code != 200 or response.direct_passthrough:
+            return response
+        ep = (request.endpoint or '').lower()
+        if 'pdf' in ep or 'image' in ep:
+            return response
+        html = response.get_data(as_text=True)
+        if 'data-agri-responsive' in html:
+            return response
+
+        lower_html = html.lower()
+        if 'name="viewport"' not in lower_html and "name='viewport'" not in lower_html:
+            head_idx = lower_html.find('<head>')
+            if head_idx != -1:
+                vp_meta = '\n    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">'
+                insert_pos = head_idx + len('<head>')
+                html = html[:insert_pos] + vp_meta + html[insert_pos:]
+                lower_html = html.lower()
+
+        is_entry_form = (request.endpoint or '') in ENTRY_FORM_ENDPOINTS
+
+        date_style = ''
+        date_script = ''
+        if is_entry_form:
+            date_style = (
+                '<style data-agri-ddmmyy="1">\n'
+                '.agri-date-wrap { position: relative; display: flex; align-items: center; width: 100%; }\n'
+                '.agri-date-wrap > .agri-ddmmyy-display { width: 100% !important; padding-right: 40px !important; font-variant-numeric: tabular-nums; }\n'
+                '.agri-date-cal-btn { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 36px; display: flex; align-items: center; justify-content: center; color: #4B5750; pointer-events: none; z-index: 2; }\n'
+                '.agri-date-wrap > input.agri-date-native { position: absolute !important; right: 0 !important; top: 0 !important; bottom: 0 !important; width: 40px !important; min-width: 40px !important; max-width: 40px !important; height: 100% !important; padding: 0 !important; margin: 0 !important; border: 0 !important; opacity: 0 !important; cursor: pointer !important; z-index: 3 !important; background: transparent !important; }\n'
+                '.agri-date-wrap > input.agri-date-native::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer; }\n'
+                '</style>\n'
+            )
+            date_script = (
+                '<script data-agri-ddmmyy="1">\n'
+                '(function(){\n'
+                '  var protoDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");\n'
+                '  function isoToDisplay(iso){\n'
+                '    if (!iso || typeof iso !== "string") return "";\n'
+                '    var m = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(iso.trim());\n'
+                '    if (!m) return "";\n'
+                '    return m[3] + "/" + m[2] + "/" + m[1].slice(2);\n'
+                '  }\n'
+                '  function validDate(y, m, d){\n'
+                '    if (m < 1 || m > 12 || d < 1 || d > 31) return false;\n'
+                '    var dt = new Date(y, m - 1, d);\n'
+                '    return dt.getFullYear() === y && dt.getMonth() === (m - 1) && dt.getDate() === d;\n'
+                '  }\n'
+                '  function parseToIso(raw){\n'
+                '    if (!raw || typeof raw !== "string") return null;\n'
+                '    var s = raw.trim();\n'
+                '    if (!s) return "";\n'
+                '    var mIso = /^(\\d{4})[-/](\\d{1,2})[-/](\\d{1,2})$/.exec(s);\n'
+                '    if (mIso) {\n'
+                '      var y1 = parseInt(mIso[1], 10), mo1 = parseInt(mIso[2], 10), d1 = parseInt(mIso[3], 10);\n'
+                '      if (!validDate(y1, mo1, d1)) return null;\n'
+                '      return String(y1).padStart(4, "0") + "-" + String(mo1).padStart(2, "0") + "-" + String(d1).padStart(2, "0");\n'
+                '    }\n'
+                '    var mDmy = /^(\\d{1,2})[/\\-.](\\d{1,2})[/\\-.](\\d{2}|\\d{4})$/.exec(s);\n'
+                '    if (mDmy) {\n'
+                '      var d2 = parseInt(mDmy[1], 10), mo2 = parseInt(mDmy[2], 10), yRaw = mDmy[3];\n'
+                '      var y2 = yRaw.length === 2 ? (parseInt(yRaw, 10) >= 70 ? 1900 + parseInt(yRaw, 10) : 2000 + parseInt(yRaw, 10)) : parseInt(yRaw, 10);\n'
+                '      if (!validDate(y2, mo2, d2)) return null;\n'
+                '      return String(y2).padStart(4, "0") + "-" + String(mo2).padStart(2, "0") + "-" + String(d2).padStart(2, "0");\n'
+                '    }\n'
+                '    return null;\n'
+                '  }\n'
+                '  function enhanceInput(nativeInput){\n'
+                '    if (!nativeInput || nativeInput.dataset.agriDdmmyyDone === "1") return;\n'
+                '    nativeInput.dataset.agriDdmmyyDone = "1";\n'
+                '    var wrap = document.createElement("div");\n'
+                '    wrap.className = "agri-date-wrap";\n'
+                '    var parent = nativeInput.parentNode;\n'
+                '    parent.insertBefore(wrap, nativeInput);\n'
+                '    var displayInput = document.createElement("input");\n'
+                '    displayInput.type = "text";\n'
+                '    displayInput.className = (nativeInput.className ? nativeInput.className + " " : "") + "agri-ddmmyy-display";\n'
+                '    if (nativeInput.getAttribute("style")) displayInput.setAttribute("style", nativeInput.getAttribute("style"));\n'
+                '    displayInput.placeholder = "dd/mm/yy";\n'
+                '    displayInput.setAttribute("inputmode", "numeric");\n'
+                '    displayInput.setAttribute("maxlength", "10");\n'
+                '    displayInput.setAttribute("autocomplete", "off");\n'
+                '    displayInput.setAttribute("aria-label", "Date (dd/mm/yy)");\n'
+                '    displayInput.required = nativeInput.required;\n'
+                '    displayInput.disabled = nativeInput.disabled;\n'
+                '    displayInput.readOnly = nativeInput.readOnly;\n'
+                '    nativeInput.required = false;\n'
+                '    nativeInput.classList.add("agri-date-native");\n'
+                '    nativeInput.tabIndex = -1;\n'
+                '    nativeInput._agriDisplay = displayInput;\n'
+                '    var calIcon = document.createElement("span");\n'
+                '    calIcon.className = "agri-date-cal-btn";\n'
+                '    calIcon.setAttribute("aria-hidden", "true");\n'
+                '    calIcon.innerHTML = \'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>\';\n'
+                '    if (nativeInput.disabled) nativeInput.style.pointerEvents = "none";\n'
+                '    wrap.appendChild(displayInput);\n'
+                '    wrap.appendChild(calIcon);\n'
+                '    wrap.appendChild(nativeInput);\n'
+                '    function syncFromNative(){\n'
+                '      var cur = protoDesc.get.call(nativeInput) || "";\n'
+                '      displayInput.value = cur ? isoToDisplay(cur) : "";\n'
+                '      displayInput.setCustomValidity("");\n'
+                '    }\n'
+                '    if (protoDesc && protoDesc.configurable) {\n'
+                '      Object.defineProperty(nativeInput, "value", {\n'
+                '        configurable: true,\n'
+                '        get: function(){ return protoDesc.get.call(this); },\n'
+                '        set: function(v){\n'
+                '          var iso = parseToIso(String(v == null ? "" : v));\n'
+                '          protoDesc.set.call(this, iso === null ? String(v || "") : iso);\n'
+                '          syncFromNative();\n'
+                '        }\n'
+                '      });\n'
+                '    }\n'
+                '    syncFromNative();\n'
+                '    if (nativeInput.id) {\n'
+                '      document.querySelectorAll(\'label[for="\' + nativeInput.id + \'"]\').forEach(function(lbl){\n'
+                '        lbl.addEventListener("click", function(ev){ ev.preventDefault(); if (!displayInput.disabled) displayInput.focus(); });\n'
+                '      });\n'
+                '    }\n'
+                '    displayInput.addEventListener("input", function(e){\n'
+                '      var raw = displayInput.value;\n'
+                '      var isoDirect = parseToIso(raw);\n'
+                '      if (raw.length === 10 && isoDirect && raw.indexOf("-") === 4) {\n'
+                '        displayInput.value = isoToDisplay(isoDirect);\n'
+                '        protoDesc.set.call(nativeInput, isoDirect);\n'
+                '        displayInput.setCustomValidity("");\n'
+                '        return;\n'
+                '      }\n'
+                '      if (e && e.inputType !== "deleteContentBackward" && e.inputType !== "deleteContentForward") {\n'
+                '        if (/^\\d+$/.test(raw)) {\n'
+                '          var d = raw.slice(0, 6);\n'
+                '          if (d.length > 4) displayInput.value = d.slice(0, 2) + "/" + d.slice(2, 4) + "/" + d.slice(4);\n'
+                '          else if (d.length > 2) displayInput.value = d.slice(0, 2) + "/" + d.slice(2);\n'
+                '        }\n'
+                '      }\n'
+                '      var trimmed = displayInput.value.trim();\n'
+                '      if (!trimmed) {\n'
+                '        protoDesc.set.call(nativeInput, "");\n'
+                '        displayInput.setCustomValidity("");\n'
+                '        return;\n'
+                '      }\n'
+                '      var parsed = parseToIso(trimmed);\n'
+                '      if (parsed) {\n'
+                '        protoDesc.set.call(nativeInput, parsed);\n'
+                '        displayInput.setCustomValidity("");\n'
+                '      }\n'
+                '    });\n'
+                '    displayInput.addEventListener("blur", function(){\n'
+                '      var trimmed = displayInput.value.trim();\n'
+                '      if (!trimmed) {\n'
+                '        protoDesc.set.call(nativeInput, "");\n'
+                '        displayInput.setCustomValidity("");\n'
+                '        return;\n'
+                '      }\n'
+                '      var parsed = parseToIso(trimmed);\n'
+                '      if (parsed) {\n'
+                '        protoDesc.set.call(nativeInput, parsed);\n'
+                '        displayInput.value = isoToDisplay(parsed);\n'
+                '        displayInput.setCustomValidity("");\n'
+                '        nativeInput.dispatchEvent(new Event("change", { bubbles: true }));\n'
+                '      } else {\n'
+                '        displayInput.setCustomValidity("Enter date in dd/mm/yy format");\n'
+                '      }\n'
+                '    });\n'
+                '    nativeInput.addEventListener("change", syncFromNative);\n'
+                '    nativeInput.addEventListener("click", function(){\n'
+                '      if (!this.disabled && typeof this.showPicker === "function") {\n'
+                '        try { this.showPicker(); } catch (err) {}\n'
+                '      }\n'
+                '    });\n'
+                '    if (nativeInput.form) {\n'
+                '      nativeInput.form.addEventListener("reset", function(){\n'
+                '        setTimeout(syncFromNative, 0);\n'
+                '      });\n'
+                '      if (!nativeInput.form.dataset.agriDdmmyySubmit) {\n'
+                '        nativeInput.form.dataset.agriDdmmyySubmit = "1";\n'
+                '        nativeInput.form.addEventListener("submit", function(ev){\n'
+                '          var ok = true;\n'
+                '          this.querySelectorAll("input.agri-date-native").forEach(function(ni){\n'
+                '            var disp = ni._agriDisplay;\n'
+                '            if (!disp || disp.disabled) return;\n'
+                '            var t = disp.value.trim();\n'
+                '            if (!t) {\n'
+                '              protoDesc.set.call(ni, "");\n'
+                '              if (disp.required) { disp.setCustomValidity("Date is required (dd/mm/yy)"); ok = false; }\n'
+                '              return;\n'
+                '            }\n'
+                '            var parsed = parseToIso(t);\n'
+                '            if (!parsed) {\n'
+                '              disp.setCustomValidity("Enter valid date in dd/mm/yy format");\n'
+                '              ok = false;\n'
+                '            } else {\n'
+                '              protoDesc.set.call(ni, parsed);\n'
+                '              disp.value = isoToDisplay(parsed);\n'
+                '              disp.setCustomValidity("");\n'
+                '            }\n'
+                '          });\n'
+                '          if (!ok) {\n'
+                '            ev.preventDefault();\n'
+                '            ev.stopImmediatePropagation();\n'
+                '            var bad = this.querySelector("input.agri-ddmmyy-display:invalid");\n'
+                '            if (bad && typeof bad.reportValidity === "function") bad.reportValidity();\n'
+                '          }\n'
+                '        }, true);\n'
+                '      }\n'
+                '    }\n'
+                '  }\n'
+                '  function initAll(){\n'
+                '    document.querySelectorAll(\'input[type="date"]\').forEach(enhanceInput);\n'
+                '  }\n'
+                '  initAll();\n'
+                '  if (document.readyState === "loading") {\n'
+                '    document.addEventListener("DOMContentLoaded", initAll);\n'
+                '  }\n'
+                '})();\n'
+                '</script>\n'
+            )
+
+        resp_style = (
+            '\n<style data-agri-responsive="1">\n'
+            '@media screen {\n'
+            '  html { -webkit-text-size-adjust: 100%; box-sizing: border-box; }\n'
+            '  *, *::before, *::after { box-sizing: border-box; }\n'
+            '  html, body { max-width: 100%; overflow-x: hidden; }\n'
+            '  img, video, canvas { max-width: 100%; height: auto; }\n'
+            '  button, a, input, select, textarea { touch-action: manipulation; }\n'
+            '  .agri-table-scroll { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }\n'
+            '}\n'
+            '@media screen and (max-width: 1024px) {\n'
+            '  .container, .main-container, .container-fluid { max-width: 100%; }\n'
+            '  .header, .page-header, .header-card, .card-head, .filter-bar { flex-wrap: wrap; }\n'
+            '}\n'
+            '@media screen and (max-width: 768px) {\n'
+            '  body { padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }\n'
+            '  .container, .main-container { padding-left: 10px !important; padding-right: 10px !important; max-width: 100% !important; }\n'
+            '  .flash-messages, .alert-container { left: 10px !important; right: 10px !important; width: auto !important; min-width: 0 !important; max-width: none !important; }\n'
+            '  .modal-dialog, .pay-modal, .camera-box { max-width: calc(100vw - 20px) !important; margin-left: auto; margin-right: auto; }\n'
+            '  input, select, textarea { max-width: 100%; }\n'
+            '}\n'
+            '@media screen and (max-width: 600px) {\n'
+            '  input[type="text"], input[type="number"], input[type="tel"], input[type="password"], input[type="date"], input[type="time"], input[type="email"], select, textarea { font-size: 16px; }\n'
+            '}\n'
+            '</style>\n'
+        ) + date_style
+        resp_script = (
+            date_script +
+            '<script data-agri-responsive="1">\n'
+            '(function(){\n'
+            '  function syncDeviceLayout(){\n'
+            '    var w = window.innerWidth || document.documentElement.clientWidth || 1280;\n'
+            '    var mode = w <= 640 ? "mobile" : (w <= 1024 ? "tablet" : "laptop");\n'
+            '    document.documentElement.setAttribute("data-device", mode);\n'
+            '  }\n'
+            '  function wrapWideTables(){\n'
+            '    document.querySelectorAll("table").forEach(function(tbl){\n'
+            '      var p = tbl.parentElement;\n'
+            '      if (!p || p.classList.contains("agri-table-scroll") || p.classList.contains("table-wrap") || p.classList.contains("table-responsive") || p.classList.contains("table-container") || p.classList.contains("ca-table-wrap") || p.classList.contains("users-table-wrap")) return;\n'
+            '      var st = window.getComputedStyle(p);\n'
+            '      if (st && (st.overflowX === "auto" || st.overflowX === "scroll")) return;\n'
+            '      var wrap = document.createElement("div");\n'
+            '      wrap.className = "agri-table-scroll";\n'
+            '      p.insertBefore(wrap, tbl);\n'
+            '      wrap.appendChild(tbl);\n'
+            '    });\n'
+            '  }\n'
+            '  function isMobileOrStandalone(){\n'
+            '    var ua = navigator.userAgent || "";\n'
+            '    var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;\n'
+            '    var w = window.innerWidth || document.documentElement.clientWidth || 1280;\n'
+            '    return standalone || w <= 768 || /Android|iPhone|iPad|iPod|Mobile|; wv\\)/i.test(ua);\n'
+            '  }\n'
+            '  function bindMobileWhatsappLinks(){\n'
+            '    document.addEventListener("click", function(ev){\n'
+            '      var a = ev.target && ev.target.closest ? ev.target.closest("a") : null;\n'
+            '      if (!a) return;\n'
+            '      var href = a.getAttribute("href") || "";\n'
+            '      if (href === "#" || href.indexOf("/send_whatsapp_tractor") === -1) return;\n'
+            '      if (isMobileOrStandalone()) {\n'
+            '        a.removeAttribute("target");\n'
+            '      }\n'
+            '    }, true);\n'
+            '  }\n'
+            '  syncDeviceLayout();\n'
+            '  bindMobileWhatsappLinks();\n'
+            '  if (document.readyState === "loading") {\n'
+            '    document.addEventListener("DOMContentLoaded", function(){ syncDeviceLayout(); wrapWideTables(); });\n'
+            '  } else {\n'
+            '    wrapWideTables();\n'
+            '  }\n'
+            '  window.addEventListener("resize", syncDeviceLayout);\n'
+            '  window.addEventListener("orientationchange", syncDeviceLayout);\n'
+            '})();\n'
+            '</script>\n'
+        )
+
+        head_end = lower_html.rfind('</head>')
+        if head_end != -1:
+            html = html[:head_end] + resp_style + html[head_end:]
+            lower_html = html.lower()
+        body_end = lower_html.rfind('</body>')
+        if body_end != -1:
+            html = html[:body_end] + resp_script + html[body_end:]
+        else:
+            html = html + resp_style + resp_script
+        response.set_data(html)
     except Exception:
         pass
     return response
@@ -3000,7 +3538,7 @@ def insert_fertilizer_purchase():
     cur = conn.cursor()
     saved_file_path = None
     try:
-        i_date = request.form.get('i_date', '').strip()
+        i_date = _normalize_entry_date(request.form.get('i_date', ''))
         permit_no = request.form.get('permit_no', '').strip()
         farmer_name = request.form.get('farmer_name', '').strip()
         entered_by = ((session.get('username') or '').strip() or 'Unknown')[:100]
@@ -3089,7 +3627,7 @@ def insert_fertilizer_uses():
         return redirect(url_for('fertilizer_uses_form'))
     cur = conn.cursor()
     try:
-        i_date = request.form.get('i_date', '')
+        i_date = _normalize_entry_date(request.form.get('i_date', ''))
         name_batayidar = request.form.get('name_batayidar', '')
         crop = request.form.get('crop', '')
         if not i_date or not name_batayidar or not crop:
@@ -3173,7 +3711,7 @@ def insert_medicine_purchase():
     cur = conn.cursor()
     saved_file_path = None
     try:
-        p_date = request.form.get('p_date', '').strip()
+        p_date = _normalize_entry_date(request.form.get('p_date', ''))
         entered_by = ((session.get('username') or '').strip() or 'Unknown')[:100]
         if not p_date:
             flash('Date is required', 'error')
@@ -3258,7 +3796,7 @@ def insert_medicine_uses():
         return redirect(url_for('medicine_uses_form'))
     cur = conn.cursor()
     try:
-        p_date = request.form.get('p_date', '')
+        p_date = _normalize_entry_date(request.form.get('p_date', ''))
         name_batayidar = request.form.get('name_batayidar', '')
         crop = request.form.get('crop', '')
         if not p_date or not name_batayidar or not crop:
@@ -3428,7 +3966,7 @@ def insert_weedicide_purchase():
     cur = conn.cursor()
     saved_file_path = None
     try:
-        p_date = request.form.get('p_date', '').strip()
+        p_date = _normalize_entry_date(request.form.get('p_date', ''))
         entered_by = ((session.get('username') or '').strip() or 'Unknown')[:100]
         if not p_date:
             flash('Date is required', 'error')
@@ -3511,7 +4049,7 @@ def insert_weedicide_uses():
         return redirect(url_for('weedicide_uses_form'))
     cur = conn.cursor()
     try:
-        p_date = request.form.get('p_date', '')
+        p_date = _normalize_entry_date(request.form.get('p_date', ''))
         name_batayidar = request.form.get('name_batayidar', '')
         crop = request.form.get('crop', '')
         if not p_date or not name_batayidar or not crop:
@@ -3599,7 +4137,7 @@ def insert_sugarcane_n():
     cur = conn.cursor()
     saved_file_path = None
     try:
-        s_date = request.form.get('s_date', '').strip()
+        s_date = _normalize_entry_date(request.form.get('s_date', ''))
         slipno = request.form.get('slipno', '').strip()
         vehicle = request.form.get('vehicle', '').strip()
         contractor = request.form.get('contractor', '').strip()
@@ -3694,7 +4232,7 @@ def insert_sugarcane_transport():
     ensure_sugarcane_transport_columns(conn)
     cur = conn.cursor()
     try:
-        i_date = request.form.get('i_date', '').strip()
+        i_date = _normalize_entry_date(request.form.get('i_date', ''))
         slip_no = request.form.get('slip_no', '').strip()
         i_name = request.form.get('i_name', '').strip()
         wet = request.form.get('wet', '').strip()
@@ -3836,12 +4374,180 @@ def sugarcane_report():
             total_expenses=0, net_amount=0, net_price=0,
             quarter_share=0, half_harvest=0, farmer_share=0)
 
+def _build_sugarcane_pdf_reportlab(
+    farmer, from_date, to_date, sugarcane_rows, fertilizer_rows, medicine_rows,
+    s_amount, s_net_wet, s_t_amt, s_h_amt, s_tc, s_net_amount,
+    f_total, m_total, total_expenses, net_amount, half_harvest, quarter_share, farmer_share,
+    print_date
+):
+    buf = BytesIO()
+    doc = SimpleDocTemplate(
+        buf, pagesize=landscape(A4),
+        topMargin=8*mm, bottomMargin=8*mm, leftMargin=8*mm, rightMargin=8*mm
+    )
+    styles = getSampleStyleSheet()
+    base_font = HINDI_FONT
+    bold_font = HINDI_BOLD_FONT
+
+    def _d(v): return v.strftime('%d/%m/%y') if v else ''
+    def _n(v):
+        try: return f"{float(v or 0):,.2f}"
+        except Exception: return "0.00"
+    def _esc(v):
+        s = str(v) if v is not None else ''
+        return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+    accent = colors.HexColor('#4a7c4e')
+    hdr_bg = colors.HexColor('#d9e2d3')
+    sec_bg = colors.HexColor('#e6ebe0')
+    tot_bg = colors.HexColor('#f0f4ee')
+    bd_light = colors.HexColor('#d9e2d3')
+
+    title_st = ParagraphStyle('ScTitle', parent=styles['Normal'], fontName=bold_font, fontSize=16, leading=20, textColor=colors.HexColor('#2e6b3e'))
+    meta_st = ParagraphStyle('ScMeta', parent=styles['Normal'], fontName=base_font, fontSize=10, leading=13, textColor=colors.HexColor('#1f2d24'))
+    meta_r_st = ParagraphStyle('ScMetaR', parent=meta_st, alignment=2)
+    sec_st = ParagraphStyle('ScSec', parent=styles['Normal'], fontName=bold_font, fontSize=9.5, leading=12, textColor=colors.HexColor('#1f2d24'), backColor=sec_bg, spaceBefore=6, spaceAfter=2, leftIndent=2)
+    cell_st = ParagraphStyle('ScCell', parent=styles['Normal'], fontName=base_font, fontSize=7, leading=8.5, textColor=colors.HexColor('#1f2d24'))
+
+    date_range_str = ""
+    if from_date and to_date:
+        date_range_str = f" &nbsp;|&nbsp; <b>Period:</b> {_esc(from_date)} to {_esc(to_date)}"
+    elif from_date:
+        date_range_str = f" &nbsp;|&nbsp; <b>From:</b> {_esc(from_date)}"
+    elif to_date:
+        date_range_str = f" &nbsp;|&nbsp; <b>To:</b> {_esc(to_date)}"
+
+    elems = []
+    hdr_tbl = Table([[Paragraph("Sugarcane Report", title_st)]], colWidths=[doc.width])
+    hdr_tbl.setStyle(TableStyle([
+        ('LINEBELOW', (0, 0), (-1, -1), 1.6, accent),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+    ]))
+    elems.append(hdr_tbl)
+    elems.append(Spacer(1, 2*mm))
+
+    meta_tbl = Table(
+        [[Paragraph(f"<b>Farmer:</b> {_esc(farmer)}{date_range_str}", meta_st),
+          Paragraph(f"<b>Date:</b> {_esc(print_date)}", meta_r_st)]],
+        colWidths=[doc.width * 0.70, doc.width * 0.30]
+    )
+    meta_tbl.setStyle(TableStyle([('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0)]))
+    elems.append(meta_tbl)
+    elems.append(Spacer(1, 2*mm))
+
+    # Financial Summary Strip (2 rows x 5 cards)
+    sum_rows = [
+        [
+            Paragraph(f"<b>Harvest Revenue</b><br/>Rs. {s_amount:,.2f}", cell_st),
+            Paragraph(f"<b>Net Weight</b><br/>{s_net_wet:,.2f} Qt", cell_st),
+            Paragraph(f"<b>Transport</b><br/>Rs. {s_t_amt:,.2f}", cell_st),
+            Paragraph(f"<b>Fertilizer</b><br/>Rs. {f_total:,.2f}", cell_st),
+            Paragraph(f"<b>Medicine</b><br/>Rs. {m_total:,.2f}", cell_st),
+        ],
+        [
+            Paragraph(f"<b>Total Expenses</b><br/>Rs. {total_expenses:,.2f}", cell_st),
+            Paragraph(f"<b>Net Amount</b><br/>Rs. {net_amount:,.2f}", cell_st),
+            Paragraph(f"<b>Quarter Share</b><br/>Rs. {quarter_share:,.2f}", cell_st),
+            Paragraph(f"<b>Half Harvest</b><br/>Rs. {half_harvest:,.2f}", cell_st),
+            Paragraph(f"<b>FARMER FINAL SHARE</b><br/><b>Rs. {farmer_share:,.2f}</b>", cell_st),
+        ],
+    ]
+    sum_tbl = Table(sum_rows, colWidths=[doc.width / 5.0] * 5)
+    sum_tbl.setStyle(TableStyle([
+        ('FONTNAME', (0, 0), (-1, -1), base_font),
+        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#f6f8f5')),
+        ('BACKGROUND', (4, 1), (4, 1), colors.HexColor('#e8f1e4')),
+        ('BOX', (0, 0), (-1, -1), 0.6, accent),
+        ('INNERGRID', (0, 0), (-1, -1), 0.4, bd_light),
+        ('BOX', (4, 1), (4, 1), 1.2, accent),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 5),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 5),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+    ]))
+    elems.append(sum_tbl)
+
+    # Sugarcane Transactions
+    elems.append(Paragraph("SUGARCANE TRANSACTIONS", sec_st))
+    sc_data = [["Date", "Slip", "Vehicle", "Contractor", "Wet(Qt)", "Rate", "Amount", "Trans", "T.Amt", "Harv", "H.Amt", "Net Amt", "By"]]
+    for r in sugarcane_rows:
+        sc_data.append([
+            _d(r[0]), str(r[1] or ''), str(r[2] or ''), Paragraph(_esc(r[3] or ''), cell_st),
+            _n(r[4]), _n(r[5]), f"Rs. {_n(r[6])}", _n(r[7]), _n(r[8]), _n(r[9]), _n(r[10]), _n(r[11]),
+            Paragraph(_esc(r[12] or '-'), cell_st)
+        ])
+    if not sugarcane_rows:
+        sc_data.append(["No records"] + [""] * 12)
+    sc_data.append(["TOTAL", "", "", "", _n(s_net_wet), "", f"Rs. {_n(s_amount)}", _n(s_tc), f"Rs. {_n(s_t_amt)}", "", f"Rs. {_n(s_h_amt)}", f"Rs. {_n(s_net_amount)}", ""])
+    sc_w = [doc.width * x for x in (0.065, 0.06, 0.075, 0.11, 0.065, 0.065, 0.095, 0.065, 0.08, 0.06, 0.08, 0.095, 0.085)]
+    sc_tbl = Table(sc_data, colWidths=sc_w, repeatRows=1)
+    sc_st = [
+        ('FONTNAME', (0, 0), (-1, 0), bold_font),
+        ('FONTNAME', (0, 1), (-1, -2), base_font),
+        ('FONTNAME', (0, -1), (-1, -1), bold_font),
+        ('FONTSIZE', (0, 0), (-1, -1), 7),
+        ('BACKGROUND', (0, 0), (-1, 0), hdr_bg),
+        ('BACKGROUND', (0, -1), (-1, -1), tot_bg),
+        ('GRID', (0, 0), (-1, -1), 0.4, bd_light),
+        ('LINEABOVE', (0, -1), (-1, -1), 1.0, accent),
+        ('ALIGN', (4, 0), (11, -1), 'RIGHT'),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 2.5),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 2.5),
+        ('TOPPADDING', (0, 0), (-1, -1), 2.5),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 2.5),
+        ('SPAN', (0, -1), (3, -1)),
+    ]
+    if not sugarcane_rows:
+        sc_st.extend([('SPAN', (0, 1), (-1, 1)), ('ALIGN', (0, 1), (-1, 1), 'CENTER')])
+    sc_tbl.setStyle(TableStyle(sc_st))
+    elems.append(sc_tbl)
+
+    # Fertilizer & Medicine
+    for heading, rows_list, tot_val, col2 in (
+        ("FERTILIZER TRANSACTIONS", fertilizer_rows, f_total, "Product"),
+        ("MEDICINE TRANSACTIONS", medicine_rows, m_total, "Medicine"),
+    ):
+        elems.append(Paragraph(heading, sec_st))
+        tbl_d = [["Date", col2, "Qty", "Price", "Amount"]]
+        for r in rows_list:
+            tbl_d.append([_d(r[0]), Paragraph(_esc(r[1] or ''), cell_st), _n(r[2]), f"Rs. {_n(r[3])}", f"Rs. {_n(r[4])}"])
+        if not rows_list:
+            tbl_d.append(["No records", "", "", "", ""])
+        tbl_d.append(["Total", "", "", "", f"Rs. {_n(tot_val)}"])
+        sub_tbl = Table(tbl_d, colWidths=[doc.width*0.12, doc.width*0.42, doc.width*0.14, doc.width*0.16, doc.width*0.16], repeatRows=1)
+        sub_st = [
+            ('FONTNAME', (0, 0), (-1, 0), bold_font),
+            ('FONTNAME', (0, 1), (-1, -2), base_font),
+            ('FONTNAME', (0, -1), (-1, -1), bold_font),
+            ('FONTSIZE', (0, 0), (-1, -1), 7.5),
+            ('BACKGROUND', (0, 0), (-1, 0), hdr_bg),
+            ('BACKGROUND', (0, -1), (-1, -1), tot_bg),
+            ('GRID', (0, 0), (-1, -1), 0.4, bd_light),
+            ('LINEABOVE', (0, -1), (-1, -1), 1.0, accent),
+            ('ALIGN', (2, 0), (4, -1), 'RIGHT'),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 3),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 3),
+            ('TOPPADDING', (0, 0), (-1, -1), 2.5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 2.5),
+            ('SPAN', (0, -1), (3, -1)),
+        ]
+        if not rows_list:
+            sub_st.extend([('SPAN', (0, 1), (-1, 1)), ('ALIGN', (0, 1), (-1, 1), 'CENTER')])
+        sub_tbl.setStyle(TableStyle(sub_st))
+        elems.append(sub_tbl)
+
+    doc.build(elems)
+    buf.seek(0)
+    return buf.getvalue()
+
+
 @app.route("/download-sugarcane-pdf")
 def download_sugarcane_pdf():
     try:
-        if not PLAYWRIGHT_AVAILABLE:
-            flash("Playwright not available.", "error")
-            return redirect(url_for('sugarcane_report'))
         farmer = request.args.get('farmer', '')
         from_date = request.args.get('from_date', '').strip()
         to_date = request.args.get('to_date', '').strip()
@@ -3923,38 +4629,41 @@ def download_sugarcane_pdf():
             s = str(v) if v is not None else ''
             return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
 
-        sc_rows = "".join(f"""<tr>
-            <td>{_d(r[0])}</td><td>{_esc(r[1])}</td>
-            <td>{_esc(r[2])}</td><td>{_esc(r[3])}</td>
-            <td class="num">{_n(r[4])}</td><td class="num">{_n(r[5])}</td>
-            <td class="num">Rs. {_n(r[6])}</td><td class="num">{_n(r[7])}</td>
-            <td class="num">{_n(r[8])}</td><td class="num">{_n(r[9])}</td>
-            <td class="num">{_n(r[10])}</td><td class="num">{_n(r[11])}</td>
-            <td>{_esc(r[12] or '—')}</td>
-        </tr>""" for r in sugarcane_rows)
-
-        f_rows = "".join(f"""<tr>
-            <td>{_d(r[0])}</td><td>{_esc(r[1])}</td>
-            <td class="num">{_n(r[2])}</td><td class="num">Rs. {_n(r[3])}</td>
-            <td class="num">Rs. {_n(r[4])}</td>
-        </tr>""" for r in fertilizer_rows)
-
-        m_rows = "".join(f"""<tr>
-            <td>{_d(r[0])}</td><td>{_esc(r[1])}</td>
-            <td class="num">{_n(r[2])}</td><td class="num">Rs. {_n(r[3])}</td>
-            <td class="num">Rs. {_n(r[4])}</td>
-        </tr>""" for r in medicine_rows)
-
         print_date = datetime.now().strftime('%d/%m/%Y %H:%M')
-        date_range_str = ""
-        if from_date and to_date:
-            date_range_str = f" &nbsp;|&nbsp; <b>Period:</b> {from_date} to {to_date}"
-        elif from_date:
-            date_range_str = f" &nbsp;|&nbsp; <b>From:</b> {from_date}"
-        elif to_date:
-            date_range_str = f" &nbsp;|&nbsp; <b>To:</b> {to_date}"
 
-        html = f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+        pdf_bytes = None
+        if PLAYWRIGHT_AVAILABLE:
+            sc_rows = "".join(f"""<tr>
+                <td>{_d(r[0])}</td><td>{_esc(r[1])}</td>
+                <td>{_esc(r[2])}</td><td>{_esc(r[3])}</td>
+                <td class="num">{_n(r[4])}</td><td class="num">{_n(r[5])}</td>
+                <td class="num">Rs. {_n(r[6])}</td><td class="num">{_n(r[7])}</td>
+                <td class="num">{_n(r[8])}</td><td class="num">{_n(r[9])}</td>
+                <td class="num">{_n(r[10])}</td><td class="num">{_n(r[11])}</td>
+                <td>{_esc(r[12] or '—')}</td>
+            </tr>""" for r in sugarcane_rows)
+
+            f_rows = "".join(f"""<tr>
+                <td>{_d(r[0])}</td><td>{_esc(r[1])}</td>
+                <td class="num">{_n(r[2])}</td><td class="num">Rs. {_n(r[3])}</td>
+                <td class="num">Rs. {_n(r[4])}</td>
+            </tr>""" for r in fertilizer_rows)
+
+            m_rows = "".join(f"""<tr>
+                <td>{_d(r[0])}</td><td>{_esc(r[1])}</td>
+                <td class="num">{_n(r[2])}</td><td class="num">Rs. {_n(r[3])}</td>
+                <td class="num">Rs. {_n(r[4])}</td>
+            </tr>""" for r in medicine_rows)
+
+            date_range_str = ""
+            if from_date and to_date:
+                date_range_str = f" &nbsp;|&nbsp; <b>Period:</b> {from_date} to {to_date}"
+            elif from_date:
+                date_range_str = f" &nbsp;|&nbsp; <b>From:</b> {from_date}"
+            elif to_date:
+                date_range_str = f" &nbsp;|&nbsp; <b>To:</b> {to_date}"
+
+            html = f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
 @page {{ size: A4 landscape; margin: 8mm; }}
 * {{ box-sizing: border-box; margin: 0; padding: 0; }}
 body {{ font-family: "Noto Sans Devanagari", "Nirmala UI", "Mangal", sans-serif;
@@ -4053,15 +4762,18 @@ h3 {{ font-size: 11pt; padding: 5px 8px; background: #e6ebe0;
 </div>
 </div></body></html>"""
 
-        with sync_playwright() as p:
-            browser = p.chromium.launch(args=['--no-sandbox', '--disable-dev-shm-usage'])
-            page = browser.new_page()
-            page.set_content(html, wait_until='domcontentloaded')
-            page.evaluate("() => document.fonts && document.fonts.ready")
-            pdf_bytes = page.pdf(format='A4', landscape=True, print_background=True,
-                                 margin={'top': '8mm', 'bottom': '8mm',
-                                         'left': '8mm', 'right': '8mm'})
-            browser.close()
+            pdf_bytes = _render_html_to_pdf_via_playwright(
+                html, format='A4', landscape=True,
+                margin={'top': '8mm', 'bottom': '8mm', 'left': '8mm', 'right': '8mm'}
+            )
+
+        if not pdf_bytes:
+            pdf_bytes = _build_sugarcane_pdf_reportlab(
+                farmer, from_date, to_date, sugarcane_rows, fertilizer_rows, medicine_rows,
+                s_amount, s_net_wet, s_t_amt, s_h_amt, s_tc, s_net_amount,
+                f_total, m_total, total_expenses, net_amount, half_harvest, quarter_share, farmer_share,
+                print_date
+            )
 
         return send_file(BytesIO(pdf_bytes), as_attachment=True,
                         download_name=f"sugarcane_report_{sanitize_filename(farmer)}_{datetime.now().strftime('%Y%m%d')}.pdf",
@@ -4153,7 +4865,7 @@ def tractor_daily_form():
                 entries.append({
                     'sl_no': r[0],
                     's_date': r[1],
-                    'date_str': r[1].strftime('%d-%m-%Y') if r[1] else '',
+                    'date_str': r[1].strftime('%d/%m/%y') if r[1] else '',
                     'iname': r[2] or '',
                     'phone': str(r[3] or '').replace('.0', ''),
                     'start_time': r[4],
@@ -4180,7 +4892,7 @@ def tractor_daily_form():
                     edit_entry = {
                         'sl_no': row[0],
                         'date_val': row[1].isoformat() if row[1] else '',
-                        'date_str': row[1].strftime('%d-%m-%Y') if row[1] else '',
+                        'date_str': row[1].strftime('%d/%m/%y') if row[1] else '',
                         'iname': row[2] or '',
                         'phone': str(row[3] or '').replace('.0', ''),
                         'start_val': _hhmm(row[4]),
@@ -4261,7 +4973,7 @@ def update_tractor_daily(sl_no):
                            SET s_date = %s, iname = %s, start_time = %s, stop_time = %s,
                                rate = %s, advance_amount = %s, reason = %s, phone = %s
                            WHERE sl_no = %s""",
-                        (request.form.get('s_date'), request.form.get('iname', '').strip(),
+                        (_normalize_entry_date(request.form.get('s_date')), request.form.get('iname', '').strip(),
                          request.form.get('start_time'), request.form.get('stop_time'),
                          float(request.form.get('rate') or 0),
                          float(request.form.get('advance_amount') or 0),
@@ -4286,7 +4998,7 @@ def insert_tractor_daily():
         return redirect(url_for('tractor_daily_form'))
     cur = conn.cursor()
     try:
-        s_date = request.form.get('s_date')
+        s_date = _normalize_entry_date(request.form.get('s_date'))
         iname = request.form.get('iname')
         start_time = request.form.get('start_time')
         stop_time = request.form.get('stop_time')
@@ -4456,13 +5168,87 @@ body {{
 </body></html>"""
 
 
+def _build_tractor_receipt_pdf_reportlab(rows):
+    buf = BytesIO()
+    use_hi = (HINDI_FONT != 'Helvetica')
+    base_font = HINDI_FONT
+    bold_font = HINDI_BOLD_FONT
+    est_h = max(85, 24 + len(rows) * 58) * mm
+    doc = SimpleDocTemplate(
+        buf, pagesize=(80*mm, est_h),
+        topMargin=4*mm, bottomMargin=4*mm, leftMargin=3*mm, rightMargin=3*mm
+    )
+    styles = getSampleStyleSheet()
+    hdr_title = ParagraphStyle('TrRecTitle', parent=styles['Normal'], fontName=bold_font, fontSize=12, alignment=1, leading=14)
+    hdr_meta = ParagraphStyle('TrRecMeta', parent=styles['Normal'], fontName=base_font, fontSize=8, alignment=1, leading=10, textColor=colors.HexColor('#333333'))
+    lbl_st = ParagraphStyle('TrRecLbl', parent=styles['Normal'], fontName=bold_font, fontSize=9, leading=11)
+    val_st = ParagraphStyle('TrRecVal', parent=styles['Normal'], fontName=base_font, fontSize=9, leading=11)
+
+    def _d(v): return v.strftime('%d-%m-%Y') if v else ''
+    def _n(v):
+        try: return f"{float(v or 0):,.2f}"
+        except Exception: return "0.00"
+    def _esc(v):
+        s = str(v) if v is not None else ''
+        return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+    elems = [
+        Paragraph("Tractor Report", hdr_title),
+        Paragraph(datetime.now().strftime('%d/%m/%Y %I:%M %p'), hdr_meta),
+        Spacer(1, 2*mm),
+    ]
+    labels = {
+        'name': 'नाम' if use_hi else 'Name',
+        'date': 'तारीख' if use_hi else 'Date',
+        'start': 'चालू' if use_hi else 'Start',
+        'stop': 'बंद' if use_hi else 'Stop',
+        'dur': 'टोटल समय' if use_hi else 'Total Time',
+        'rate': 'रेट' if use_hi else 'Rate',
+        'amt': 'कुल' if use_hi else 'Amount',
+        'adv': 'एडवांस' if use_hi else 'Advance',
+        'reason': 'कारण' if use_hi else 'Reason',
+        'bal': 'वाकी' if use_hi else 'Balance',
+    }
+    for idx, r in enumerate(rows):
+        remaining = float(r[13] or 0)
+        original = float(r[10] or 0)
+        shown_balance = 0.0 if r[12] else (remaining if remaining > 0 else original)
+        dur_str = _fmt_tractor_duration_hi(r[6], r[4], r[5]) if use_hi else (fmt_duration(r[6]) or '-')
+        card_rows = [
+            [Paragraph(labels['name'], lbl_st), ":", Paragraph(_esc(r[2] or ''), val_st)],
+            [Paragraph(labels['date'], lbl_st), ":", Paragraph(_esc(_d(r[1])), val_st)],
+            [Paragraph(labels['start'], lbl_st), ":", Paragraph(_esc(fmt_time_12h(r[4])), val_st)],
+            [Paragraph(labels['stop'], lbl_st), ":", Paragraph(_esc(fmt_time_12h(r[5])), val_st)],
+            [Paragraph(labels['dur'], lbl_st), ":", Paragraph(_esc(dur_str), val_st)],
+            [Paragraph(labels['rate'], lbl_st), ":", Paragraph(f"Rs. {_n(r[7])}", val_st)],
+            [Paragraph(labels['amt'], lbl_st), ":", Paragraph(f"Rs. {_n(r[8])}", val_st)],
+            [Paragraph(labels['adv'], lbl_st), ":", Paragraph(f"Rs. {_n(r[9])}", val_st)],
+            [Paragraph(labels['reason'], lbl_st), ":", Paragraph(_esc(r[11] or ''), val_st)],
+            [Paragraph(f"<b>{_esc(labels['bal'])}</b>", lbl_st), ":", Paragraph(f"<b>Rs. {shown_balance:,.2f}</b>", val_st)],
+        ]
+        card_tbl = Table(card_rows, colWidths=[doc.width*0.33, doc.width*0.05, doc.width*0.62])
+        card_tbl.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 1),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 1),
+            ('TOPPADDING', (0, 0), (-1, -1), 1.5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 1.5),
+            ('LINEABOVE', (0, -1), (-1, -1), 0.7, colors.black),
+            ('LINEBELOW', (0, -1), (-1, -1), 0.7, colors.grey),
+        ]))
+        if idx == 0:
+            card_tbl.setStyle(TableStyle([('LINEABOVE', (0, 0), (-1, 0), 0.8, colors.black)]))
+        elems.append(card_tbl)
+        elems.append(Spacer(1, 2*mm))
+
+    doc.build(elems)
+    buf.seek(0)
+    return buf.getvalue()
+
+
 @app.route("/tractor_entries_pdf", methods=["POST"])
 def tractor_entries_pdf():
     try:
-        if not PLAYWRIGHT_AVAILABLE:
-            flash("Playwright not available.", "error")
-            return redirect(url_for('tractor_daily_form'))
-
         selected = request.form.getlist("selected")
         if not selected:
             flash("Please select at least one record.", "warning")
@@ -4495,26 +5281,23 @@ def tractor_entries_pdf():
             flash("No records found for the selection.", "warning")
             return redirect(url_for('tractor_daily_form'))
 
-        html = _build_tractor_receipt_html(rows, padded=False)
+        pdf_bytes = None
+        if PLAYWRIGHT_AVAILABLE:
+            html = _build_tractor_receipt_html(rows, padded=False)
+            est_height_mm = 20 + (len(rows) * 48) + 10
+            if est_height_mm < 60:
+                est_height_mm = 60
 
-        est_height_mm = 20 + (len(rows) * 48) + 10
-        if est_height_mm < 60:
-            est_height_mm = 60
-
-        with sync_playwright() as p:
-            browser = p.chromium.launch(args=['--no-sandbox', '--disable-dev-shm-usage'])
-            page = browser.new_page()
-            page.set_viewport_size({'width': 302, 'height': 1200})
-            page.set_content(html, wait_until='domcontentloaded')
-            page.evaluate("() => document.fonts && document.fonts.ready")
-
-            pdf_bytes = page.pdf(
+            pdf_bytes = _render_html_to_pdf_via_playwright(
+                html,
                 width='80mm',
                 height=f'{est_height_mm}mm',
-                print_background=True,
                 margin={'top': '3mm', 'bottom': '3mm', 'left': '2mm', 'right': '2mm'},
+                viewport={'width': 302, 'height': 1200},
             )
-            browser.close()
+
+        if not pdf_bytes:
+            pdf_bytes = _build_tractor_receipt_pdf_reportlab(rows)
 
         return send_file(
             BytesIO(pdf_bytes),
@@ -4669,15 +5452,28 @@ def _render_tractor_receipt_png(rows):
     if not rows or not PLAYWRIGHT_AVAILABLE:
         return None
     html = _build_tractor_receipt_html(rows, padded=True)
-    with sync_playwright() as p:
-        browser = p.chromium.launch(args=['--no-sandbox', '--disable-dev-shm-usage'])
-        page = browser.new_page(device_scale_factor=2)
-        page.set_viewport_size({'width': 380, 'height': 60})
-        page.set_content(html, wait_until='domcontentloaded')
-        page.evaluate("() => document.fonts && document.fonts.ready")
-        png_bytes = page.screenshot(full_page=True, type='png')
-        browser.close()
-    return png_bytes
+    try:
+        with sync_playwright() as p:
+            browser = _launch_playwright_browser(p)
+            if not browser:
+                return None
+            try:
+                page = browser.new_page(device_scale_factor=2)
+                page.set_viewport_size({'width': 380, 'height': 60})
+                page.set_content(html, wait_until='domcontentloaded')
+                try:
+                    page.evaluate("() => document.fonts && document.fonts.ready")
+                except Exception:
+                    pass
+                return page.screenshot(full_page=True, type='png')
+            finally:
+                try:
+                    browser.close()
+                except Exception:
+                    pass
+    except Exception as e:
+        logger.warning(f"Tractor receipt PNG render failed: {e}")
+        return None
 
 
 def _send_whatsapp_cloud_api_with_image(phone, message, png_bytes=None, filename="tractor_report.png"):
@@ -4769,11 +5565,277 @@ def _send_whatsapp_cloud_api_with_image(phone, message, png_bytes=None, filename
         return False, str(e)
 
 
+def _normalize_whatsapp_phone(raw_phone):
+    text = str(raw_phone or '').strip()
+    text = re.sub(r'\.0+$', '', text)
+    digits = re.sub(r'\D', '', text)
+    if digits.startswith('00'):
+        digits = digits[2:]
+    if len(digits) == 11 and digits.startswith('0'):
+        digits = '91' + digits[1:]
+    elif len(digits) == 10:
+        digits = '91' + digits
+    return digits
+
+
+def _fit_whatsapp_url_message(full_message, summary_message, header_hindi, summary_lines, footer_hindi, send_full_report, max_encoded_len=3200):
+    if len(urllib.parse.quote(full_message)) <= max_encoded_len:
+        return full_message, False
+    if len(urllib.parse.quote(summary_message)) <= max_encoded_len:
+        return summary_message, True
+    kept = []
+    total_lines = len(summary_lines)
+    for idx, line in enumerate(summary_lines):
+        remaining = total_lines - (idx + 1)
+        suffix = f"\n... (+{remaining} और प्रविष्टियाँ)" if remaining > 0 else ""
+        candidate = header_hindi + "\n".join(kept + [line]) + suffix + footer_hindi
+        if len(urllib.parse.quote(candidate)) > max_encoded_len:
+            break
+        kept.append(line)
+    if not kept:
+        compact = header_hindi + f"• {total_lines} प्रविष्टियाँ लंबित" + footer_hindi
+        return compact, True
+    remaining = total_lines - len(kept)
+    suffix = f"\n... (+{remaining} और प्रविष्टियाँ)" if remaining > 0 else ""
+    return header_hindi + "\n".join(kept) + suffix + footer_hindi, True
+
+
+def _render_whatsapp_launch_page(farmer, phone, full_message, url_message, back_url, send_full_report, was_truncated):
+    encoded_msg = urllib.parse.quote(url_message)
+    native_url = f"whatsapp://send?phone={phone}&text={encoded_msg}"
+    api_url = f"https://api.whatsapp.com/send?phone={phone}&text={encoded_msg}"
+    wa_me_url = f"https://wa.me/{phone}?text={encoded_msg}"
+
+    esc_farmer = html_escape(farmer)
+    esc_phone = html_escape(f"+{phone}" if not phone.startswith('+') else phone)
+    esc_msg = html_escape(full_message)
+    esc_native = html_escape(native_url)
+    esc_api = html_escape(api_url)
+    esc_wa_me = html_escape(wa_me_url)
+    esc_back = html_escape(back_url)
+
+    payload_json = json.dumps({
+        'nativeUrl': native_url,
+        'apiUrl': api_url,
+        'waMeUrl': wa_me_url,
+        'fullMessage': full_message,
+        'shareTitle': f"Tractor Report - {farmer}",
+        'backUrl': back_url,
+    }).replace('</', '<\\/')
+
+    mode_note = "1st-time Full Tractor Report" if send_full_report else "Pending Balance Reminder"
+    trunc_note = (
+        '<div class="wa-note">Message is long for a single URL link &mdash; WhatsApp will open with summary, or tap <b>Copy Message</b> / <b>Share</b> to send the complete details.</div>'
+        if was_truncated else ''
+    )
+
+    page_html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Send WhatsApp &mdash; {esc_farmer}</title>
+    <style>
+        * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+        body {{
+            font-family: 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #EBE3CC;
+            color: #26301E;
+            min-height: 100vh;
+            padding: 16px 14px 36px;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+        }}
+        .wa-card {{
+            width: 100%;
+            max-width: 520px;
+            background: #FBF8EE;
+            border: 1px solid #C7BC94;
+            border-radius: 14px;
+            box-shadow: 0 12px 28px rgba(38,48,30,0.16);
+            overflow: hidden;
+            margin-top: 8px;
+        }}
+        .wa-head {{
+            background: #3F6B33;
+            color: #fff;
+            padding: 16px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }}
+        .wa-head h1 {{ font-size: 17px; font-weight: 700; line-height: 1.25; }}
+        .wa-head .sub {{ font-size: 12px; opacity: 0.9; margin-top: 2px; }}
+        .wa-body {{ padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 12px; }}
+        .wa-meta {{
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 14px;
+            font-size: 13px;
+            background: #EFE8D2;
+            border: 1px solid #C7BC94;
+            border-radius: 8px;
+            padding: 10px 12px;
+        }}
+        .wa-status {{
+            font-size: 13px;
+            color: #294A20;
+            background: #dcfce7;
+            border: 1px solid #86efac;
+            border-radius: 8px;
+            padding: 9px 12px;
+        }}
+        .wa-note {{
+            font-size: 12.5px;
+            color: #7a5b00;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            border-radius: 8px;
+            padding: 9px 12px;
+        }}
+        .wa-btn {{
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 13px 16px;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 700;
+            text-decoration: none;
+            border: none;
+            cursor: pointer;
+            font-family: inherit;
+        }}
+        .wa-btn-primary {{ background: #25D366; color: #fff; box-shadow: 0 4px 12px rgba(37,211,102,0.28); }}
+        .wa-btn-primary:active {{ background: #1DA851; }}
+        .wa-btn-secondary {{ background: #fff; color: #166534; border: 1.5px solid #25D366; }}
+        .wa-btn-row {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }}
+        .wa-btn-light {{ background: #EFE8D2; color: #26301E; border: 1px solid #C7BC94; font-size: 13.5px; padding: 11px 12px; }}
+        .wa-btn-back {{ background: #eef2f7; color: #26301E; border: 1px solid #cbd5e1; font-size: 14px; padding: 11px 14px; }}
+        .wa-preview-lbl {{ font-size: 12px; font-weight: 700; color: #5B6350; text-transform: uppercase; letter-spacing: 0.4px; margin-top: 2px; }}
+        .wa-preview {{
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-size: 13px;
+            line-height: 1.45;
+            background: #fff;
+            border: 1px solid #D7CEAE;
+            border-radius: 8px;
+            padding: 11px 12px;
+            max-height: 240px;
+            overflow-y: auto;
+        }}
+        .is-hidden {{ display: none !important; }}
+    </style>
+</head>
+<body>
+    <div class="wa-card">
+        <div class="wa-head">
+            <div>
+                <h1>Send Daily Tractor Report</h1>
+                <div class="sub">{mode_note}</div>
+            </div>
+        </div>
+        <div class="wa-body">
+            <div class="wa-meta">
+                <span><b>Farmer:</b> {esc_farmer}</span>
+                <span><b>Mobile:</b> {esc_phone}</span>
+            </div>
+            <div class="wa-status" id="waStatus">Opening WhatsApp... If it does not open automatically, tap <b>Open WhatsApp App</b> below.</div>
+            {trunc_note}
+            <a href="{esc_native}" id="btnOpenNative" class="wa-btn wa-btn-primary">Open WhatsApp App</a>
+            <a href="{esc_api}" id="btnOpenWeb" class="wa-btn wa-btn-secondary" target="_blank" rel="noopener noreferrer">Open WhatsApp Web Link</a>
+            <div class="wa-btn-row">
+                <button type="button" id="btnCopyMsg" class="wa-btn wa-btn-light">Copy Message</button>
+                <button type="button" id="btnNativeShare" class="wa-btn wa-btn-light is-hidden">Share via Apps</button>
+            </div>
+            <div class="wa-preview-lbl">Message Preview</div>
+            <div class="wa-preview">{esc_msg}</div>
+            <a href="{esc_back}" class="wa-btn wa-btn-back">&larr; Back to Tractor Records</a>
+        </div>
+    </div>
+    <script>
+        (function () {{
+            var cfg = {payload_json};
+            var statusEl = document.getElementById('waStatus');
+            var btnCopy = document.getElementById('btnCopyMsg');
+            var btnShare = document.getElementById('btnNativeShare');
+            var ua = navigator.userAgent || '';
+            var isMobile = /Android|iPhone|iPad|iPod|Mobile|; wv\\)/i.test(ua) || (window.innerWidth <= 768);
+            var inIframe = false;
+            try {{ inIframe = (window.self !== window.top); }} catch (e) {{ inIframe = true; }}
+
+            if (navigator.share && btnShare) {{
+                btnShare.classList.remove('is-hidden');
+                btnShare.addEventListener('click', function () {{
+                    navigator.share({{ title: cfg.shareTitle, text: cfg.fullMessage }}).catch(function () {{}});
+                }});
+            }}
+
+            if (btnCopy) {{
+                btnCopy.addEventListener('click', function () {{
+                    var done = function () {{
+                        btnCopy.textContent = 'Copied!';
+                        setTimeout(function () {{ btnCopy.textContent = 'Copy Message'; }}, 2000);
+                    }};
+                    if (navigator.clipboard && navigator.clipboard.writeText) {{
+                        navigator.clipboard.writeText(cfg.fullMessage).then(done).catch(function () {{
+                            fallbackCopy(cfg.fullMessage, done);
+                        }});
+                    }} else {{
+                        fallbackCopy(cfg.fullMessage, done);
+                    }}
+                }});
+            }}
+
+            function fallbackCopy(txt, cb) {{
+                var ta = document.createElement('textarea');
+                ta.value = txt;
+                ta.style.position = 'fixed';
+                ta.style.left = '-9999px';
+                document.body.appendChild(ta);
+                ta.select();
+                try {{ document.execCommand('copy'); cb(); }} catch (err) {{}}
+                document.body.removeChild(ta);
+            }}
+
+            if (isMobile) {{
+                setTimeout(function () {{
+                    try {{
+                        window.location.href = cfg.nativeUrl;
+                    }} catch (e) {{}}
+                }}, 120);
+                setTimeout(function () {{
+                    if (document.visibilityState === 'visible' && statusEl) {{
+                        statusEl.innerHTML = 'Tap <b>Open WhatsApp App</b> (or <b>Open WhatsApp Web Link</b>) below to send on WhatsApp.';
+                    }}
+                }}, 1500);
+            }} else if (!inIframe) {{
+                setTimeout(function () {{
+                    try {{
+                        window.location.replace(cfg.apiUrl || cfg.waMeUrl);
+                    }} catch (e) {{}}
+                }}, 120);
+            }}
+        }})();
+    </script>
+</body>
+</html>"""
+    resp = Response(page_html, status=200, mimetype='text/html')
+    resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+    return resp
+
+
 @app.route("/send_whatsapp_tractor")
 def send_whatsapp_tractor():
     farmer = request.args.get('farmer_name', '').strip()
     selected_raw = request.args.get('selected', '').strip()
     next_endpoint = request.args.get('next', 'daily_tractor_report').strip()
+    wants_json = request.args.get('format', '').strip().lower() == 'json'
     if next_endpoint not in ('daily_tractor_report', 'tractor_daily_form'):
         next_endpoint = 'daily_tractor_report'
 
@@ -4783,6 +5845,8 @@ def send_whatsapp_tractor():
         return redirect(url_for(next_endpoint))
 
     if not farmer:
+        if wants_json:
+            return jsonify({'ok': False, 'error': 'Please select a farmer first.'}), 400
         flash("Please select a farmer first.", "error")
         return _redirect_back(with_farmer=False)
 
@@ -4795,6 +5859,8 @@ def send_whatsapp_tractor():
 
     conn = get_db_connection()
     if not conn:
+        if wants_json:
+            return jsonify({'ok': False, 'error': 'Database connection failed'}), 500
         flash("Database connection failed", "error")
         return _redirect_back(with_farmer=False)
 
@@ -4810,17 +5876,26 @@ def send_whatsapp_tractor():
         phone_row = cur.fetchone()
         
         if not phone_row or not phone_row[0]:
-            flash(f"WhatsApp number not found for {farmer}. Please ensure a phone number is entered in their tractor records.", "error")
+            msg = f"WhatsApp number not found for {farmer}. Please ensure a phone number is entered in their tractor records."
+            if wants_json:
+                return jsonify({'ok': False, 'error': msg}), 404
+            flash(msg, "error")
             return _redirect_back()
         
-        phone = str(phone_row[0]).strip()
-        phone = phone.replace("+", "").replace(" ", "").replace("-", "").replace(".0", "")
-        if len(phone) == 10:
-            phone = "91" + phone
+        phone = _normalize_whatsapp_phone(phone_row[0])
+        if len(phone) < 10:
+            msg = f"Invalid WhatsApp number for {farmer}. Please update a valid 10-digit mobile number."
+            if wants_json:
+                return jsonify({'ok': False, 'error': msg}), 400
+            flash(msg, "error")
+            return _redirect_back()
 
         unpaid_rows = _fetch_tractor_unpaid_rows_for_whatsapp(cur, farmer, selected_ids)
         if not unpaid_rows:
-            flash(f"No unpaid records found for {farmer}.", "warning")
+            msg = f"No unpaid records found for {farmer}."
+            if wants_json:
+                return jsonify({'ok': False, 'error': msg}), 404
+            flash(msg, "warning")
             return _redirect_back()
 
         total_due = sum(float(r[14] or 0) for r in unpaid_rows)
@@ -4896,17 +5971,47 @@ def send_whatsapp_tractor():
                 phone, summary_message, png_bytes=png_bytes, filename=f"tractor_report_{safe_name}.png"
             )
             if sent_ok:
+                if wants_json:
+                    return jsonify({'ok': True, 'auto_sent': True, 'message': f"WhatsApp sent to {farmer}"})
                 flash(f"✅ WhatsApp message automatically sent to {farmer} ({phone})!", "success")
                 return _redirect_back()
             if send_status != "not_configured":
                 flash(f"Auto WhatsApp send failed ({send_status}). Opening WhatsApp link instead.", "warning")
 
-        # Fallback to wa.me deep link when Cloud API credentials are not set
-        encoded_message = urllib.parse.quote(full_message)
-        whatsapp_url = f"https://wa.me/{phone}?text={encoded_message}"
-        return redirect(whatsapp_url)
+        url_message, was_truncated = _fit_whatsapp_url_message(
+            full_message, summary_message, header_hindi, summary_lines, footer_hindi, send_full_report
+        )
+        encoded_message = urllib.parse.quote(url_message)
+        native_url = f"whatsapp://send?phone={phone}&text={encoded_message}"
+        api_url = f"https://api.whatsapp.com/send?phone={phone}&text={encoded_message}"
+        wa_me_url = f"https://wa.me/{phone}?text={encoded_message}"
+        back_url = url_for(next_endpoint, farmer_name=farmer)
+
+        if wants_json:
+            return jsonify({
+                'ok': True,
+                'auto_sent': False,
+                'phone': phone,
+                'native_url': native_url,
+                'api_url': api_url,
+                'wa_me_url': wa_me_url,
+                'message': full_message,
+                'was_truncated': was_truncated,
+            })
+
+        return _render_whatsapp_launch_page(
+            farmer=farmer,
+            phone=phone,
+            full_message=full_message,
+            url_message=url_message,
+            back_url=back_url,
+            send_full_report=send_full_report,
+            was_truncated=was_truncated,
+        )
 
     except Exception as e:
+        if wants_json:
+            return jsonify({'ok': False, 'error': str(e)}), 500
         flash(f"Error: {str(e)}", "error")
         return _redirect_back()
     finally:
@@ -5555,16 +6660,447 @@ def crop_report():
                                selected_fy=selected_fy, total_due=0,
                                production_entries=[], production_total_qty=0)
 
+def _build_crop_report_pdf_reportlab(
+    farmer, crop, from_date, to_date, data,
+    total_production, total_expenses, farmer_share_kg, company_share_kg,
+    expense1, expense2, total_due, kisan_total_mila, print_date
+):
+    buf = BytesIO()
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=landscape(A4),
+        topMargin=8*mm,
+        bottomMargin=8*mm,
+        leftMargin=8*mm,
+        rightMargin=8*mm,
+    )
+    styles = getSampleStyleSheet()
+    use_hi = (HINDI_FONT != 'Helvetica')
+    base_font = HINDI_FONT
+    bold_font = HINDI_BOLD_FONT
+
+    def _d(v):
+        return v.strftime('%d/%m/%y') if v else ''
+
+    def _t(v):
+        return fmt_time_12h(v)
+
+    def _dur(start, stop):
+        try:
+            if not start or not stop:
+                return "0h 0m"
+            s = datetime.combine(datetime.today(), start)
+            e = datetime.combine(datetime.today(), stop)
+            if e < s:
+                e = e + timedelta(days=1)
+            diff = e - s
+            total_minutes = int(diff.total_seconds() // 60)
+            return f"{total_minutes // 60}.{total_minutes % 60:02d}h"
+        except Exception:
+            return "0h 0m"
+
+    def _n(v):
+        try:
+            return f"{float(v or 0):,.2f}"
+        except Exception:
+            return "0.00"
+
+    def _esc(v):
+        s = str(v) if v is not None else ''
+        return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+    title_style = ParagraphStyle(
+        'CropPdfTitle', parent=styles['Normal'], fontName=bold_font,
+        fontSize=15, leading=18, textColor=colors.HexColor('#1f2d24')
+    )
+    sub_style = ParagraphStyle(
+        'CropPdfSub', parent=styles['Normal'], fontName=base_font,
+        fontSize=8.5, leading=11, textColor=colors.HexColor('#555555')
+    )
+    meta_l_style = ParagraphStyle(
+        'CropPdfMetaL', parent=styles['Normal'], fontName=base_font,
+        fontSize=10.5, leading=13, textColor=colors.HexColor('#1f2d24')
+    )
+    meta_r_style = ParagraphStyle(
+        'CropPdfMetaR', parent=styles['Normal'], fontName=base_font,
+        fontSize=10.5, leading=13, alignment=2, textColor=colors.HexColor('#1f2d24')
+    )
+    sec_style = ParagraphStyle(
+        'CropPdfSec', parent=styles['Normal'], fontName=bold_font,
+        fontSize=9, leading=11, textColor=colors.HexColor('#4a7c4e'),
+        spaceBefore=4, spaceAfter=2
+    )
+    cell_l = ParagraphStyle(
+        'CropPdfCellL', parent=styles['Normal'], fontName=base_font,
+        fontSize=7.5, leading=9.2, textColor=colors.HexColor('#1f2d24')
+    )
+    cell_b = ParagraphStyle(
+        'CropPdfCellB', parent=styles['Normal'], fontName=bold_font,
+        fontSize=7.5, leading=9.2, textColor=colors.HexColor('#1f2d24')
+    )
+    note_style = ParagraphStyle(
+        'CropPdfNote', parent=styles['Normal'], fontName=base_font,
+        fontSize=8, leading=10, textColor=colors.HexColor('#1f2d24'), spaceBefore=3
+    )
+
+    accent = colors.HexColor('#4a7c4e')
+    hdr_bg = colors.HexColor('#e6ebe0')
+    tot_bg = colors.HexColor('#f0f4ee')
+    hl_bg = colors.HexColor('#fff0b8')
+    hl_bd = colors.HexColor('#B9860F')
+    bd_med = colors.HexColor('#b8c8b0')
+    bd_light = colors.HexColor('#d9e2d3')
+
+    elements = []
+    header_tbl = Table(
+        [[
+            Paragraph("Crop Production Report", title_style),
+            Paragraph("View crop production details, expenses, and financial calculations", sub_style),
+        ]],
+        colWidths=[doc.width * 0.42, doc.width * 0.58]
+    )
+    header_tbl.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'BOTTOM'),
+        ('LINEBELOW', (0, 0), (-1, -1), 1.6, accent),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+        ('TOPPADDING', (0, 0), (-1, -1), 0),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+    ]))
+    elements.append(header_tbl)
+    elements.append(Spacer(1, 2.5*mm))
+
+    period_txt = ""
+    if from_date and to_date:
+        period_txt = f" &nbsp;|&nbsp; <b>Period:</b> {_esc(from_date)} to {_esc(to_date)}"
+    elif from_date:
+        period_txt = f" &nbsp;|&nbsp; <b>From:</b> {_esc(from_date)}"
+    elif to_date:
+        period_txt = f" &nbsp;|&nbsp; <b>Up to:</b> {_esc(to_date)}"
+
+    meta_tbl = Table(
+        [[
+            Paragraph(f"<b>Farmer:</b> {_esc(farmer)} &nbsp;|&nbsp; <b>Crop:</b> {_esc(crop)}{period_txt}", meta_l_style),
+            Paragraph(f"<b>Date:</b> {_esc(print_date)}", meta_r_style),
+        ]],
+        colWidths=[doc.width * 0.68, doc.width * 0.32]
+    )
+    meta_tbl.setStyle(TableStyle([
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+        ('TOPPADDING', (0, 0), (-1, -1), 0),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+    ]))
+    elements.append(meta_tbl)
+
+    def _make_grid_style(num_cols, has_total=True):
+        st = [
+            ('FONTNAME', (0, 0), (-1, 0), bold_font),
+            ('FONTNAME', (0, 1), (-1, -1), base_font),
+            ('FONTSIZE', (0, 0), (-1, -1), 7.5),
+            ('BACKGROUND', (0, 0), (-1, 0), hdr_bg),
+            ('GRID', (0, 0), (-1, -1), 0.4, bd_light),
+            ('BOX', (0, 0), (-1, 0), 0.5, bd_med),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 3),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 3),
+            ('TOPPADDING', (0, 0), (-1, -1), 2.5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 2.5),
+        ]
+        for c in num_cols:
+            st.append(('ALIGN', (c, 0), (c, -1), 'RIGHT'))
+        if has_total:
+            st.extend([
+                ('BACKGROUND', (0, -1), (-1, -1), tot_bg),
+                ('FONTNAME', (0, -1), (-1, -1), bold_font),
+                ('LINEABOVE', (0, -1), (-1, -1), 1.0, accent),
+                ('SPAN', (0, -1), (-2, -1)),
+            ])
+        return TableStyle(st)
+
+    left_col_w = 138*mm
+    right_col_w = 139*mm
+
+    def _build_left_flowables(avail_w):
+        items = []
+        # TRACTOR
+        items.append(Paragraph("TRACTOR", sec_style))
+        tr_rows = data['tractor_transactions']
+        tr_tbl_data = [["Date", "Start", "Stop", "Time", "Rate", "Amount", "Purpose"]]
+        for r in tr_rows:
+            tr_tbl_data.append([
+                _d(r[0]), _t(r[1]), _t(r[2]), _dur(r[1], r[2]),
+                f"Rs.{_n(r[3])}", f"Rs.{_n(r[4])}",
+                Paragraph(_esc(r[5] or ''), cell_l)
+            ])
+        if not tr_rows:
+            tr_tbl_data.append(["No records", "", "", "", "", "", ""])
+        tr_tbl_data.append(["Total", "", "", "", "", "", f"Rs.{_n(data['t_total'])}"])
+        tr_widths = [avail_w * 0.125, avail_w * 0.115, avail_w * 0.115, avail_w * 0.105, avail_w * 0.145, avail_w * 0.155, avail_w * 0.24]
+        tr_tbl = Table(tr_tbl_data, colWidths=tr_widths, repeatRows=1)
+        tr_st = _make_grid_style([4, 5], has_total=True)
+        tr_st.add('ALIGN', (6, -1), (6, -1), 'RIGHT')
+        if not tr_rows:
+            tr_st.add('SPAN', (0, 1), (-1, 1))
+            tr_st.add('ALIGN', (0, 1), (-1, 1), 'CENTER')
+        tr_tbl.setStyle(tr_st)
+        items.append(tr_tbl)
+
+        # THRESHER
+        items.append(Paragraph("THRESHER", sec_style))
+        th_rows = data['threshar_transactions']
+        th_tbl_data = [["Date", "Start", "Stop", "Time", "Rate", "Amount", "Purpose"]]
+        for r in th_rows:
+            th_tbl_data.append([
+                _d(r[0]), _t(r[1]), _t(r[2]), _dur(r[1], r[2]),
+                f"Rs.{_n(r[3])}", f"Rs.{_n(r[4])}",
+                Paragraph(_esc(r[5] or ''), cell_l)
+            ])
+        if not th_rows:
+            th_tbl_data.append(["No records", "", "", "", "", "", ""])
+        th_tbl_data.append(["Total", "", "", "", "", "", f"Rs.{_n(data['th_total'])}"])
+        th_tbl = Table(th_tbl_data, colWidths=tr_widths, repeatRows=1)
+        th_st = _make_grid_style([4, 5], has_total=True)
+        th_st.add('ALIGN', (6, -1), (6, -1), 'RIGHT')
+        if not th_rows:
+            th_st.add('SPAN', (0, 1), (-1, 1))
+            th_st.add('ALIGN', (0, 1), (-1, 1), 'CENTER')
+        th_tbl.setStyle(th_st)
+        items.append(th_tbl)
+
+        # MEDICINE TRANSACTIONS
+        items.append(Paragraph("MEDICINE TRANSACTIONS", sec_style))
+        med_rows = data['medicine_transactions']
+        m_tbl_data = [["Date", "Medicine", "Qty", "Price", "Amount"]]
+        for r in med_rows:
+            m_tbl_data.append([
+                _d(r[0]), Paragraph(_esc(r[1] or ''), cell_l),
+                _n(r[2]), f"Rs. {_n(r[3])}", f"Rs. {_n(r[4])}"
+            ])
+        if not med_rows:
+            m_tbl_data.append(["No records", "", "", "", ""])
+        m_tbl_data.append(["Total", "", "", "", f"Rs. {_n(data['m_total'])}"])
+        item_widths = [avail_w * 0.14, avail_w * 0.36, avail_w * 0.13, avail_w * 0.17, avail_w * 0.20]
+        m_tbl = Table(m_tbl_data, colWidths=item_widths, repeatRows=1)
+        m_st = _make_grid_style([2, 3, 4], has_total=True)
+        if not med_rows:
+            m_st.add('SPAN', (0, 1), (-1, 1))
+            m_st.add('ALIGN', (0, 1), (-1, 1), 'CENTER')
+        m_tbl.setStyle(m_st)
+        items.append(m_tbl)
+
+        # FERTILIZER TRANSACTIONS
+        items.append(Paragraph("FERTILIZER TRANSACTIONS", sec_style))
+        fert_rows = data['fertilizer_transactions']
+        f_tbl_data = [["Date", "Product", "Qty", "Price", "Amount"]]
+        for r in fert_rows:
+            f_tbl_data.append([
+                _d(r[0]), Paragraph(_esc(r[1] or ''), cell_l),
+                _n(r[2]), f"Rs. {_n(r[3])}", f"Rs. {_n(r[4])}"
+            ])
+        if not fert_rows:
+            f_tbl_data.append(["No records", "", "", "", ""])
+        f_tbl_data.append(["Total", "", "", "", f"Rs. {_n(data['f_total'])}"])
+        f_tbl = Table(f_tbl_data, colWidths=item_widths, repeatRows=1)
+        f_st = _make_grid_style([2, 3, 4], has_total=True)
+        if not fert_rows:
+            f_st.add('SPAN', (0, 1), (-1, 1))
+            f_st.add('ALIGN', (0, 1), (-1, 1), 'CENTER')
+        f_tbl.setStyle(f_st)
+        items.append(f_tbl)
+        return items
+
+    def _build_right_flowables(avail_w):
+        items = []
+        # CROP CALCULATION
+        items.append(Paragraph("CROP CALCULATION", sec_style))
+        lbls = {
+            'seed': 'बीज' if use_hi else 'Seed',
+            'prod': 'उत्पादन' if use_hi else 'Production',
+            'seed_ret': 'बीज वापस' if use_hi else 'Seed Return',
+            'koota': 'कूटा' if use_hi else 'Koota',
+            'tot_prod': 'कुल उत्पादन' if use_hi else 'Total Production',
+            'tractor': 'ट्रैक्टर' if use_hi else 'Tractor',
+            'fert': 'खाद' if use_hi else 'Fertilizer',
+            'med': 'दवाई' if use_hi else 'Medicine',
+            'weed': 'कचरा मार' if use_hi else 'Weedicide',
+            'thresh': 'थ्रेशर' if use_hi else 'Thresher',
+            'tot_exp': 'कुल खर्च' if use_hi else 'Total Expenses',
+            'f_share': 'किसान भाग (1/3)' if use_hi else 'Farmer Share (1/3)',
+            'c_share': 'कंपनी भाग (2/3)' if use_hi else 'Company Share (2/3)',
+            'exp1': 'खर्च 1 (ट्रैक्टर+कचरा मार)' if use_hi else 'Expense 1 (Tractor + Weedicide)',
+            'exp2': 'खर्च 2 (खाद/3+थ्रेशर/3+दवाई/3)' if use_hi else 'Expense 2 (Fert/3 + Thresher/3 + Med/3)',
+            'due': 'किसान से कुल लेना बाकी' if use_hi else 'Total Due from Farmer',
+            'mila': 'किसान को कुल मिला (किसान पार्ट+कूता)' if use_hi else 'Farmer Total Received (Share + Koota)',
+        }
+        cc_data = [
+            ["ITEM", "QTY (KG)", "ITEM", "AMOUNT"],
+            [lbls['seed'], _n(data['s_total']), lbls['tractor'], f"Rs. {_n(data['t_total'])}"],
+            [lbls['prod'], _n(data['cp_total']), lbls['fert'], f"Rs. {_n(data['f_total'])}"],
+            [lbls['seed_ret'], _n(data['s_total_return']), lbls['med'], f"Rs. {_n(data['m_total'])}"],
+            [lbls['koota'], _n(data['k_total']), lbls['weed'], f"Rs. {_n(data['w_total'])}"],
+            [Paragraph(f"<b>{_esc(lbls['tot_prod'])}</b>", cell_b), _n(total_production), lbls['thresh'], f"Rs. {_n(data['th_total'])}"],
+            [lbls['tot_exp'], "", "", f"Rs. {_n(total_expenses)}"],
+        ]
+        cc_tbl = Table(cc_data, colWidths=[avail_w*0.28, avail_w*0.22, avail_w*0.24, avail_w*0.26])
+        cc_tbl.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (-1, 0), bold_font),
+            ('FONTNAME', (0, 1), (-1, -1), base_font),
+            ('FONTSIZE', (0, 0), (-1, -1), 8),
+            ('BACKGROUND', (0, 0), (-1, 0), hdr_bg),
+            ('BOX', (0, 0), (-1, 0), 0.5, bd_med),
+            ('LINEBELOW', (0, 1), (-1, -2), 0.4, colors.HexColor('#e0e0e0')),
+            ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
+            ('ALIGN', (3, 0), (3, -1), 'RIGHT'),
+            ('FONTNAME', (1, 5), (1, 5), bold_font),
+            ('BACKGROUND', (0, -1), (-1, -1), tot_bg),
+            ('FONTNAME', (0, -1), (-1, -1), bold_font),
+            ('LINEABOVE', (0, -1), (-1, -1), 1.0, accent),
+            ('SPAN', (0, -1), (2, -1)),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 4),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+            ('TOPPADDING', (0, 0), (-1, -1), 3),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+        ]))
+        items.append(cc_tbl)
+
+        # FINAL CALCULATIONS
+        items.append(Paragraph("FINAL CALCULATIONS", sec_style))
+        fc_data = [
+            ["ITEM", "VALUE"],
+            [lbls['f_share'], f"{_n(farmer_share_kg)} kg"],
+            [lbls['c_share'], f"{_n(company_share_kg)} kg"],
+            [lbls['exp1'], f"Rs. {_n(expense1)}"],
+            [lbls['exp2'], f"Rs. {_n(expense2)}"],
+            [lbls['due'], f"Rs. {_n(total_due)}"],
+            [lbls['mila'], f"{_n(kisan_total_mila)} kg"],
+        ]
+        fc_tbl = Table(fc_data, colWidths=[avail_w*0.62, avail_w*0.38])
+        fc_tbl.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (-1, 0), bold_font),
+            ('FONTNAME', (0, 1), (-1, -1), base_font),
+            ('FONTSIZE', (0, 0), (-1, -1), 8),
+            ('BACKGROUND', (0, 0), (-1, 0), hdr_bg),
+            ('BOX', (0, 0), (-1, 0), 0.5, bd_med),
+            ('BACKGROUND', (0, 1), (-1, 1), hl_bg),
+            ('FONTNAME', (0, 1), (-1, 1), bold_font),
+            ('LINEABOVE', (0, 1), (-1, 1), 0.8, hl_bd),
+            ('LINEBELOW', (0, 1), (-1, 1), 0.8, hl_bd),
+            ('LINEBELOW', (0, 2), (-1, 4), 0.4, colors.HexColor('#e0e0e0')),
+            ('BACKGROUND', (0, 5), (-1, 6), tot_bg),
+            ('FONTNAME', (0, 5), (-1, 6), bold_font),
+            ('LINEABOVE', (0, 5), (-1, 5), 1.0, accent),
+            ('LINEABOVE', (0, 6), (-1, 6), 0.8, accent),
+            ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 4),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+            ('TOPPADDING', (0, 0), (-1, -1), 3),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+        ]))
+        items.append(fc_tbl)
+
+        # PRODUCTION ENTRIES GRID
+        items.append(Paragraph("PRODUCTION ENTRIES (Slip No. - Quantity)", sec_style))
+        prod_vals = data['production_values']
+        if prod_vals:
+            avail_mm = avail_w / mm
+            qty_chars = max(len(f"{float(v or 0):,.2f}") for v in prod_vals)
+            slip_chars = len(str(len(prod_vals)))
+            pair_mm = (slip_chars * 1.6 + 2.0) + (qty_chars * 1.6 + 2.0)
+            ppr = max(3, min(10, int(avail_mm // pair_mm)))
+            ppr = min(ppr, len(prod_vals))
+            pairs = [(i, v) for i, v in enumerate(prod_vals, 1)]
+            while len(pairs) % ppr != 0:
+                pairs.append((None, None))
+            p_head = []
+            for _ in range(ppr):
+                p_head.extend(["#", "Qty"])
+            p_rows = [p_head]
+            for idx in range(0, len(pairs), ppr):
+                row_cells = []
+                for slip, qty in pairs[idx:idx + ppr]:
+                    if slip is None:
+                        row_cells.extend(["", ""])
+                    else:
+                        row_cells.extend([str(slip), f"{float(qty or 0):,.2f}"])
+                p_rows.append(row_cells)
+            slip_w = (avail_w / ppr) * 0.36
+            qty_w = (avail_w / ppr) * 0.64
+            p_col_w = []
+            for _ in range(ppr):
+                p_col_w.extend([slip_w, qty_w])
+            p_tbl = Table(p_rows, colWidths=p_col_w, repeatRows=1)
+            p_st = [
+                ('FONTNAME', (0, 0), (-1, 0), bold_font),
+                ('FONTNAME', (0, 1), (-1, -1), base_font),
+                ('FONTSIZE', (0, 0), (-1, -1), 7),
+                ('BACKGROUND', (0, 0), (-1, 0), hdr_bg),
+                ('GRID', (0, 0), (-1, -1), 0.35, bd_light),
+                ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+                ('LEFTPADDING', (0, 0), (-1, -1), 1.5),
+                ('RIGHTPADDING', (0, 0), (-1, -1), 1.5),
+                ('TOPPADDING', (0, 0), (-1, -1), 2),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+            ]
+            for c_idx in range(0, ppr * 2, 2):
+                p_st.append(('LINEBEFORE', (c_idx, 0), (c_idx, -1), 0.9, accent))
+                p_st.append(('ALIGN', (c_idx + 1, 1), (c_idx + 1, -1), 'RIGHT'))
+            p_tbl.setStyle(TableStyle(p_st))
+            items.append(p_tbl)
+        else:
+            items.append(Paragraph("No production entries", note_style))
+
+        prod_sum = sum(prod_vals)
+        items.append(Paragraph(
+            f"<b>Total Entries:</b> {len(prod_vals)} &nbsp;|&nbsp; <b>Total Quantity:</b> {_n(prod_sum)} kg",
+            note_style
+        ))
+        return items
+
+    measure_tbl = Table(
+        [[_build_left_flowables(left_col_w), "", _build_right_flowables(right_col_w)]],
+        colWidths=[left_col_w, 4*mm, right_col_w]
+    )
+    measure_tbl.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+        ('TOPPADDING', (0, 0), (-1, -1), 0),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+    ]))
+    _, needed_h = measure_tbl.wrap(doc.width, doc.height)
+    if needed_h <= (doc.height - 28*mm):
+        two_col = Table(
+            [[_build_left_flowables(left_col_w), "", _build_right_flowables(right_col_w)]],
+            colWidths=[left_col_w, 4*mm, right_col_w]
+        )
+        two_col.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 0),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+            ('TOPPADDING', (0, 0), (-1, -1), 0),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+        ]))
+        elements.append(two_col)
+    else:
+        elements.extend(_build_right_flowables(doc.width))
+        elements.append(Spacer(1, 3*mm))
+        elements.extend(_build_left_flowables(doc.width))
+
+    doc.build(elements)
+    buf.seek(0)
+    return buf.getvalue()
+
+
 @app.route("/download-crop-pdf")
 def download_crop_pdf():
     open_inline = request.args.get('inline', '').strip() == '1'
     skip_save = request.args.get('no_save', '').strip() == '1' or is_demo_user()
     fallback_endpoint = 'farmer_dues' if request.args.get('no_save', '').strip() == '1' else 'crop_report'
     try:
-        if not PLAYWRIGHT_AVAILABLE:
-            flash("Playwright not available.", "error")
-            return redirect(url_for(fallback_endpoint))
-
         farmer = request.args.get('farmer', '')
         crop = request.args.get('crop', '')
 
@@ -5643,213 +7179,231 @@ def download_crop_pdf():
             s = str(v) if v is not None else ''
             return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
 
-        tractor_rows_html = "".join(f"""<tr>
-            <td>{_d(r[0])}</td><td>{_t(r[1])}</td><td>{_t(r[2])}</td>
-            <td>{_calc_duration(r[1], r[2])}</td>
-            <td class="num">Rs.{_n(r[3])}</td>
-            <td class="num">Rs.{_n(r[4])}</td>
-            <td>{_esc(r[5])}</td>
-        </tr>""" for r in tractor_transactions)
-
-        threshar_rows_html = "".join(f"""<tr>
-            <td>{_d(r[0])}</td><td>{_t(r[1])}</td><td>{_t(r[2])}</td>
-            <td>{_calc_duration(r[1], r[2])}</td>
-            <td class="num">Rs.{_n(r[3])}</td>
-            <td class="num">Rs.{_n(r[4])}</td>
-            <td>{_esc(r[5])}</td>
-        </tr>""" for r in threshar_transactions)
-
-        m_rows_html = "".join(f"""<tr>
-            <td>{_d(r[0])}</td><td>{_esc(r[1])}</td>
-            <td class="num">{_n(r[2])}</td><td class="num">Rs. {_n(r[3])}</td>
-            <td class="num">Rs. {_n(r[4])}</td>
-        </tr>""" for r in medicine_transactions)
-
-        # Production entries: multi-column grid (slip no / qty pairs)
-        production_grid_html = build_production_grid_html(production_values)
-        production_total_qty = sum(production_values)
-
-        crop_calc_rows = f"""
-        <tr><td>बीज</td><td class="num">{_n(s_total)}</td><td>ट्रैक्टर</td><td class="num">Rs. {_n(t_total)}</td></tr>
-        <tr><td>उत्पादन</td><td class="num">{_n(cp_total)}</td><td>खाद</td><td class="num">Rs. {_n(f_total)}</td></tr>
-        <tr><td>बीज वापस</td><td class="num">{_n(s_total_return)}</td><td>दवाई</td><td class="num">Rs. {_n(m_total)}</td></tr>
-        <tr><td>कूटा</td><td class="num">{_n(k_total)}</td><td>कचरा मार</td><td class="num">Rs. {_n(w_total)}</td></tr>
-        <tr><td><b>कुल उत्पादन</b></td><td class="num"><b>{_n(total_production)}</b></td><td>थ्रेशर</td><td class="num">Rs. {_n(th_total)}</td></tr>
-        <tr class="total"><td colspan="3">कुल खर्च</td><td class="num">Rs. {_n(total_expenses)}</td></tr>
-        """
-
-        final_calc_rows = f"""
-        <tr class="hl"><td>किसान भाग (1/3)</td><td class="num">{_n(farmer_share_kg)} kg</td></tr>
-        <tr><td>कंपनी भाग (2/3)</td><td class="num">{_n(company_share_kg)} kg</td></tr>
-        <tr><td>खर्च 1 (ट्रैक्टर+कचरा मार)</td><td class="num">Rs. {_n(expense1)}</td></tr>
-        <tr><td>खर्च 2 (खाद/3+थ्रेशर/3+दवाई/3)</td><td class="num">Rs. {_n(expense2)}</td></tr>
-        <tr class="total"><td>किसान से कुल लेना बाकी</td><td class="num">Rs. {_n(total_due)}</td></tr>
-        <tr class="total"><td>किसान को कुल मिला (किसान पार्ट+कूता)</td><td class="num">{_n(kisan_total_mila)} kg</td></tr>
-        """
-
         print_date = datetime.now().strftime('%d/%m/%Y %H:%M')
-        period_str = ""
-        if from_date and to_date:
-            period_str = f" | <b>Period:</b> {from_date} to {to_date}"
-        elif from_date:
-            period_str = f" | <b>From:</b> {from_date}"
-        elif to_date:
-            period_str = f" | <b>Up to:</b> {to_date}"
 
-        html = f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
-        @page {{ size: A4 landscape; margin: 5mm 10mm 10mm 10mm; }}
-        * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-        body {{ font-family: "Noto Sans Devanagari", "Nirmala UI", "Mangal", sans-serif;
-                font-size: 9pt; color: #1f2d24; }}
-        
-        .header {{ display: flex; align-items: center; gap: 8px; border-bottom: 2px solid #4a7c4e; padding-bottom: 5px; margin-bottom: 4px; }}
-        .icon {{ width: 36px; height: 36px; background: #4a7c4e; border-radius: 4px; display: flex; align-items: center; justify-content: center; }}
-        .icon svg {{ width: 22px; height: 22px; fill: white; }}
-        .title-box h1 {{ font-size: 18pt; font-weight: 700; color: #1f2d24; margin: 0; }}
-        .title-box p {{ font-size: 9pt; color: #666; margin: 0; }}
-        
-        .meta-info {{ display: flex; justify-content: space-between; font-size: 13pt; margin-bottom: 6px; }}
-        
-        .cols {{ display: flex; gap: 10px; }}
-        .left-col {{ flex: 1; }}
-        .right-col {{ flex: 1; }}
-        
-        h3 {{ font-size: 11pt; padding: 3px 0; border-bottom: 1px solid #4a7c4e; margin-top: 4px; margin-bottom: 3px; color: #4a7c4e; text-transform: uppercase; }}
-        
-        table {{ width: 100%; border-collapse: collapse; font-size: 9pt; margin-bottom: 2px; }}
-        thead th {{ background: #e6ebe0; padding: 5px 4px; text-align: left; font-weight: 700; border: 1px solid #b8c8b0; font-size: 9pt; }}
-        tbody td {{ padding: 5px 4px; border: 1px solid #d9e2d3; font-size: 9pt; }}
-        td.num, th.num {{ text-align: right; }}
-        tr.total td {{ font-weight: 700; background: #f0f4ee; border-top: 1.5px solid #4a7c4e; }}
-        
-        .crop-calc-table {{ margin-bottom: 0; }}
-        .crop-calc-table + h3 {{ margin-top: 2px; }}
-        .final-calc-table {{ margin-bottom: 0; }}
-        .final-calc-table + h3 {{ margin-top: 2px; }}
-        .crop-calc-table td {{ border: none; border-bottom: 1px solid #e0e0e0; font-size: 9pt; padding: 5px 4px; }}
-        .crop-calc-table tr.total td {{ border-top: 1.5px solid #4a7c4e; border-bottom: none; }}
-        
-        .final-calc-table td {{ border: none; border-bottom: 1px solid #e0e0e0; font-size: 9pt; padding: 5px 4px; }}
-        .final-calc-table tr.hl td {{ background: #fff0b8; font-weight: 700; font-size: 10pt; border-top: 1px solid #B9860F; border-bottom: 1px solid #B9860F; }}
-        .final-calc-table tr.total td {{ border-top: 1.5px solid #4a7c4e; border-bottom: none; font-size: 10pt; }}
-        
-        .prod-grid {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
-        .prod-grid th, .prod-grid td {{ padding: 3px 1px; white-space: nowrap; overflow: hidden; text-align: center; }}
-        .prod-grid th {{ background: #e6ebe0; border: 1px solid #b8c8b0; font-size: 8.5pt; }}
-        .prod-grid td {{ border: 1px solid #d9e2d3; font-size: 8.5pt; }}
-        .prod-grid th.slip, .prod-grid td.slip {{ border-left: 1.5px solid #4a7c4e; }}
-        </style></head><body>
-        
-        <div class="header">
-            <div class="icon">
-                <svg viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
-            </div>
-            <div class="title-box">
-                <h1>Crop Production Report</h1>
-                <p>View crop production details, expenses, and financial calculations</p>
-            </div>
-        </div>
-        
-        <div class="meta-info">
-            <span><b>Farmer:</b> {farmer} | <b>Crop:</b> {crop}{period_str}</span>
-            <span><b>Date:</b> {print_date}</span>
-        </div>
-        
-        <div class="cols">
-            <div class="left-col">
-                <h3>TRACTOR</h3>
-                <table>
-                    <thead><tr>
-                        <th>Date</th><th>Start</th><th>Stop</th>
-                        <th>Time</th><th class="num">Rate</th><th class="num">Amount</th><th>Purpose</th>
-                    </tr></thead>
-                    <tbody>
-                        {tractor_rows_html or '<tr><td colspan="7" style="text-align:center;">No records</td></tr>'}
-                        <tr class="total"><td colspan="6"><b>Total</b></td><td class="num"><b>Rs.{_n(t_total)}</b></td></tr>
-                    </tbody>
-                </table>
-                
-                <h3>THRESHER</h3>
-                <table>
-                    <thead><tr>
-                        <th>Date</th><th>Start</th><th>Stop</th>
-                        <th>Time</th><th class="num">Rate</th><th class="num">Amount</th><th>Purpose</th>
-                    </tr></thead>
-                    <tbody>
-                        {threshar_rows_html or '<tr><td colspan="7" style="text-align:center;">No records</td></tr>'}
-                        <tr class="total"><td colspan="6"><b>Total</b></td><td class="num"><b>Rs.{_n(th_total)}</b></td></tr>
-                    </tbody>
-                </table>
+        pdf_bytes = None
+        if PLAYWRIGHT_AVAILABLE:
+            tractor_rows_html = "".join(f"""<tr>
+                <td>{_d(r[0])}</td><td>{_t(r[1])}</td><td>{_t(r[2])}</td>
+                <td>{_calc_duration(r[1], r[2])}</td>
+                <td class="num">Rs.{_n(r[3])}</td>
+                <td class="num">Rs.{_n(r[4])}</td>
+                <td>{_esc(r[5])}</td>
+            </tr>""" for r in tractor_transactions)
 
-                <h3>MEDICINE TRANSACTIONS</h3>
-                <table>
-                    <thead><tr><th>Date</th><th>Medicine</th>
-                        <th class="num">Qty</th><th class="num">Price</th><th class="num">Amount</th>
-                    </tr></thead>
-                    <tbody>
-                        {m_rows_html or '<tr><td colspan="5" style="text-align:center;">No records</td></tr>'}
-                        <tr class="total"><td colspan="4"><b>Total</b></td>
-                            <td class="num"><b>Rs. {_n(m_total)}</b></td></tr>
-                    </tbody>
-                </table>
+            threshar_rows_html = "".join(f"""<tr>
+                <td>{_d(r[0])}</td><td>{_t(r[1])}</td><td>{_t(r[2])}</td>
+                <td>{_calc_duration(r[1], r[2])}</td>
+                <td class="num">Rs.{_n(r[3])}</td>
+                <td class="num">Rs.{_n(r[4])}</td>
+                <td>{_esc(r[5])}</td>
+            </tr>""" for r in threshar_transactions)
 
-                <h3>FERTILIZER TRANSACTIONS</h3>
-                <table>
-                    <thead><tr><th>Date</th><th>Product</th>
-                        <th class="num">Qty</th><th class="num">Price</th><th class="num">Amount</th>
-                    </tr></thead>
-                    <tbody>
-                        {fertilizer_transactions and "".join(f"<tr><td>{_d(r[0])}</td><td>{_esc(r[1])}</td><td class='num'>{_n(r[2])}</td><td class='num'>Rs. {_n(r[3])}</td><td class='num'>Rs. {_n(r[4])}</td></tr>" for r in fertilizer_transactions) or '<tr><td colspan="5" style="text-align:center;">No records</td></tr>'}
-                        <tr class="total"><td colspan="4"><b>Total</b></td>
-                            <td class="num"><b>Rs. {_n(f_total)}</b></td></tr>
-                    </tbody>
-                </table>
+            m_rows_html = "".join(f"""<tr>
+                <td>{_d(r[0])}</td><td>{_esc(r[1])}</td>
+                <td class="num">{_n(r[2])}</td><td class="num">Rs. {_n(r[3])}</td>
+                <td class="num">Rs. {_n(r[4])}</td>
+            </tr>""" for r in medicine_transactions)
+
+            # Production entries: multi-column grid (slip no / qty pairs)
+            production_grid_html = build_production_grid_html(production_values)
+            production_total_qty = sum(production_values)
+
+            crop_calc_rows = f"""
+            <tr><td>बीज</td><td class="num">{_n(s_total)}</td><td>ट्रैक्टर</td><td class="num">Rs. {_n(t_total)}</td></tr>
+            <tr><td>उत्पादन</td><td class="num">{_n(cp_total)}</td><td>खाद</td><td class="num">Rs. {_n(f_total)}</td></tr>
+            <tr><td>बीज वापस</td><td class="num">{_n(s_total_return)}</td><td>दवाई</td><td class="num">Rs. {_n(m_total)}</td></tr>
+            <tr><td>कूटा</td><td class="num">{_n(k_total)}</td><td>कचरा मार</td><td class="num">Rs. {_n(w_total)}</td></tr>
+            <tr><td><b>कुल उत्पादन</b></td><td class="num"><b>{_n(total_production)}</b></td><td>थ्रेशर</td><td class="num">Rs. {_n(th_total)}</td></tr>
+            <tr class="total"><td colspan="3">कुल खर्च</td><td class="num">Rs. {_n(total_expenses)}</td></tr>
+            """
+
+            final_calc_rows = f"""
+            <tr class="hl"><td>किसान भाग (1/3)</td><td class="num">{_n(farmer_share_kg)} kg</td></tr>
+            <tr><td>कंपनी भाग (2/3)</td><td class="num">{_n(company_share_kg)} kg</td></tr>
+            <tr><td>खर्च 1 (ट्रैक्टर+कचरा मार)</td><td class="num">Rs. {_n(expense1)}</td></tr>
+            <tr><td>खर्च 2 (खाद/3+थ्रेशर/3+दवाई/3)</td><td class="num">Rs. {_n(expense2)}</td></tr>
+            <tr class="total"><td>किसान से कुल लेना बाकी</td><td class="num">Rs. {_n(total_due)}</td></tr>
+            <tr class="total"><td>किसान को कुल मिला (किसान पार्ट+कूता)</td><td class="num">{_n(kisan_total_mila)} kg</td></tr>
+            """
+
+            period_str = ""
+            if from_date and to_date:
+                period_str = f" | <b>Period:</b> {from_date} to {to_date}"
+            elif from_date:
+                period_str = f" | <b>From:</b> {from_date}"
+            elif to_date:
+                period_str = f" | <b>Up to:</b> {to_date}"
+
+            html = f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+            @page {{ size: A4 landscape; margin: 5mm 10mm 10mm 10mm; }}
+            * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+            body {{ font-family: "Noto Sans Devanagari", "Nirmala UI", "Mangal", sans-serif;
+                    font-size: 9pt; color: #1f2d24; }}
+            
+            .header {{ display: flex; align-items: center; gap: 8px; border-bottom: 2px solid #4a7c4e; padding-bottom: 5px; margin-bottom: 4px; }}
+            .icon {{ width: 36px; height: 36px; background: #4a7c4e; border-radius: 4px; display: flex; align-items: center; justify-content: center; }}
+            .icon svg {{ width: 22px; height: 22px; fill: white; }}
+            .title-box h1 {{ font-size: 18pt; font-weight: 700; color: #1f2d24; margin: 0; }}
+            .title-box p {{ font-size: 9pt; color: #666; margin: 0; }}
+            
+            .meta-info {{ display: flex; justify-content: space-between; font-size: 13pt; margin-bottom: 6px; }}
+            
+            .cols {{ display: flex; gap: 10px; }}
+            .left-col {{ flex: 1; }}
+            .right-col {{ flex: 1; }}
+            
+            h3 {{ font-size: 11pt; padding: 3px 0; border-bottom: 1px solid #4a7c4e; margin-top: 4px; margin-bottom: 3px; color: #4a7c4e; text-transform: uppercase; }}
+            
+            table {{ width: 100%; border-collapse: collapse; font-size: 9pt; margin-bottom: 2px; }}
+            thead th {{ background: #e6ebe0; padding: 5px 4px; text-align: left; font-weight: 700; border: 1px solid #b8c8b0; font-size: 9pt; }}
+            tbody td {{ padding: 5px 4px; border: 1px solid #d9e2d3; font-size: 9pt; }}
+            td.num, th.num {{ text-align: right; }}
+            tr.total td {{ font-weight: 700; background: #f0f4ee; border-top: 1.5px solid #4a7c4e; }}
+            
+            .crop-calc-table {{ margin-bottom: 0; }}
+            .crop-calc-table + h3 {{ margin-top: 2px; }}
+            .final-calc-table {{ margin-bottom: 0; }}
+            .final-calc-table + h3 {{ margin-top: 2px; }}
+            .crop-calc-table td {{ border: none; border-bottom: 1px solid #e0e0e0; font-size: 9pt; padding: 5px 4px; }}
+            .crop-calc-table tr.total td {{ border-top: 1.5px solid #4a7c4e; border-bottom: none; }}
+            
+            .final-calc-table td {{ border: none; border-bottom: 1px solid #e0e0e0; font-size: 9pt; padding: 5px 4px; }}
+            .final-calc-table tr.hl td {{ background: #fff0b8; font-weight: 700; font-size: 10pt; border-top: 1px solid #B9860F; border-bottom: 1px solid #B9860F; }}
+            .final-calc-table tr.total td {{ border-top: 1.5px solid #4a7c4e; border-bottom: none; font-size: 10pt; }}
+            
+            .prod-grid {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
+            .prod-grid th, .prod-grid td {{ padding: 3px 1px; white-space: nowrap; overflow: hidden; text-align: center; }}
+            .prod-grid th {{ background: #e6ebe0; border: 1px solid #b8c8b0; font-size: 8.5pt; }}
+            .prod-grid td {{ border: 1px solid #d9e2d3; font-size: 8.5pt; }}
+            .prod-grid th.slip, .prod-grid td.slip {{ border-left: 1.5px solid #4a7c4e; }}
+            </style></head><body>
+            
+            <div class="header">
+                <div class="icon">
+                    <svg viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
+                </div>
+                <div class="title-box">
+                    <h1>Crop Production Report</h1>
+                    <p>View crop production details, expenses, and financial calculations</p>
+                </div>
             </div>
             
-            <div class="right-col">
-                <h3>CROP CALCULATION</h3>
-                <table class="crop-calc-table">
-                    <colgroup>
-                        <col style="width: 28%;">
-                        <col style="width: 22%;">
-                        <col style="width: 22%;">
-                        <col style="width: 28%;">
-                    </colgroup>
-                    <thead><tr><th>ITEM</th><th class="num">QTY (KG)</th><th>ITEM</th><th class="num">AMOUNT</th></tr></thead>
-                    <tbody>
-                        {crop_calc_rows}
-                    </tbody>
-                </table>
-                
-                <h3>FINAL CALCULATIONS</h3>
-                <table class="final-calc-table">
-                    <colgroup>
-                        <col style="width: 55%;">
-                        <col style="width: 45%;">
-                    </colgroup>
-                    <thead><tr><th>ITEM</th><th class="num">VALUE</th></tr></thead>
-                    <tbody>
-                        {final_calc_rows}
-                    </tbody>
-                </table>
-
-                <h3>PRODUCTION ENTRIES (Slip No. - Quantity)</h3>
-                {production_grid_html}
-                <p style="margin-top:4px;font-size:9pt;"><b>Total Entries:</b> {len(production_values)} &nbsp;|&nbsp; <b>Total Quantity:</b> {_n(production_total_qty)} kg</p>
+            <div class="meta-info">
+                <span><b>Farmer:</b> {_esc(farmer)} | <b>Crop:</b> {_esc(crop)}{period_str}</span>
+                <span><b>Date:</b> {print_date}</span>
             </div>
-        </div>
-        
-        </body></html>"""
+            
+            <div class="cols">
+                <div class="left-col">
+                    <h3>TRACTOR</h3>
+                    <table>
+                        <thead><tr>
+                            <th>Date</th><th>Start</th><th>Stop</th>
+                            <th>Time</th><th class="num">Rate</th><th class="num">Amount</th><th>Purpose</th>
+                        </tr></thead>
+                        <tbody>
+                            {tractor_rows_html or '<tr><td colspan="7" style="text-align:center;">No records</td></tr>'}
+                            <tr class="total"><td colspan="6"><b>Total</b></td><td class="num"><b>Rs.{_n(t_total)}</b></td></tr>
+                        </tbody>
+                    </table>
+                    
+                    <h3>THRESHER</h3>
+                    <table>
+                        <thead><tr>
+                            <th>Date</th><th>Start</th><th>Stop</th>
+                            <th>Time</th><th class="num">Rate</th><th class="num">Amount</th><th>Purpose</th>
+                        </tr></thead>
+                        <tbody>
+                            {threshar_rows_html or '<tr><td colspan="7" style="text-align:center;">No records</td></tr>'}
+                            <tr class="total"><td colspan="6"><b>Total</b></td><td class="num"><b>Rs.{_n(th_total)}</b></td></tr>
+                        </tbody>
+                    </table>
 
-        with sync_playwright() as p:
-            browser = p.chromium.launch(args=['--no-sandbox', '--disable-dev-shm-usage'])
-            page = browser.new_page()
-            page.set_content(html, wait_until='domcontentloaded')
-            page.evaluate("() => document.fonts && document.fonts.ready")
-            pdf_bytes = page.pdf(format='A4', landscape=True, print_background=True,
-                                 margin={'top': '5mm', 'bottom': '10mm',
-                                         'left': '10mm', 'right': '10mm'})
-            browser.close()
+                    <h3>MEDICINE TRANSACTIONS</h3>
+                    <table>
+                        <thead><tr><th>Date</th><th>Medicine</th>
+                            <th class="num">Qty</th><th class="num">Price</th><th class="num">Amount</th>
+                        </tr></thead>
+                        <tbody>
+                            {m_rows_html or '<tr><td colspan="5" style="text-align:center;">No records</td></tr>'}
+                            <tr class="total"><td colspan="4"><b>Total</b></td>
+                                <td class="num"><b>Rs. {_n(m_total)}</b></td></tr>
+                        </tbody>
+                    </table>
+
+                    <h3>FERTILIZER TRANSACTIONS</h3>
+                    <table>
+                        <thead><tr><th>Date</th><th>Product</th>
+                            <th class="num">Qty</th><th class="num">Price</th><th class="num">Amount</th>
+                        </tr></thead>
+                        <tbody>
+                            {fertilizer_transactions and "".join(f"<tr><td>{_d(r[0])}</td><td>{_esc(r[1])}</td><td class='num'>{_n(r[2])}</td><td class='num'>Rs. {_n(r[3])}</td><td class='num'>Rs. {_n(r[4])}</td></tr>" for r in fertilizer_transactions) or '<tr><td colspan="5" style="text-align:center;">No records</td></tr>'}
+                            <tr class="total"><td colspan="4"><b>Total</b></td>
+                                <td class="num"><b>Rs. {_n(f_total)}</b></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="right-col">
+                    <h3>CROP CALCULATION</h3>
+                    <table class="crop-calc-table">
+                        <colgroup>
+                            <col style="width: 28%;">
+                            <col style="width: 22%;">
+                            <col style="width: 22%;">
+                            <col style="width: 28%;">
+                        </colgroup>
+                        <thead><tr><th>ITEM</th><th class="num">QTY (KG)</th><th>ITEM</th><th class="num">AMOUNT</th></tr></thead>
+                        <tbody>
+                            {crop_calc_rows}
+                        </tbody>
+                    </table>
+                    
+                    <h3>FINAL CALCULATIONS</h3>
+                    <table class="final-calc-table">
+                        <colgroup>
+                            <col style="width: 55%;">
+                            <col style="width: 45%;">
+                        </colgroup>
+                        <thead><tr><th>ITEM</th><th class="num">VALUE</th></tr></thead>
+                        <tbody>
+                            {final_calc_rows}
+                        </tbody>
+                    </table>
+
+                    <h3>PRODUCTION ENTRIES (Slip No. - Quantity)</h3>
+                    {production_grid_html}
+                    <p style="margin-top:4px;font-size:9pt;"><b>Total Entries:</b> {len(production_values)} &nbsp;|&nbsp; <b>Total Quantity:</b> {_n(production_total_qty)} kg</p>
+                </div>
+            </div>
+            
+            </body></html>"""
+
+            pdf_bytes = _render_html_to_pdf_via_playwright(
+                html,
+                format='A4',
+                landscape=True,
+                margin={'top': '5mm', 'bottom': '10mm', 'left': '10mm', 'right': '10mm'},
+            )
+
+        if not pdf_bytes:
+            pdf_bytes = _build_crop_report_pdf_reportlab(
+                farmer=farmer,
+                crop=crop,
+                from_date=from_date,
+                to_date=to_date,
+                data=data,
+                total_production=total_production,
+                total_expenses=total_expenses,
+                farmer_share_kg=farmer_share_kg,
+                company_share_kg=company_share_kg,
+                expense1=expense1,
+                expense2=expense2,
+                total_due=total_due,
+                kisan_total_mila=kisan_total_mila,
+                print_date=print_date,
+            )
 
         return send_file(BytesIO(pdf_bytes), as_attachment=not open_inline,
                         download_name=f"crop_report_{sanitize_filename(farmer)}_{sanitize_filename(crop)}_{datetime.now().strftime('%Y%m%d')}.pdf",
@@ -5984,6 +7538,7 @@ def download_transport_report_pdf():
         filename_farmer = sanitize_filename(farmer_name) if farmer_name else "all_farmers"
         download_name = f"sugarcane_transport_{filename_farmer}_{datetime.now().strftime('%Y%m%d')}.pdf"
 
+        pdf_bytes = None
         if PLAYWRIGHT_AVAILABLE:
             tr_html = "".join(
                 f"<tr>"
@@ -6035,17 +7590,16 @@ tfoot td {{ background: #f3f4f6; font-weight: 700; border-top: 2px solid #374151
 </table>
 </body></html>"""
 
-            with sync_playwright() as p:
-                browser = p.chromium.launch(args=['--no-sandbox', '--disable-dev-shm-usage'])
-                page = browser.new_page()
-                page.set_content(html, wait_until='domcontentloaded')
-                pdf_bytes = page.pdf(format='A4', landscape=True, print_background=True,
-                                     margin={'top': '8mm', 'bottom': '8mm', 'left': '8mm', 'right': '8mm'})
-                browser.close()
+            pdf_bytes = _render_html_to_pdf_via_playwright(
+                html, format='A4', landscape=True,
+                margin={'top': '8mm', 'bottom': '8mm', 'left': '8mm', 'right': '8mm'}
+            )
+
+        if pdf_bytes:
             return send_file(BytesIO(pdf_bytes), as_attachment=not open_inline,
                              download_name=download_name, mimetype='application/pdf')
 
-        # ReportLab fallback if Playwright is unavailable
+        # ReportLab fallback if Playwright or browser binary is unavailable
         buf = BytesIO()
         doc = SimpleDocTemplate(buf, pagesize=landscape(A4),
                                 topMargin=10*mm, bottomMargin=10*mm, leftMargin=10*mm, rightMargin=10*mm)
@@ -6062,12 +7616,16 @@ tfoot td {{ background: #f3f4f6; font-weight: 700; border-top: 2px solid #374151
                 'PAID' if r[7] else 'UNPAID'
             ])
         tbl_data.append(["", "", "", "TOTAL", _num(total_wet), _num(total_tc), _num(total_amt), ""])
-        t = Table(tbl_data)
+        t = Table(tbl_data, repeatRows=1)
         t.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e5e7eb')),
+            ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#f3f4f6')),
             ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
-            ('FONTNAME', (0, 0), (-1, -1), HINDI_FONT),
+            ('FONTNAME', (0, 0), (-1, 0), HINDI_BOLD_FONT),
+            ('FONTNAME', (0, 1), (-1, -2), HINDI_FONT),
+            ('FONTNAME', (0, -1), (-1, -1), HINDI_BOLD_FONT),
             ('FONTSIZE', (0, 0), (-1, -1), 9),
+            ('ALIGN', (4, 0), (6, -1), 'RIGHT'),
         ]))
         elems.append(t)
         doc.build(elems)
@@ -6173,7 +7731,7 @@ def tractor_form():
         mins = calc_run_minutes(r[4], r[5])
         return {
             'id': r[0],
-            'date_str': r[1].strftime('%d-%m-%Y') if r[1] else '',
+            'date_str': r[1].strftime('%d/%m/%y') if r[1] else '',
             'date_val': r[1].isoformat() if r[1] else '',
             'name': r[2] or '',
             'crop': r[3] or '',
@@ -6239,7 +7797,7 @@ def update_tractor(entry_id):
                         SET sdate=%s, name_batayidar=%s, crop=%s, start_time=%s,
                             stop_time=%s, rate=%s, reason=%s
                         WHERE {pk}=%s""",
-                    (request.form['sdate'], request.form['name_batayidar'], request.form['crop'],
+                    (_normalize_entry_date(request.form['sdate']), request.form['name_batayidar'], request.form['crop'],
                      request.form['start_time'], request.form['stop_time'],
                      request.form['rate'], request.form['reason'], entry_id))
         conn.commit()
@@ -6262,7 +7820,7 @@ def insert_tractor():
     cur = conn.cursor()
     try:
         cur.execute("INSERT INTO tractor (sdate, name_batayidar, crop, start_time, stop_time, rate, reason) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-                    (request.form['sdate'], request.form['name_batayidar'], request.form['crop'],
+                    (_normalize_entry_date(request.form['sdate']), request.form['name_batayidar'], request.form['crop'],
                      request.form['start_time'], request.form['stop_time'],
                      request.form['rate'], request.form['reason']))
         conn.commit()
@@ -6287,7 +7845,7 @@ def insert_threshar():
     cur = conn.cursor()
     try:
         cur.execute("INSERT INTO threshar (sdate, name_batayidar, crop, start_time, stop_time, rate, reason) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-                    (request.form['sdate'], request.form['name_batayidar'], request.form['crop'],
+                    (_normalize_entry_date(request.form['sdate']), request.form['name_batayidar'], request.form['crop'],
                      request.form['start_time'], request.form['stop_time'],
                      request.form['rate'], request.form['reason']))
         conn.commit()
@@ -6313,7 +7871,7 @@ def insert_seed():
     try:
         cur.execute("INSERT INTO seed (name_batayidar, crop, qty, date) VALUES (%s,%s,%s,%s)",
                     (request.form['name_batayidar'], request.form['crop'],
-                     request.form['qty'], request.form['date']))
+                     request.form['qty'], _normalize_entry_date(request.form['date'])))
         conn.commit()
         flash('Record saved successfully!', 'success')
     except Exception as e:
@@ -6338,7 +7896,7 @@ def insert_crop_production():
     try:
         name_batayidar = request.form.get('name_batayidar', '').strip()
         crop = request.form.get('crop', '').strip()
-        entry_date = request.form.get('entry_date', '').strip()
+        entry_date = _normalize_entry_date(request.form.get('entry_date', ''))
         raw_text = request.form.get('raw_entries', '').strip()
 
         print(f"DEBUG -> Name: '{name_batayidar}' | Crop: '{crop}' | Date: '{entry_date}' | Raw: '{raw_text}'")
@@ -6391,7 +7949,7 @@ def insert_sold_crop():
         return redirect(url_for('sold_crop_form'))
     cur = conn.cursor()
     try:
-        idate = request.form.get('idate', '')
+        idate = _normalize_entry_date(request.form.get('idate', ''))
         crop = request.form.get('crop', '')
         qty_quintal = request.form.get('qty_quintal', '')
         amount = request.form.get('amount', '')
@@ -6423,7 +7981,7 @@ def insert_labour_payment():
         return redirect(url_for('labour_payment_form'))
     cur = conn.cursor()
     try:
-        i_date = request.form.get('i_date', '')
+        i_date = _normalize_entry_date(request.form.get('i_date', ''))
         i_name = request.form.get('i_name', '')
         amount = request.form.get('amount', '')
         reasion = request.form.get('reasion', '').strip()
@@ -6454,7 +8012,7 @@ def insert_expenses():
         return redirect(url_for('expenses_form'))
     cur = conn.cursor()
     try:
-        idate = request.form.get('idate', '')
+        idate = _normalize_entry_date(request.form.get('idate', ''))
         amount = request.form.get('amount', '')
         reasion = request.form.get('reasion', '').strip()
         if not idate or not amount or not reasion:
@@ -6652,7 +8210,7 @@ def diesel_add():
             return redirect(url_for('diesel_add'))
         try:
             ensure_diesel_table(conn)
-            purchase_date = request.form.get('purchase_date', '').strip()
+            purchase_date = _normalize_entry_date(request.form.get('purchase_date', ''))
             product = request.form.get('product', '').strip() or 'Diesel'
             amount = float(request.form.get('amount') or 0)
             rate = float(request.form.get('rate') or 0)
@@ -6705,7 +8263,7 @@ def diesel_edit(purchase_id):
                 cur.close(); conn.close()
                 flash("Session expired or invalid security token. Please try again.", "danger")
                 return redirect(url_for('diesel_edit', purchase_id=purchase_id))
-            purchase_date = request.form.get('purchase_date', '').strip()
+            purchase_date = _normalize_entry_date(request.form.get('purchase_date', ''))
             product = request.form.get('product', '').strip() or 'Diesel'
             amount = float(request.form.get('amount') or 0)
             rate = float(request.form.get('rate') or 0)
@@ -7726,14 +9284,169 @@ def profit_loss():
     return render_template("profit_loss.html", **ctx)
 
 
+def _build_profit_loss_pdf_reportlab(ctx, ca, basis_txt, print_dt):
+    buf = BytesIO()
+    doc = SimpleDocTemplate(
+        buf, pagesize=A4,
+        topMargin=10*mm, bottomMargin=10*mm, leftMargin=10*mm, rightMargin=10*mm
+    )
+    styles = getSampleStyleSheet()
+    base_font = HINDI_FONT
+    bold_font = HINDI_BOLD_FONT
+
+    def _esc(v):
+        s = str(v) if v is not None else ''
+        return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+    def _amt(v):
+        return f"{float(v or 0):,.2f}"
+
+    c_title = ParagraphStyle('PLFirm', parent=styles['Normal'], fontName=bold_font, fontSize=14, alignment=1, leading=17, textColor=colors.HexColor('#111827'))
+    c_sub = ParagraphStyle('PLSub', parent=styles['Normal'], fontName=bold_font, fontSize=11, alignment=1, leading=14, textColor=colors.HexColor('#111827'))
+    c_per = ParagraphStyle('PLPer', parent=styles['Normal'], fontName=base_font, fontSize=9.5, alignment=1, leading=12, textColor=colors.HexColor('#374151'))
+    cell_st = ParagraphStyle('PLCell', parent=styles['Normal'], fontName=base_font, fontSize=8.5, leading=10.5, textColor=colors.HexColor('#111827'))
+    cell_b = ParagraphStyle('PLCellB', parent=styles['Normal'], fontName=bold_font, fontSize=8.5, leading=10.5, textColor=colors.HexColor('#111827'))
+    sched_st = ParagraphStyle('PLSched', parent=styles['Normal'], fontName=base_font, fontSize=8, leading=10.5, textColor=colors.HexColor('#1f2937'))
+
+    elems = [
+        Paragraph("AGRILEDGER - AGRICULTURE OPERATIONS", c_title),
+        Paragraph("<u>PROFIT &amp; LOSS ACCOUNT</u>", c_sub),
+        Paragraph(f"For the Period Ended {_esc(ca['as_on_label'])} ({_esc(ca['period_display'])})", c_per),
+        Spacer(1, 3*mm),
+    ]
+
+    fy_txt = f"Financial Year: <b>{_esc(ca['fy_short'])}</b>" if ca['fy_short'] else "Period Statement"
+    if ca.get('ay_short'):
+        fy_txt += f" &nbsp;|&nbsp; Assessment Year: <b>{_esc(ca['ay_short'])}</b>"
+    meta_tbl = Table(
+        [[Paragraph(fy_txt, cell_st), Paragraph(f"Farmer Dues Basis: <b>{_esc(basis_txt)}</b>", ParagraphStyle('PLMetaR', parent=cell_st, alignment=2))]],
+        colWidths=[doc.width * 0.48, doc.width * 0.52]
+    )
+    meta_tbl.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#f8fafc')),
+        ('BOX', (0, 0), (-1, -1), 0.6, colors.HexColor('#cbd5e1')),
+        ('LEFTPADDING', (0, 0), (-1, -1), 6),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 6),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+    ]))
+    elems.append(meta_tbl)
+    elems.append(Spacer(1, 2.5*mm))
+
+    dr_rows = ca['dr_rows']
+    cr_rows = ca['cr_rows']
+    max_rows = max(len(dr_rows), len(cr_rows))
+    t_data = [["Dr. Particulars (Expenditure)", "Amount (Rs.)", "Cr. Particulars (Income / Receipts)", "Amount (Rs.)"]]
+    t_styles = [
+        ('FONTNAME', (0, 0), (-1, 0), bold_font),
+        ('FONTNAME', (0, 1), (-1, -2), base_font),
+        ('FONTNAME', (0, -1), (-1, -1), bold_font),
+        ('FONTSIZE', (0, 0), (-1, -1), 8.5),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e5e7eb')),
+        ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#f3f4f6')),
+        ('BOX', (0, 0), (-1, -1), 1.2, colors.HexColor('#111827')),
+        ('LINEAFTER', (1, 0), (1, -1), 1.5, colors.HexColor('#111827')),
+        ('LINEBELOW', (0, 0), (-1, 0), 0.8, colors.HexColor('#374151')),
+        ('LINEABOVE', (0, -1), (-1, -1), 1.2, colors.HexColor('#111827')),
+        ('INNERGRID', (0, 1), (-1, -2), 0.4, colors.HexColor('#d1d5db')),
+        ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
+        ('ALIGN', (3, 0), (3, -1), 'RIGHT'),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 5),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 5),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+    ]
+    for idx in range(max_rows):
+        dr = dr_rows[idx] if idx < len(dr_rows) else None
+        cr = cr_rows[idx] if idx < len(cr_rows) else None
+        r_idx = idx + 1
+        d_lbl = Paragraph(_esc(dr['label']), cell_b if (dr and dr.get('is_net')) else cell_st) if dr else ""
+        d_amt = _amt(dr['amount']) if dr else ""
+        c_lbl = Paragraph(_esc(cr['label']), cell_b if (cr and cr.get('is_net')) else cell_st) if cr else ""
+        c_amt = _amt(cr['amount']) if cr else ""
+        t_data.append([d_lbl, d_amt, c_lbl, c_amt])
+        if dr and dr.get('is_net'):
+            t_styles.extend([
+                ('BACKGROUND', (0, r_idx), (1, r_idx), colors.HexColor('#f0fdf4')),
+                ('TEXTCOLOR', (1, r_idx), (1, r_idx), colors.HexColor('#14532d')),
+                ('FONTNAME', (1, r_idx), (1, r_idx), bold_font),
+            ])
+        if cr and cr.get('is_net'):
+            t_styles.extend([
+                ('BACKGROUND', (2, r_idx), (3, r_idx), colors.HexColor('#fef2f2')),
+                ('TEXTCOLOR', (3, r_idx), (3, r_idx), colors.HexColor('#991b1b')),
+                ('FONTNAME', (3, r_idx), (3, r_idx), bold_font),
+            ])
+    t_data.append(["Total (Dr.)", f"Rs. {_amt(ca['grand_total'])}", "Total (Cr.)", f"Rs. {_amt(ca['grand_total'])}"])
+    t_tbl = Table(t_data, colWidths=[doc.width*0.33, doc.width*0.17, doc.width*0.33, doc.width*0.17], repeatRows=1)
+    t_tbl.setStyle(TableStyle(t_styles))
+    elems.append(t_tbl)
+    elems.append(Spacer(1, 3.5*mm))
+
+    profit_val = float(ctx['profit'] or 0)
+    net_label = "NET PROFIT" if profit_val >= 0 else "NET LOSS"
+    strip_tbl = Table(
+        [[
+            Paragraph(f"<b>TOTAL RECEIPTS (CR.)</b><br/>Rs. {_amt(ctx['total_income'])}", cell_st),
+            Paragraph(f"<b>TOTAL EXPENDITURE (DR.)</b><br/>Rs. {_amt(ctx['total_expense'])}", cell_st),
+            Paragraph(f"<b>{net_label}</b><br/><b>Rs. {_amt(abs(profit_val))}</b>", cell_b),
+            Paragraph(f"<b>NET MARGIN</b><br/>{float(ctx['margin'] or 0):,.1f}%", cell_st),
+        ]],
+        colWidths=[doc.width * 0.25] * 4
+    )
+    strip_tbl.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#f9fafb')),
+        ('BOX', (0, 0), (-1, -1), 0.6, colors.HexColor('#cbd5e1')),
+        ('INNERGRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#cbd5e1')),
+        ('LEFTPADDING', (0, 0), (-1, -1), 6),
+        ('TOPPADDING', (0, 0), (-1, -1), 5),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+    ]))
+    elems.append(strip_tbl)
+    elems.append(Spacer(1, 3.5*mm))
+
+    sched_text = (
+        f"<b>Schedule - Farmer Dues &amp; Daily Tractor Dues (Sundry Debtors Roll-Forward)</b><br/>"
+        f"<b>Farmer Dues (Crop):</b> Opening: Rs. {_amt(ctx.get('farmer_dues_opening', 0))} | "
+        f"+ New Billed: Rs. {_amt(ctx['farmer_dues_total'])} | "
+        f"- Collected: Rs. {_amt(ctx['farmer_dues_paid'])} | "
+        f"= Closing Pending (c/f): <b>Rs. {_amt(ctx['farmer_dues_pending'])}</b><br/>"
+        f"<b>Daily Tractor Dues:</b> Opening: Rs. {_amt(ctx.get('tractor_dues_opening', 0))} | "
+        f"+ New Billed: Rs. {_amt(ctx.get('tractor_dues_total', 0))} | "
+        f"- Collected: Rs. {_amt(ctx.get('tractor_dues_paid', 0))} | "
+        f"= Closing Pending (c/f): <b>Rs. {_amt(ctx.get('tractor_dues_pending', 0))}</b>"
+    )
+    sched_tbl = Table([[Paragraph(sched_text, sched_st)]], colWidths=[doc.width])
+    sched_tbl.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#fcfcfd')),
+        ('BOX', (0, 0), (-1, -1), 0.6, colors.HexColor('#cbd5e1')),
+        ('LEFTPADDING', (0, 0), (-1, -1), 7),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 7),
+        ('TOPPADDING', (0, 0), (-1, -1), 5),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+    ]))
+    elems.append(sched_tbl)
+    elems.append(Spacer(1, 8*mm))
+
+    sign_tbl = Table(
+        [[
+            Paragraph(f"Generated: {_esc(print_dt)}<br/><br/><b>Prepared By (Books of Account)</b>", ParagraphStyle('PLSigL', parent=sched_st, alignment=1)),
+            Paragraph("For AgriLedger Operations<br/><br/><b>Proprietor / Authorised Signatory</b>", ParagraphStyle('PLSigR', parent=sched_st, alignment=1)),
+        ]],
+        colWidths=[doc.width * 0.5, doc.width * 0.5]
+    )
+    elems.append(sign_tbl)
+
+    doc.build(elems)
+    buf.seek(0)
+    return buf.getvalue()
+
+
 @app.route("/download-profit-loss-pdf")
 def download_profit_loss_pdf():
     open_inline = request.args.get('inline', '').strip() == '1'
     try:
-        if not PLAYWRIGHT_AVAILABLE:
-            flash("Playwright not available.", "error")
-            return redirect(url_for('profit_loss'))
-
         ctx = _resolve_profit_loss_context(request.args)
         if ctx is None:
             flash("Database connection failed", "error")
@@ -7751,64 +9464,67 @@ def download_profit_loss_pdf():
         def _amt(v):
             return f"{float(v or 0):,.2f}"
 
-        t_rows_html = []
-        for idx in range(max_rows):
-            dr = dr_rows[idx] if idx < len(dr_rows) else None
-            cr = cr_rows[idx] if idx < len(cr_rows) else None
-
-            if dr:
-                dr_cls = ' class="net-profit"' if dr.get('is_net') else ''
-                dr_sub = ''
-                if not dr.get('is_net'):
-                    rn = dr.get('raw_name', '').lower()
-                    if 't_amount' in rn:
-                        dr_sub = '<div class="sub">sugarcane_n.t_amount</div>'
-                    elif 'h_amount' in rn:
-                        dr_sub = '<div class="sub">sugarcane_n.h_amount</div>'
-                dr_cells = f'<td{dr_cls}>{_esc(dr["label"])}{dr_sub}</td><td class="num{" net-profit" if dr.get("is_net") else ""}">{_amt(dr["amount"])}</td>'
-            else:
-                dr_cells = '<td>&nbsp;</td><td class="num">&nbsp;</td>'
-
-            if cr:
-                cr_cls = ' class="net-loss"' if cr.get('is_net') else ''
-                cr_sub = ''
-                if not cr.get('is_net'):
-                    rn = cr.get('raw_name', '').lower()
-                    if 'daily tractor dues collected' in rn:
-                        cr_sub = (f'<div class="sub">Advances + payments received (Prior FY: Rs. {_amt(ctx.get("tractor_dues_collected_prior", 0))} '
-                                  f'&middot; Current FY: Rs. {_amt(ctx.get("tractor_dues_collected_current", 0))})</div>')
-                    elif 'daily tractor dues pending' in rn:
-                        cr_sub = (f'<div class="sub">Opening Rs. {_amt(ctx.get("tractor_dues_opening", 0))} '
-                                  f'+ New Rs. {_amt(ctx.get("tractor_dues_total", 0))} '
-                                  f'&minus; Collected Rs. {_amt(ctx.get("tractor_dues_paid", 0))} '
-                                  f'= Unpaid balance carried forward</div>')
-                    elif 'farmer dues collected' in rn:
-                        cr_sub = (f'<div class="sub">Payments received in period (Prior FY: Rs. {_amt(ctx.get("farmer_dues_collected_prior", 0))} '
-                                  f'&middot; Current FY: Rs. {_amt(ctx.get("farmer_dues_collected_current", 0))})</div>')
-                    elif 'farmer dues pending' in rn or 'farmer dues' in rn:
-                        cr_sub = (f'<div class="sub">Opening Rs. {_amt(ctx.get("farmer_dues_opening", 0))} '
-                                  f'+ New Rs. {_amt(ctx["farmer_dues_total"])} '
-                                  f'&minus; Collected Rs. {_amt(ctx["farmer_dues_paid"])} '
-                                  f'= Unpaid balance carried forward</div>')
-                    elif 'sugarcane sales' in rn:
-                        cr_sub = '<div class="sub">sugarcane_n.amount</div>'
-                    elif 'transport' in rn:
-                        cr_sub = '<div class="sub">sugarcane_transport.amount</div>'
-                cr_cells = f'<td{cr_cls}>{_esc(cr["label"])}{cr_sub}</td><td class="num{" net-loss" if cr.get("is_net") else ""}">{_amt(cr["amount"])}</td>'
-            else:
-                cr_cells = '<td>&nbsp;</td><td class="num">&nbsp;</td>'
-
-            t_rows_html.append(f"<tr>{dr_cells}{cr_cells}</tr>")
-
-        fy_badge = f"Financial Year: <b>{_esc(ca['fy_short'])}</b>" if ca['fy_short'] else "Period Statement"
-        ay_badge = f" &nbsp;|&nbsp; Assessment Year: <b>{_esc(ca['ay_short'])}</b>" if ca['ay_short'] else ""
         basis_txt = "Collected + Pending Receivable c/f" if ctx['dues_mode'] != 'paid' else "Receipt / Cash Basis (Paid Dues Only)"
         print_dt = datetime.now().strftime('%d-%m-%Y %I:%M %p')
-        profit_val = float(ctx['profit'] or 0)
-        net_label = "NET PROFIT" if profit_val >= 0 else "NET LOSS"
-        net_color = "#14532d" if profit_val >= 0 else "#991b1b"
 
-        html = f"""<!DOCTYPE html>
+        pdf_bytes = None
+        if PLAYWRIGHT_AVAILABLE:
+            t_rows_html = []
+            for idx in range(max_rows):
+                dr = dr_rows[idx] if idx < len(dr_rows) else None
+                cr = cr_rows[idx] if idx < len(cr_rows) else None
+
+                if dr:
+                    dr_cls = ' class="net-profit"' if dr.get('is_net') else ''
+                    dr_sub = ''
+                    if not dr.get('is_net'):
+                        rn = dr.get('raw_name', '').lower()
+                        if 't_amount' in rn:
+                            dr_sub = '<div class="sub">sugarcane_n.t_amount</div>'
+                        elif 'h_amount' in rn:
+                            dr_sub = '<div class="sub">sugarcane_n.h_amount</div>'
+                    dr_cells = f'<td{dr_cls}>{_esc(dr["label"])}{dr_sub}</td><td class="num{" net-profit" if dr.get("is_net") else ""}">{_amt(dr["amount"])}</td>'
+                else:
+                    dr_cells = '<td>&nbsp;</td><td class="num">&nbsp;</td>'
+
+                if cr:
+                    cr_cls = ' class="net-loss"' if cr.get('is_net') else ''
+                    cr_sub = ''
+                    if not cr.get('is_net'):
+                        rn = cr.get('raw_name', '').lower()
+                        if 'daily tractor dues collected' in rn:
+                            cr_sub = (f'<div class="sub">Advances + payments received (Prior FY: Rs. {_amt(ctx.get("tractor_dues_collected_prior", 0))} '
+                                      f'&middot; Current FY: Rs. {_amt(ctx.get("tractor_dues_collected_current", 0))})</div>')
+                        elif 'daily tractor dues pending' in rn:
+                            cr_sub = (f'<div class="sub">Opening Rs. {_amt(ctx.get("tractor_dues_opening", 0))} '
+                                      f'+ New Rs. {_amt(ctx.get("tractor_dues_total", 0))} '
+                                      f'&minus; Collected Rs. {_amt(ctx.get("tractor_dues_paid", 0))} '
+                                      f'= Unpaid balance carried forward</div>')
+                        elif 'farmer dues collected' in rn:
+                            cr_sub = (f'<div class="sub">Payments received in period (Prior FY: Rs. {_amt(ctx.get("farmer_dues_collected_prior", 0))} '
+                                      f'&middot; Current FY: Rs. {_amt(ctx.get("farmer_dues_collected_current", 0))})</div>')
+                        elif 'farmer dues pending' in rn or 'farmer dues' in rn:
+                            cr_sub = (f'<div class="sub">Opening Rs. {_amt(ctx.get("farmer_dues_opening", 0))} '
+                                      f'+ New Rs. {_amt(ctx["farmer_dues_total"])} '
+                                      f'&minus; Collected Rs. {_amt(ctx["farmer_dues_paid"])} '
+                                      f'= Unpaid balance carried forward</div>')
+                        elif 'sugarcane sales' in rn:
+                            cr_sub = '<div class="sub">sugarcane_n.amount</div>'
+                        elif 'transport' in rn:
+                            cr_sub = '<div class="sub">sugarcane_transport.amount</div>'
+                    cr_cells = f'<td{cr_cls}>{_esc(cr["label"])}{cr_sub}</td><td class="num{" net-loss" if cr.get("is_net") else ""}">{_amt(cr["amount"])}</td>'
+                else:
+                    cr_cells = '<td>&nbsp;</td><td class="num">&nbsp;</td>'
+
+                t_rows_html.append(f"<tr>{dr_cells}{cr_cells}</tr>")
+
+            fy_badge = f"Financial Year: <b>{_esc(ca['fy_short'])}</b>" if ca['fy_short'] else "Period Statement"
+            ay_badge = f" &nbsp;|&nbsp; Assessment Year: <b>{_esc(ca['ay_short'])}</b>" if ca['ay_short'] else ""
+            profit_val = float(ctx['profit'] or 0)
+            net_label = "NET PROFIT" if profit_val >= 0 else "NET LOSS"
+            net_color = "#14532d" if profit_val >= 0 else "#991b1b"
+
+            html = f"""<!DOCTYPE html>
 <html><head><meta charset="UTF-8"><style>
 @page {{ size: A4 portrait; margin: 12mm; }}
 * {{ box-sizing: border-box; margin: 0; padding: 0; }}
@@ -7892,14 +9608,13 @@ table.t-account tfoot td:nth-child(2) {{ border-right: 2px solid #111827; }}
 </div>
 </body></html>"""
 
-        with sync_playwright() as p:
-            browser = p.chromium.launch(args=['--no-sandbox', '--disable-dev-shm-usage'])
-            page = browser.new_page()
-            page.set_content(html, wait_until='domcontentloaded')
-            page.evaluate("() => document.fonts && document.fonts.ready")
-            pdf_bytes = page.pdf(format='A4', print_background=True,
-                                 margin={'top': '10mm', 'bottom': '10mm', 'left': '10mm', 'right': '10mm'})
-            browser.close()
+            pdf_bytes = _render_html_to_pdf_via_playwright(
+                html, format='A4', landscape=False,
+                margin={'top': '10mm', 'bottom': '10mm', 'left': '10mm', 'right': '10mm'}
+            )
+
+        if not pdf_bytes:
+            pdf_bytes = _build_profit_loss_pdf_reportlab(ctx, ca, basis_txt, print_dt)
 
         slug = sanitize_filename(ca['fy_short'] or 'statement')
         fname = f"CA_Profit_Loss_{slug}_{datetime.now().strftime('%Y%m%d')}.pdf"
@@ -8005,7 +9720,7 @@ def pwa_manifest():
 
 @app.route("/sw.js")
 def pwa_sw():
-    sw_js = """const CACHE_NAME = 'agri-ledger-v1';
+    sw_js = """const CACHE_NAME = 'agri-ledger-v2';
 const STATIC_ASSETS = ['/manifest.webmanifest', '/pwa-icon/192.png', '/pwa-icon/512.png'];
 
 self.addEventListener('install', (event) => {
@@ -8026,8 +9741,10 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  if (event.request.mode === 'navigate') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/send_whatsapp') || url.pathname.startsWith('/tractor_whatsapp')) return;
   if (url.pathname.startsWith('/pwa-icon/') || url.pathname === '/manifest.webmanifest') {
     event.respondWith(
       caches.match(event.request).then((cached) => cached || fetch(event.request))
