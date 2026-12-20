@@ -187,6 +187,57 @@ def _normalize_entry_date(raw_val):
             continue
     return s
 
+def _normalize_entry_time(raw_val):
+    s = (raw_val or '').strip()
+    if not s:
+        return ''
+    cleaned = re.sub(r'\s+', ' ', s).upper()
+    period = None
+    m_ampm = re.search(r'(?:^|\b|\d\s*)(A\.?M\.?|P\.?M\.?)\s*$', cleaned)
+    if m_ampm:
+        sfx = re.search(r'(A\.?M\.?|P\.?M\.?)\s*$', cleaned)
+        period = 'A' if sfx.group(1).startswith('A') else 'P'
+        cleaned = cleaned[:sfx.start()].strip()
+    else:
+        m_ap = re.search(r'([AP])\.?M?\.?\s*$', cleaned)
+        if m_ap:
+            period = m_ap.group(1)
+            cleaned = cleaned[:m_ap.start()].strip()
+
+    body = cleaned.replace('.', ':')
+    m_hms = re.match(r'^(\d{1,2}):(\d{2})(?::(\d{2}))?$', body)
+    if m_hms:
+        h = int(m_hms.group(1))
+        m = int(m_hms.group(2))
+    elif re.match(r'^\d{1,4}$', body):
+        if len(body) <= 2:
+            h = int(body)
+            m = 0
+        elif len(body) == 3:
+            h = int(body[0])
+            m = int(body[1:])
+        else:
+            h = int(body[:2])
+            m = int(body[2:])
+    else:
+        raise ValueError(f"Invalid time '{raw_val}'. Please enter time like 08:30 AM or 15:30.")
+
+    if m < 0 or m > 59:
+        raise ValueError(f"Invalid minute in '{raw_val}'. Minutes must be between 00 and 59.")
+
+    if period:
+        if h < 1 or h > 12:
+            raise ValueError(f"Invalid 12-hour time '{raw_val}'. Hour must be between 1 and 12 with AM/PM.")
+        if period == 'A':
+            h = 0 if h == 12 else h
+        else:
+            h = 12 if h == 12 else h + 12
+    else:
+        if h < 0 or h > 23:
+            raise ValueError(f"Invalid time '{raw_val}'. Hour must be between 00 and 23.")
+
+    return f"{h:02d}:{m:02d}"
+
 def fmt_duration(v):
     if v is None:
         return ''
@@ -2242,6 +2293,11 @@ ENTRY_FORM_ENDPOINTS = {
     'diesel_edit',
 }
 
+TIME_MANUAL_ENDPOINTS = {
+    'tractor_daily_form',
+    'tractor_form',
+}
+
 @app.after_request
 def inject_responsive_viewport_and_layout(response):
     try:
@@ -2265,6 +2321,7 @@ def inject_responsive_viewport_and_layout(response):
                 lower_html = html.lower()
 
         is_entry_form = (request.endpoint or '') in ENTRY_FORM_ENDPOINTS
+        is_manual_time_form = (request.endpoint or '') in TIME_MANUAL_ENDPOINTS
 
         date_style = ''
         date_script = ''
@@ -2464,6 +2521,290 @@ def inject_responsive_viewport_and_layout(response):
                 '</script>\n'
             )
 
+        time_style = ''
+        time_script = ''
+        if is_manual_time_form:
+            time_style = (
+                '<style data-agri-time-manual="1">\n'
+                '.agri-time-wrap { position: relative; display: flex; align-items: stretch; width: 100%; gap: 4px; }\n'
+                '.agri-time-main { position: relative; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }\n'
+                '.agri-time-main > input.agri-time-display { width: 100% !important; min-width: 0 !important; padding-right: 34px !important; font-variant-numeric: tabular-nums; }\n'
+                '.agri-time-clock-btn { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 32px; display: flex; align-items: center; justify-content: center; color: #4B5750; pointer-events: none; z-index: 2; }\n'
+                '.agri-time-main > input.agri-time-native { position: absolute !important; right: 0 !important; top: 0 !important; bottom: 0 !important; width: 34px !important; min-width: 34px !important; max-width: 34px !important; height: 100% !important; padding: 0 !important; margin: 0 !important; border: 0 !important; opacity: 0 !important; cursor: pointer !important; z-index: 3 !important; background: transparent !important; }\n'
+                '.agri-time-main > input.agri-time-native::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer; }\n'
+                '.agri-time-ampm { display: inline-flex; flex-shrink: 0; border: 1px solid #C7BC94; border-radius: 6px; overflow: hidden; background: #EFE8D2; }\n'
+                '.agri-time-ampm button { border: 0; background: transparent; color: #5B6350; font-size: 11.5px; font-weight: 700; padding: 0 8px; cursor: pointer; min-width: 34px; font-family: inherit; transition: background .15s, color .15s; }\n'
+                '.agri-time-ampm button.is-active { background: #3F6B33; color: #fff; }\n'
+                '.agri-time-ampm button:disabled { opacity: 0.55; cursor: not-allowed; }\n'
+                '</style>\n'
+            )
+            time_script = (
+                '<script data-agri-time-manual="1">\n'
+                '(function(){\n'
+                '  var protoDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");\n'
+                '  function pad2(n){ return String(n).padStart(2, "0"); }\n'
+                '  function to24Parts(hh24){\n'
+                '    if (!hh24 || typeof hh24 !== "string") return null;\n'
+                '    var m = /^(\\d{1,2}):(\\d{2})(?::\\d{2})?$/.exec(hh24.trim());\n'
+                '    if (!m) return null;\n'
+                '    var h = parseInt(m[1], 10), min = parseInt(m[2], 10);\n'
+                '    if (h < 0 || h > 23 || min < 0 || min > 59) return null;\n'
+                '    var period = h >= 12 ? "PM" : "AM";\n'
+                '    var h12 = h % 12;\n'
+                '    if (h12 === 0) h12 = 12;\n'
+                '    return { hh24: pad2(h) + ":" + pad2(min), disp: pad2(h12) + ":" + pad2(min), period: period };\n'
+                '  }\n'
+                '  function parseManualTime(raw, activePeriod){\n'
+                '    if (raw == null) return null;\n'
+                '    var s = String(raw).trim().toUpperCase();\n'
+                '    if (!s) return { empty: true, hh24: "", disp: "", period: activePeriod || "AM" };\n'
+                '    var explicit = null;\n'
+                '    var mSuffix = /\\b(A\\.?M\\.?|P\\.?M\\.?)\\s*$/.exec(s);\n'
+                '    if (mSuffix) {\n'
+                '      explicit = mSuffix[1].charAt(0) === "A" ? "AM" : "PM";\n'
+                '      s = s.slice(0, mSuffix.index).trim();\n'
+                '    } else {\n'
+                '      var mShort = /([AP])\\.?M?\\.?\\s*$/.exec(s);\n'
+                '      if (mShort && !/\\d$/.test(s.slice(0, mShort.index))) {\n'
+                '        explicit = mShort[1] === "A" ? "AM" : "PM";\n'
+                '        s = s.slice(0, mShort.index).trim();\n'
+                '      } else if (mShort && /\\d$/.test(s.slice(0, mShort.index))) {\n'
+                '        explicit = mShort[1] === "A" ? "AM" : "PM";\n'
+                '        s = s.slice(0, mShort.index).trim();\n'
+                '      }\n'
+                '    }\n'
+                '    var body = s.replace(/\\./g, ":");\n'
+                '    var h = -1, min = -1;\n'
+                '    var mCol = /^(\\d{1,2}):(\\d{2})(?::\\d{2})?$/.exec(body);\n'
+                '    if (mCol) {\n'
+                '      h = parseInt(mCol[1], 10);\n'
+                '      min = parseInt(mCol[2], 10);\n'
+                '    } else if (/^\\d{1,4}$/.test(body)) {\n'
+                '      if (body.length <= 2) { h = parseInt(body, 10); min = 0; }\n'
+                '      else if (body.length === 3) { h = parseInt(body.slice(0, 1), 10); min = parseInt(body.slice(1), 10); }\n'
+                '      else { h = parseInt(body.slice(0, 2), 10); min = parseInt(body.slice(2), 10); }\n'
+                '    } else {\n'
+                '      return null;\n'
+                '    }\n'
+                '    if (min < 0 || min > 59) return null;\n'
+                '    var period = explicit;\n'
+                '    var h24;\n'
+                '    if (period) {\n'
+                '      if (h < 1 || h > 12) return null;\n'
+                '      h24 = period === "AM" ? (h === 12 ? 0 : h) : (h === 12 ? 12 : h + 12);\n'
+                '    } else {\n'
+                '      if (h < 0 || h > 23) return null;\n'
+                '      if (h === 0) { period = "AM"; h24 = 0; }\n'
+                '      else if (h >= 13) { period = "PM"; h24 = h; }\n'
+                '      else {\n'
+                '        period = (activePeriod === "PM") ? "PM" : "AM";\n'
+                '        h24 = period === "AM" ? (h === 12 ? 0 : h) : (h === 12 ? 12 : h + 12);\n'
+                '      }\n'
+                '    }\n'
+                '    var h12 = h24 % 12;\n'
+                '    if (h12 === 0) h12 = 12;\n'
+                '    return { empty: false, hh24: pad2(h24) + ":" + pad2(min), disp: pad2(h12) + ":" + pad2(min), period: period };\n'
+                '  }\n'
+                '  function enhanceTimeInput(nativeInput){\n'
+                '    if (!nativeInput || nativeInput.dataset.agriTimeDone === "1") return;\n'
+                '    nativeInput.dataset.agriTimeDone = "1";\n'
+                '    var wrap = document.createElement("div");\n'
+                '    wrap.className = "agri-time-wrap";\n'
+                '    var main = document.createElement("div");\n'
+                '    main.className = "agri-time-main";\n'
+                '    var parent = nativeInput.parentNode;\n'
+                '    parent.insertBefore(wrap, nativeInput);\n'
+                '    var displayInput = document.createElement("input");\n'
+                '    displayInput.type = "text";\n'
+                '    displayInput.className = (nativeInput.className ? nativeInput.className + " " : "") + "agri-time-display";\n'
+                '    if (nativeInput.getAttribute("style")) displayInput.setAttribute("style", nativeInput.getAttribute("style"));\n'
+                '    displayInput.placeholder = "hh:mm";\n'
+                '    displayInput.setAttribute("inputmode", "decimal");\n'
+                '    displayInput.setAttribute("maxlength", "11");\n'
+                '    displayInput.setAttribute("autocomplete", "off");\n'
+                '    displayInput.setAttribute("aria-label", "Manual Time (hh:mm)");\n'
+                '    displayInput.required = nativeInput.required;\n'
+                '    displayInput.disabled = nativeInput.disabled;\n'
+                '    displayInput.readOnly = nativeInput.readOnly;\n'
+                '    nativeInput.required = false;\n'
+                '    nativeInput.classList.add("agri-time-native");\n'
+                '    nativeInput.tabIndex = -1;\n'
+                '    nativeInput._agriTimeDisplay = displayInput;\n'
+                '    var clockIcon = document.createElement("span");\n'
+                '    clockIcon.className = "agri-time-clock-btn";\n'
+                '    clockIcon.setAttribute("aria-hidden", "true");\n'
+                '    clockIcon.innerHTML = \'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>\';\n'
+                '    if (nativeInput.disabled) nativeInput.style.pointerEvents = "none";\n'
+                '    main.appendChild(displayInput);\n'
+                '    main.appendChild(clockIcon);\n'
+                '    main.appendChild(nativeInput);\n'
+                '    var ampmWrap = document.createElement("div");\n'
+                '    ampmWrap.className = "agri-time-ampm";\n'
+                '    ampmWrap.setAttribute("role", "group");\n'
+                '    ampmWrap.setAttribute("aria-label", "AM or PM");\n'
+                '    var amBtn = document.createElement("button");\n'
+                '    amBtn.type = "button"; amBtn.textContent = "AM"; amBtn.disabled = nativeInput.disabled;\n'
+                '    var pmBtn = document.createElement("button");\n'
+                '    pmBtn.type = "button"; pmBtn.textContent = "PM"; pmBtn.disabled = nativeInput.disabled;\n'
+                '    ampmWrap.appendChild(amBtn);\n'
+                '    ampmWrap.appendChild(pmBtn);\n'
+                '    wrap.appendChild(main);\n'
+                '    wrap.appendChild(ampmWrap);\n'
+                '    var activePeriod = "AM";\n'
+                '    function setPeriod(p){\n'
+                '      activePeriod = (p === "PM") ? "PM" : "AM";\n'
+                '      amBtn.classList.toggle("is-active", activePeriod === "AM");\n'
+                '      pmBtn.classList.toggle("is-active", activePeriod === "PM");\n'
+                '      amBtn.setAttribute("aria-pressed", activePeriod === "AM" ? "true" : "false");\n'
+                '      pmBtn.setAttribute("aria-pressed", activePeriod === "PM" ? "true" : "false");\n'
+                '    }\n'
+                '    function syncFromNative(){\n'
+                '      var cur = protoDesc.get.call(nativeInput) || "";\n'
+                '      if (!cur) {\n'
+                '        displayInput.value = "";\n'
+                '        setPeriod("AM");\n'
+                '        displayInput.setCustomValidity("");\n'
+                '        return;\n'
+                '      }\n'
+                '      var info = to24Parts(cur);\n'
+                '      if (info) {\n'
+                '        displayInput.value = info.disp;\n'
+                '        setPeriod(info.period);\n'
+                '      } else {\n'
+                '        displayInput.value = cur;\n'
+                '      }\n'
+                '      displayInput.setCustomValidity("");\n'
+                '    }\n'
+                '    if (protoDesc && protoDesc.configurable) {\n'
+                '      Object.defineProperty(nativeInput, "value", {\n'
+                '        configurable: true,\n'
+                '        get: function(){ return protoDesc.get.call(this); },\n'
+                '        set: function(v){\n'
+                '          var str = String(v == null ? "" : v).trim();\n'
+                '          var p = parseManualTime(str, activePeriod);\n'
+                '          protoDesc.set.call(this, p && !p.empty ? p.hh24 : str);\n'
+                '          syncFromNative();\n'
+                '        }\n'
+                '      });\n'
+                '    }\n'
+                '    syncFromNative();\n'
+                '    if (nativeInput.id) {\n'
+                '      document.querySelectorAll(\'label[for="\' + nativeInput.id + \'"]\').forEach(function(lbl){\n'
+                '        lbl.addEventListener("click", function(ev){ ev.preventDefault(); if (!displayInput.disabled) displayInput.focus(); });\n'
+                '      });\n'
+                '    }\n'
+                '    function handlePeriodClick(targetPeriod){\n'
+                '      if (displayInput.disabled) return;\n'
+                '      setPeriod(targetPeriod);\n'
+                '      var t = displayInput.value.trim();\n'
+                '      if (!t) {\n'
+                '        protoDesc.set.call(nativeInput, "");\n'
+                '        return;\n'
+                '      }\n'
+                '      var stripped = t.replace(/\\s*(A\\.?M\\.?|P\\.?M\\.?)\\s*$/i, "").trim();\n'
+                '      var parsed = parseManualTime(stripped, activePeriod);\n'
+                '      if (parsed && !parsed.empty) {\n'
+                '        protoDesc.set.call(nativeInput, parsed.hh24);\n'
+                '        displayInput.value = parsed.disp;\n'
+                '        setPeriod(parsed.period);\n'
+                '        displayInput.setCustomValidity("");\n'
+                '        nativeInput.dispatchEvent(new Event("change", { bubbles: true }));\n'
+                '      }\n'
+                '    }\n'
+                '    amBtn.addEventListener("click", function(){ handlePeriodClick("AM"); });\n'
+                '    pmBtn.addEventListener("click", function(){ handlePeriodClick("PM"); });\n'
+                '    displayInput.addEventListener("input", function(){\n'
+                '      var t = displayInput.value.trim();\n'
+                '      if (!t) {\n'
+                '        protoDesc.set.call(nativeInput, "");\n'
+                '        displayInput.setCustomValidity("");\n'
+                '        return;\n'
+                '      }\n'
+                '      var ready = /^(\\d{1,2}[:.]\\d{2}|\\d{3,4})(\\s*[AP]\\.?M?\\.?)?$/i.test(t);\n'
+                '      if (ready) {\n'
+                '        var parsed = parseManualTime(t, activePeriod);\n'
+                '        if (parsed && !parsed.empty) {\n'
+                '          protoDesc.set.call(nativeInput, parsed.hh24);\n'
+                '          setPeriod(parsed.period);\n'
+                '          displayInput.setCustomValidity("");\n'
+                '        }\n'
+                '      }\n'
+                '    });\n'
+                '    displayInput.addEventListener("blur", function(){\n'
+                '      var t = displayInput.value.trim();\n'
+                '      if (!t) {\n'
+                '        protoDesc.set.call(nativeInput, "");\n'
+                '        displayInput.setCustomValidity("");\n'
+                '        return;\n'
+                '      }\n'
+                '      var parsed = parseManualTime(t, activePeriod);\n'
+                '      if (parsed && !parsed.empty) {\n'
+                '        protoDesc.set.call(nativeInput, parsed.hh24);\n'
+                '        displayInput.value = parsed.disp;\n'
+                '        setPeriod(parsed.period);\n'
+                '        displayInput.setCustomValidity("");\n'
+                '        nativeInput.dispatchEvent(new Event("change", { bubbles: true }));\n'
+                '      } else {\n'
+                '        displayInput.setCustomValidity("Enter valid time (e.g. 08:30 or 830)");\n'
+                '      }\n'
+                '    });\n'
+                '    nativeInput.addEventListener("change", syncFromNative);\n'
+                '    nativeInput.addEventListener("click", function(){\n'
+                '      if (!this.disabled && typeof this.showPicker === "function") {\n'
+                '        try { this.showPicker(); } catch (err) {}\n'
+                '      }\n'
+                '    });\n'
+                '    if (nativeInput.form) {\n'
+                '      nativeInput.form.addEventListener("reset", function(){\n'
+                '        setTimeout(syncFromNative, 0);\n'
+                '      });\n'
+                '      if (!nativeInput.form.dataset.agriTimeSubmit) {\n'
+                '        nativeInput.form.dataset.agriTimeSubmit = "1";\n'
+                '        nativeInput.form.addEventListener("submit", function(ev){\n'
+                '          var ok = true;\n'
+                '          this.querySelectorAll("input.agri-time-native").forEach(function(ni){\n'
+                '            var disp = ni._agriTimeDisplay;\n'
+                '            if (!disp || disp.disabled) return;\n'
+                '            var t = disp.value.trim();\n'
+                '            if (!t) {\n'
+                '              protoDesc.set.call(ni, "");\n'
+                '              if (disp.required) { disp.setCustomValidity("Time is required (hh:mm)"); ok = false; }\n'
+                '              return;\n'
+                '            }\n'
+                '            var wrapEl = disp.closest(".agri-time-wrap");\n'
+                '            var pmEl = wrapEl ? wrapEl.querySelectorAll(".agri-time-ampm button")[1] : null;\n'
+                '            var curPeriod = (pmEl && pmEl.classList.contains("is-active")) ? "PM" : "AM";\n'
+                '            var parsed = parseManualTime(t, curPeriod);\n'
+                '            if (!parsed || parsed.empty) {\n'
+                '              disp.setCustomValidity("Enter valid time (e.g. 08:30 or 830)");\n'
+                '              ok = false;\n'
+                '            } else {\n'
+                '              protoDesc.set.call(ni, parsed.hh24);\n'
+                '              disp.value = parsed.disp;\n'
+                '              disp.setCustomValidity("");\n'
+                '            }\n'
+                '          });\n'
+                '          if (!ok) {\n'
+                '            ev.preventDefault();\n'
+                '            ev.stopImmediatePropagation();\n'
+                '            var bad = this.querySelector("input.agri-time-display:invalid");\n'
+                '            if (bad && typeof bad.reportValidity === "function") bad.reportValidity();\n'
+                '          }\n'
+                '        }, true);\n'
+                '      }\n'
+                '    }\n'
+                '  }\n'
+                '  function initTimeAll(){\n'
+                '    document.querySelectorAll(\'input[type="time"]\').forEach(enhanceTimeInput);\n'
+                '  }\n'
+                '  initTimeAll();\n'
+                '  if (document.readyState === "loading") {\n'
+                '    document.addEventListener("DOMContentLoaded", initTimeAll);\n'
+                '  }\n'
+                '})();\n'
+                '</script>\n'
+            )
+
         resp_style = (
             '\n<style data-agri-responsive="1">\n'
             '@media screen {\n'
@@ -2489,9 +2830,10 @@ def inject_responsive_viewport_and_layout(response):
             '  input[type="text"], input[type="number"], input[type="tel"], input[type="password"], input[type="date"], input[type="time"], input[type="email"], select, textarea { font-size: 16px; }\n'
             '}\n'
             '</style>\n'
-        ) + date_style
+        ) + date_style + time_style
         resp_script = (
             date_script +
+            time_script +
             '<script data-agri-responsive="1">\n'
             '(function(){\n'
             '  function syncDeviceLayout(){\n'
@@ -4974,7 +5316,8 @@ def update_tractor_daily(sl_no):
                                rate = %s, advance_amount = %s, reason = %s, phone = %s
                            WHERE sl_no = %s""",
                         (_normalize_entry_date(request.form.get('s_date')), request.form.get('iname', '').strip(),
-                         request.form.get('start_time'), request.form.get('stop_time'),
+                         _normalize_entry_time(request.form.get('start_time')),
+                         _normalize_entry_time(request.form.get('stop_time')),
                          float(request.form.get('rate') or 0),
                          float(request.form.get('advance_amount') or 0),
                          reason, phone, sl_no))
@@ -5000,8 +5343,8 @@ def insert_tractor_daily():
     try:
         s_date = _normalize_entry_date(request.form.get('s_date'))
         iname = request.form.get('iname')
-        start_time = request.form.get('start_time')
-        stop_time = request.form.get('stop_time')
+        start_time = _normalize_entry_time(request.form.get('start_time'))
+        stop_time = _normalize_entry_time(request.form.get('stop_time'))
         rate = float(request.form.get('rate', 0))
         advance_amount = float(request.form.get('advance_amount', 0))
         reason = request.form.get('reason', '').strip()
@@ -7798,7 +8141,7 @@ def update_tractor(entry_id):
                             stop_time=%s, rate=%s, reason=%s
                         WHERE {pk}=%s""",
                     (_normalize_entry_date(request.form['sdate']), request.form['name_batayidar'], request.form['crop'],
-                     request.form['start_time'], request.form['stop_time'],
+                     _normalize_entry_time(request.form['start_time']), _normalize_entry_time(request.form['stop_time']),
                      request.form['rate'], request.form['reason'], entry_id))
         conn.commit()
         flash('✅ Entry updated successfully!', 'success')
@@ -7821,7 +8164,7 @@ def insert_tractor():
     try:
         cur.execute("INSERT INTO tractor (sdate, name_batayidar, crop, start_time, stop_time, rate, reason) VALUES (%s,%s,%s,%s,%s,%s,%s)",
                     (_normalize_entry_date(request.form['sdate']), request.form['name_batayidar'], request.form['crop'],
-                     request.form['start_time'], request.form['stop_time'],
+                     _normalize_entry_time(request.form['start_time']), _normalize_entry_time(request.form['stop_time']),
                      request.form['rate'], request.form['reason']))
         conn.commit()
         flash('Record saved successfully!', 'success')
@@ -7846,7 +8189,7 @@ def insert_threshar():
     try:
         cur.execute("INSERT INTO threshar (sdate, name_batayidar, crop, start_time, stop_time, rate, reason) VALUES (%s,%s,%s,%s,%s,%s,%s)",
                     (_normalize_entry_date(request.form['sdate']), request.form['name_batayidar'], request.form['crop'],
-                     request.form['start_time'], request.form['stop_time'],
+                     _normalize_entry_time(request.form['start_time']), _normalize_entry_time(request.form['stop_time']),
                      request.form['rate'], request.form['reason']))
         conn.commit()
         flash('Thresher record saved successfully!', 'success')

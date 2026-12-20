@@ -1050,28 +1050,29 @@
                     resetBtn.addEventListener('click', hideKeypad);
                 }
 
-                var formControls = Array.prototype.slice.call(
-                    dailyForm.querySelectorAll('input:not([type="hidden"]), select')
-                );
-
-                formControls.forEach(function (ctrl) {
-                    if (ctrl.dataset.keypad) {
-                        ctrl.addEventListener('focus', function () {
-                            openKeypadFor(ctrl);
-                        });
-                        ctrl.addEventListener('click', function () {
-                            openKeypadFor(ctrl);
-                        });
-                        ctrl.addEventListener('input', function () {
-                            if (activeNkInput === ctrl && !syncingFromKeypad) {
-                                pendingDot = false;
-                                freshOnFocus = false;
-                                updateNkPreview();
-                            }
-                        });
+                dailyForm.addEventListener('focusin', function (e) {
+                    var target = e.target;
+                    if (!target) return;
+                    if (target.dataset && target.dataset.keypad) {
+                        openKeypadFor(target);
                     } else {
-                        ctrl.addEventListener('focus', hideKeypad);
-                        ctrl.addEventListener('click', hideKeypad);
+                        hideKeypad();
+                    }
+                });
+
+                dailyForm.addEventListener('click', function (e) {
+                    var target = e.target;
+                    if (target && target.dataset && target.dataset.keypad) {
+                        openKeypadFor(target);
+                    }
+                });
+
+                dailyForm.addEventListener('input', function (e) {
+                    var target = e.target;
+                    if (target && activeNkInput === target && !syncingFromKeypad) {
+                        pendingDot = false;
+                        freshOnFocus = false;
+                        updateNkPreview();
                     }
                 });
 
@@ -1094,7 +1095,10 @@
                         }
 
                         if (action === 'next') {
-                            var enabled = formControls.filter(function (c) { return !c.disabled && !c.readOnly; });
+                            var liveControls = Array.prototype.slice.call(
+                                dailyForm.querySelectorAll('input:not([type="hidden"]):not(.agri-date-native):not(.agri-time-native), select')
+                            );
+                            var enabled = liveControls.filter(function (c) { return !c.disabled && !c.readOnly; });
                             var idx = enabled.indexOf(activeNkInput);
                             if (idx >= 0 && idx + 1 < enabled.length) {
                                 enabled[idx + 1].focus();
