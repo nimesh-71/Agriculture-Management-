@@ -8313,6 +8313,7 @@ def _hhmm(v):
 
 TRACTOR_REASON_OPTIONS = [
     ('बखरनी', 'बखरनी (Bakharani)'),
+    ('बुवाई', 'बोनी (sowing )'),
     ('प्लाऊ', 'प्लाऊ (Plough)'),
     ('ट्राली', 'ट्राली (Trolley)'),
     ('रोटरवेटर', 'रोटरवेटर (Rotavator)'),
