@@ -159,28 +159,47 @@ def normalize_name(s):
         return ""
     return unicodedata.normalize('NFC', str(s).strip())
 
+_DEVA_TO_ASCII_DIGITS = str.maketrans('०१२३४५६७८९', '0123456789')
+
+def _fmt_dt_en_ampm(dt, date_fmt='%d %b %Y'):
+    if not dt:
+        return ''
+    ampm = 'AM' if dt.hour < 12 else 'PM'
+    h12 = dt.strftime('%I')
+    return f"{dt.strftime(date_fmt)} {h12}:{dt.strftime('%M')} {ampm}"
+
 def fmt_time_12h(v):
     if v is None:
         return ''
     try:
-        if hasattr(v, 'strftime'):
-            return v.strftime('%I:%M %p').lstrip('0')
-        s = str(v).strip()
+        if hasattr(v, 'hour') and hasattr(v, 'minute'):
+            ampm = 'AM' if v.hour < 12 else 'PM'
+            h12 = v.hour % 12 or 12
+            return f"{h12}:{v.minute:02d} {ampm}"
+        s = str(v).strip().translate(_DEVA_TO_ASCII_DIGITS)
         for fmt in ('%H:%M:%S', '%H:%M'):
             try:
                 t = datetime.strptime(s, fmt).time()
-                return t.strftime('%I:%M %p').lstrip('0')
+                ampm = 'AM' if t.hour < 12 else 'PM'
+                h12 = t.hour % 12 or 12
+                return f"{h12}:{t.minute:02d} {ampm}"
             except ValueError:
                 continue
+        norm = _normalize_entry_time(s)
+        if norm:
+            t = datetime.strptime(norm, '%H:%M').time()
+            ampm = 'AM' if t.hour < 12 else 'PM'
+            h12 = t.hour % 12 or 12
+            return f"{h12}:{t.minute:02d} {ampm}"
         return s
     except Exception:
         return str(v)
 
 def _normalize_entry_date(raw_val):
-    s = (raw_val or '').strip()
+    s = (raw_val or '').strip().translate(_DEVA_TO_ASCII_DIGITS)
     if not s:
         return ''
-    for fmt in ('%Y-%m-%d', '%d/%m/%y', '%d-%m-%y', '%d.%m.%y', '%d/%m/%Y', '%d-%m-%Y', '%d.%m.%Y'):
+    for fmt in ('%Y-%m-%d', '%d/%m/%y', '%d-%m-%y', '%d.%m.%y', '%d/%m/%Y', '%d-%m-%Y', '%d.%m-%Y', '%d.%m.%Y'):
         try:
             return datetime.strptime(s, fmt).strftime('%Y-%m-%d')
         except ValueError:
@@ -188,21 +207,34 @@ def _normalize_entry_date(raw_val):
     return s
 
 def _normalize_entry_time(raw_val):
-    s = (raw_val or '').strip()
+    s = (raw_val or '').strip().translate(_DEVA_TO_ASCII_DIGITS)
     if not s:
         return ''
-    cleaned = re.sub(r'\s+', ' ', s).upper()
+    cleaned = re.sub(r'\s+', ' ', s)
     period = None
-    m_ampm = re.search(r'(?:^|\b|\d\s*)(A\.?M\.?|P\.?M\.?)\s*$', cleaned)
-    if m_ampm:
-        sfx = re.search(r'(A\.?M\.?|P\.?M\.?)\s*$', cleaned)
-        period = 'A' if sfx.group(1).startswith('A') else 'P'
-        cleaned = cleaned[:sfx.start()].strip()
+    # Recognize Hindi AM/PM words if entered from a Hindi mobile keyboard (prefix or suffix)
+    hi_am_pat = r'(पूर्वाह्न|पुर्वाह्न|सुबह|प्रातः|प्रात|सवेरे)'
+    hi_pm_pat = r'(अपराह्न|अपराहन|दोपहर|शाम|सायं|सांय|रात|रात्रि)'
+    hi_am = re.search(rf'(?:^{hi_am_pat}\s+|\s*{hi_am_pat}\s*$)', cleaned)
+    hi_pm = re.search(rf'(?:^{hi_pm_pat}\s+|\s*{hi_pm_pat}\s*$)', cleaned)
+    if hi_am:
+        period = 'A'
+        cleaned = (cleaned[:hi_am.start()] + ' ' + cleaned[hi_am.end():]).strip()
+    elif hi_pm:
+        period = 'P'
+        cleaned = (cleaned[:hi_pm.start()] + ' ' + cleaned[hi_pm.end():]).strip()
     else:
-        m_ap = re.search(r'([AP])\.?M?\.?\s*$', cleaned)
-        if m_ap:
-            period = m_ap.group(1)
-            cleaned = cleaned[:m_ap.start()].strip()
+        cleaned = cleaned.upper()
+        m_ampm = re.search(r'(?:^|\b|\d\s*)(A\.?M\.?|P\.?M\.?)\s*$', cleaned)
+        if m_ampm:
+            sfx = re.search(r'(A\.?M\.?|P\.?M\.?)\s*$', cleaned)
+            period = 'A' if sfx.group(1).startswith('A') else 'P'
+            cleaned = cleaned[:sfx.start()].strip()
+        else:
+            m_ap = re.search(r'([AP])\.?M?\.?\s*$', cleaned)
+            if m_ap:
+                period = m_ap.group(1)
+                cleaned = cleaned[:m_ap.start()].strip()
 
     body = cleaned.replace('.', ':')
     m_hms = re.match(r'^(\d{1,2}):(\d{2})(?::(\d{2}))?$', body)
@@ -237,6 +269,196 @@ def _normalize_entry_time(raw_val):
             raise ValueError(f"Invalid time '{raw_val}'. Hour must be between 00 and 23.")
 
     return f"{h:02d}:{m:02d}"
+
+_HI_COMMON_WORDS = {
+    'imli': 'इमली', 'wala': 'वाला', 'wale': 'वाले', 'wali': 'वाली', 'kisan': 'किसान',
+    'ram': 'राम', 'shyam': 'श्याम', 'ramesh': 'रमेश', 'suresh': 'सुरेश', 'rajesh': 'राजेश',
+    'mahesh': 'महेश', 'dinesh': 'दिनेश', 'ganesh': 'गणेश', 'mukesh': 'मुकेश', 'rakesh': 'राकेश',
+    'naresh': 'नरेश', 'umesh': 'उमेश', 'kamlesh': 'कमलेश', 'akhilesh': 'अखिलेश', 'nimesh': 'निमेश',
+    'kumar': 'कुमार', 'singh': 'सिंह', 'lal': 'लाल', 'patel': 'पटेल', 'sharma': 'शर्मा',
+    'verma': 'वर्मा', 'varma': 'वर्मा', 'yadav': 'यादव', 'dhakad': 'धाकड़', 'gujjar': 'गुर्जर',
+    'gurjar': 'गुर्जर', 'jat': 'जाट', 'pandey': 'पांडे', 'tiwari': 'तिवारी', 'mishra': 'मिश्रा',
+    'dubey': 'दुबे', 'shukla': 'शुक्ला', 'joshi': 'जोशी', 'meena': 'मीणा', 'chauhan': 'चौहान',
+    'rathore': 'राठौर', 'rawat': 'रावत', 'baba': 'बाबा', 'dada': 'दादा', 'ji': 'जी',
+    'bhai': 'भाई', 'prasad': 'प्रसाद', 'prakash': 'प्रकाश', 'shankar': 'शंकर', 'mohan': 'मोहन',
+    'sohan': 'सोहन', 'rohan': 'रोहन', 'gopal': 'गोपाल', 'krishna': 'कृष्ण', 'kishan': 'किशन',
+    'arjun': 'अर्जुन', 'bheem': 'भीम', 'bhim': 'भीम', 'vijay': 'विजय', 'ajay': 'अजय',
+    'sanjay': 'संजय', 'manoj': 'मनोज', 'vinod': 'विनोद', 'pramod': 'प्रमोद', 'ashok': 'अशोक',
+    'sunil': 'सुनील', 'anil': 'अनिल', 'rahul': 'राहुल', 'rohit': 'रोहित', 'amit': 'अमित',
+    'sumit': 'सुमित', 'ankit': 'अंकित', 'deepak': 'दीपक', 'dipak': 'दीपक', 'pawan': 'पवन',
+    'pavan': 'पवन', 'arun': 'अरुण', 'tarun': 'तरुण', 'varun': 'वरुण', 'karan': 'करण',
+    'ravi': 'रवि', 'kavi': 'कवि', 'hari': 'हरि', 'dev': 'देव', 'devi': 'देवी', 'bai': 'बाई',
+    'bhagwan': 'भगवान', 'narayan': 'नारायण', 'govind': 'गोविंद', 'kailash': 'कैलाश',
+    'santosh': 'संतोष', 'bharat': 'भारत', 'lakhan': 'लखन', 'laxman': 'लक्ष्मण',
+    'lakshman': 'लक्ष्मण', 'hanuman': 'हनुमान', 'bablu': 'बबलू', 'pappu': 'पप्पू',
+    'raju': 'राजू', 'sonu': 'सोनू', 'monu': 'मोनू', 'chotu': 'छोटू', 'chhotu': 'छोटू',
+    'guddu': 'गुड्डू', 'bittu': 'बिट्टू', 'munna': 'मुन्ना', 'pintu': 'पिंटू',
+    'rinku': 'रिंकू', 'tinku': 'टिंकू', 'kalu': 'कालू', 'bhura': 'भूरा', 'balram': 'बलराम',
+    'sitaram': 'सीताराम', 'radheshyam': 'राधेश्याम', 'omprakash': 'ओमप्रकाश', 'prem': 'प्रेम',
+    'dileep': 'दिलीप', 'dilip': 'दिलीप', 'sandeep': 'संदीप', 'sandip': 'संदीप',
+    'pradeep': 'प्रदीप', 'pradip': 'प्रदीप', 'kuldeep': 'कुलदीप', 'kuldip': 'कुलदीप',
+    'chhotelal': 'छोटेलाल', 'rampal': 'रामपाल', 'ramlal': 'रामलाल', 'shyamlal': 'श्यामलाल',
+    'mohanlal': 'मोहनलाल', 'babulal': 'बाबूलाल', 'chandan': 'चंदन', 'narendra': 'नरेंद्र',
+    'surendra': 'सुरेंद्र', 'mahendra': 'महेंद्र', 'rajendra': 'राजेंद्र', 'devendra': 'देवेंद्र',
+    'jitendra': 'जितेंद्र', 'dharmendra': 'धर्मेंद्र', 'ravindra': 'रविंद्र', 'khemraj': 'खेमराज',
+    'khet': 'खेत', 'gaon': 'गाँव', 'mandir': 'मंदिर', 'nadi': 'नदी', 'road': 'रोड',
+    'bazaar': 'बाज़ार', 'bajar': 'बाजार', 'nagar': 'नगर', 'pur': 'पुर', 'garh': 'गढ़',
+}
+
+_HI_CONS_MAP = [
+    ('ksh', 'क्ष'), ('gya', 'ज्ञ'), ('shr', 'श्र'), ('chh', 'छ'),
+    ('kh', 'ख'), ('gh', 'घ'), ('ch', 'च'), ('jh', 'झ'), ('th', 'थ'),
+    ('dh', 'ध'), ('ph', 'फ'), ('bh', 'भ'), ('sh', 'श'), ('ng', 'ंग'),
+    ('ny', 'ञ'), ('gy', 'ज्ञ'), ('tr', 'त्र'),
+    ('k', 'क'), ('g', 'ग'), ('c', 'क'), ('j', 'ज'), ('t', 'त'),
+    ('d', 'द'), ('n', 'न'), ('p', 'प'), ('f', 'फ'), ('b', 'ब'),
+    ('m', 'म'), ('y', 'य'), ('r', 'र'), ('l', 'ल'), ('v', 'व'),
+    ('w', 'व'), ('s', 'स'), ('h', 'ह'), ('z', 'ज़'), ('q', 'क'), ('x', 'क्स'),
+]
+
+_HI_VOWELS_INDEP = [
+    ('aa', 'आ'), ('ee', 'ई'), ('oo', 'ऊ'), ('ai', 'ऐ'), ('au', 'औ'),
+    ('ou', 'औ'), ('ei', 'ऐ'), ('ri', 'ऋ'),
+    ('a', 'अ'), ('i', 'इ'), ('u', 'उ'), ('e', 'ए'), ('o', 'ओ'),
+]
+
+_HI_VOWELS_MATRA = [
+    ('aa', 'ा'), ('ee', 'ी'), ('oo', 'ू'), ('ai', 'ै'), ('au', 'ौ'),
+    ('ou', 'ौ'), ('ei', 'ै'),
+    ('a', ''), ('i', 'ि'), ('u', 'ु'), ('e', 'े'), ('o', 'ो'),
+]
+
+def _transliterate_word_to_hindi(word):
+    w = (word or '').strip()
+    if not w:
+        return ''
+    if not re.search(r'[A-Za-z]', w):
+        return w
+    low = w.lower()
+    if low in _HI_COMMON_WORDS:
+        return _HI_COMMON_WORDS[low]
+
+    out = []
+    i = 0
+    n = len(low)
+    while i < n:
+        ch = low[i]
+        if not ('a' <= ch <= 'z'):
+            out.append(ch)
+            i += 1
+            continue
+        matched_c = None
+        for pat, dev in _HI_CONS_MAP:
+            if low.startswith(pat, i):
+                matched_c = (pat, dev)
+                break
+        if matched_c:
+            pat, dev = matched_c
+            i += len(pat)
+            # Check vowel matra after consonant
+            matched_v = None
+            for vpat, matra in _HI_VOWELS_MATRA:
+                if low.startswith(vpat, i):
+                    matched_v = (vpat, matra)
+                    break
+            if matched_v:
+                vpat, matra = matched_v
+                # Final single 'a' in Hindi names often sounds like 'ा' (e.g., wala, sharma, rana)
+                if vpat == 'a' and i + 1 == n and len(low) >= 3:
+                    out.append(dev + 'ा')
+                else:
+                    out.append(dev + matra)
+                i += len(vpat)
+            else:
+                # Word-final consonant stays unhalanted (inherent schwa dropped in speech)
+                if i >= n or not ('a' <= low[i] <= 'z'):
+                    out.append(dev)
+                elif pat == 'n' and low[i] in ('g', 'k', 'c', 'j', 't', 'd', 'p', 'b', 's'):
+                    out.append('ं')
+                elif pat == 'm' and low[i] in ('p', 'b', 'f', 'v', 'w'):
+                    out.append('ं')
+                else:
+                    out.append(dev + '्')
+            continue
+        matched_iv = None
+        for vpat, dev in _HI_VOWELS_INDEP:
+            if low.startswith(vpat, i):
+                matched_iv = (vpat, dev)
+                break
+        if matched_iv:
+            vpat, dev = matched_iv
+            out.append(dev)
+            i += len(vpat)
+        else:
+            i += 1
+    return ''.join(out)
+
+def _transliterate_to_hindi(text):
+    s = str(text or '')
+    if not s or not re.search(r'[A-Za-z]', s):
+        return s.strip()
+    parts = re.split(r'([A-Za-z]+)', s)
+    converted = [
+        _transliterate_word_to_hindi(p) if re.fullmatch(r'[A-Za-z]+', p) else p
+        for p in parts
+    ]
+    return re.sub(r'\s+', ' ', ''.join(converted)).strip()
+
+def _google_transliterate_hi_candidates(text, num=5):
+    q = (text or '').strip()
+    if not q:
+        return []
+    fallback = _transliterate_to_hindi(q)
+    if not re.search(r'[A-Za-z]', q):
+        return [q]
+    try:
+        api_url = (
+            'https://inputtools.google.com/request?text='
+            + urllib.parse.quote(q)
+            + f'&itc=hi-t-i0-und&num={int(num)}&cp=0&cs=1&ie=utf-8&oe=utf-8'
+        )
+        req = urllib.request.Request(api_url, headers={'User-Agent': 'Mozilla/5.0'})
+        with urllib.request.urlopen(req, timeout=2.5) as resp:
+            data = json.loads(resp.read().decode('utf-8'))
+        if isinstance(data, list) and len(data) >= 2 and data[0] == 'SUCCESS':
+            groups = data[1] or []
+            if groups and len(groups) == 1 and isinstance(groups[0], list) and len(groups[0]) >= 2:
+                cands = [str(c).strip() for c in (groups[0][1] or []) if str(c).strip() and not re.search(r'[A-Za-z]', str(c))]
+                if cands:
+                    if fallback and fallback not in cands:
+                        cands.append(fallback)
+                    return cands[:num]
+            elif groups:
+                # Multi-word phrase: stitch first candidate of each chunk
+                stitched = []
+                for g in groups:
+                    if isinstance(g, list) and len(g) >= 2 and g[1]:
+                        stitched.append(str(g[1][0]).strip())
+                    elif isinstance(g, list) and g:
+                        stitched.append(_transliterate_to_hindi(str(g[0])))
+                phrase = re.sub(r'\s+', ' ', ' '.join(stitched)).strip()
+                if phrase and not re.search(r'[A-Za-z]', phrase):
+                    cands = [phrase]
+                    if fallback and fallback != phrase:
+                        cands.append(fallback)
+                    return cands
+    except Exception:
+        pass
+    return [fallback] if fallback else []
+
+def _normalize_hindi_farmer_name(raw_name):
+    s = unicodedata.normalize('NFC', re.sub(r'\s+', ' ', str(raw_name or '')).strip())
+    if not s:
+        return ''
+    if not re.search(r'[A-Za-z]', s):
+        return s
+    cands = _google_transliterate_hi_candidates(s, num=1)
+    best = cands[0] if cands else _transliterate_to_hindi(s)
+    # Guarantee no English ASCII letters remain
+    best = re.sub(r'[A-Za-z]+', lambda m: _transliterate_word_to_hindi(m.group(0)), best)
+    best = re.sub(r'\s+', ' ', best).strip()
+    return best
+
 
 def fmt_duration(v):
     if v is None:
@@ -2554,23 +2776,34 @@ def inject_responsive_viewport_and_layout(response):
                 '    if (h12 === 0) h12 = 12;\n'
                 '    return { hh24: pad2(h) + ":" + pad2(min), disp: pad2(h12) + ":" + pad2(min), period: period };\n'
                 '  }\n'
+                '  function toAsciiDigits(val){\n'
+                '    return String(val == null ? "" : val).replace(/[०-९]/g, function(ch){ return String(ch.charCodeAt(0) - 0x0966); });\n'
+                '  }\n'
                 '  function parseManualTime(raw, activePeriod){\n'
                 '    if (raw == null) return null;\n'
-                '    var s = String(raw).trim().toUpperCase();\n'
+                '    var s = toAsciiDigits(raw).trim();\n'
                 '    if (!s) return { empty: true, hh24: "", disp: "", period: activePeriod || "AM" };\n'
                 '    var explicit = null;\n'
-                '    var mSuffix = /\\b(A\\.?M\\.?|P\\.?M\\.?)\\s*$/.exec(s);\n'
-                '    if (mSuffix) {\n'
-                '      explicit = mSuffix[1].charAt(0) === "A" ? "AM" : "PM";\n'
-                '      s = s.slice(0, mSuffix.index).trim();\n'
+                '    var hiAm = /(पूर्वाह्न|पुर्वाह्न|सुबह|प्रातः|प्रात|सवेरे)\\s*$/.exec(s);\n'
+                '    var hiPm = /(अपराह्न|अपराहन|दोपहर|शाम|सायं|सांय|रात|रात्रि)\\s*$/.exec(s);\n'
+                '    if (hiAm) {\n'
+                '      explicit = "AM";\n'
+                '      s = s.slice(0, hiAm.index).trim();\n'
+                '    } else if (hiPm) {\n'
+                '      explicit = "PM";\n'
+                '      s = s.slice(0, hiPm.index).trim();\n'
                 '    } else {\n'
-                '      var mShort = /([AP])\\.?M?\\.?\\s*$/.exec(s);\n'
-                '      if (mShort && !/\\d$/.test(s.slice(0, mShort.index))) {\n'
-                '        explicit = mShort[1] === "A" ? "AM" : "PM";\n'
-                '        s = s.slice(0, mShort.index).trim();\n'
-                '      } else if (mShort && /\\d$/.test(s.slice(0, mShort.index))) {\n'
-                '        explicit = mShort[1] === "A" ? "AM" : "PM";\n'
-                '        s = s.slice(0, mShort.index).trim();\n'
+                '      s = s.toUpperCase();\n'
+                '      var mSuffix = /\\b(A\\.?M\\.?|P\\.?M\\.?)\\s*$/.exec(s);\n'
+                '      if (mSuffix) {\n'
+                '        explicit = mSuffix[1].charAt(0) === "A" ? "AM" : "PM";\n'
+                '        s = s.slice(0, mSuffix.index).trim();\n'
+                '      } else {\n'
+                '        var mShort = /([AP])\\.?M?\\.?\\s*$/.exec(s);\n'
+                '        if (mShort) {\n'
+                '          explicit = mShort[1] === "A" ? "AM" : "PM";\n'
+                '          s = s.slice(0, mShort.index).trim();\n'
+                '        }\n'
                 '      }\n'
                 '    }\n'
                 '    var body = s.replace(/\\./g, ":");\n'
@@ -2608,20 +2841,29 @@ def inject_responsive_viewport_and_layout(response):
                 '  function enhanceTimeInput(nativeInput){\n'
                 '    if (!nativeInput || nativeInput.dataset.agriTimeDone === "1") return;\n'
                 '    nativeInput.dataset.agriTimeDone = "1";\n'
+                '    nativeInput.setAttribute("lang", "en");\n'
+                '    nativeInput.setAttribute("translate", "no");\n'
+                '    nativeInput.classList.add("notranslate");\n'
                 '    var wrap = document.createElement("div");\n'
-                '    wrap.className = "agri-time-wrap";\n'
+                '    wrap.className = "agri-time-wrap notranslate";\n'
+                '    wrap.setAttribute("translate", "no");\n'
+                '    wrap.setAttribute("lang", "en");\n'
+                '    wrap.setAttribute("dir", "ltr");\n'
                 '    var main = document.createElement("div");\n'
                 '    main.className = "agri-time-main";\n'
                 '    var parent = nativeInput.parentNode;\n'
                 '    parent.insertBefore(wrap, nativeInput);\n'
                 '    var displayInput = document.createElement("input");\n'
                 '    displayInput.type = "text";\n'
-                '    displayInput.className = (nativeInput.className ? nativeInput.className + " " : "") + "agri-time-display";\n'
+                '    displayInput.className = (nativeInput.className ? nativeInput.className + " " : "") + "agri-time-display notranslate";\n'
                 '    if (nativeInput.getAttribute("style")) displayInput.setAttribute("style", nativeInput.getAttribute("style"));\n'
                 '    displayInput.placeholder = "hh:mm";\n'
                 '    displayInput.setAttribute("inputmode", "decimal");\n'
-                '    displayInput.setAttribute("maxlength", "11");\n'
+                '    displayInput.setAttribute("maxlength", "14");\n'
                 '    displayInput.setAttribute("autocomplete", "off");\n'
+                '    displayInput.setAttribute("lang", "en");\n'
+                '    displayInput.setAttribute("translate", "no");\n'
+                '    displayInput.setAttribute("dir", "ltr");\n'
                 '    displayInput.setAttribute("aria-label", "Manual Time (hh:mm)");\n'
                 '    displayInput.required = nativeInput.required;\n'
                 '    displayInput.disabled = nativeInput.disabled;\n'
@@ -2639,19 +2881,24 @@ def inject_responsive_viewport_and_layout(response):
                 '    main.appendChild(clockIcon);\n'
                 '    main.appendChild(nativeInput);\n'
                 '    var ampmWrap = document.createElement("div");\n'
-                '    ampmWrap.className = "agri-time-ampm";\n'
+                '    ampmWrap.className = "agri-time-ampm notranslate";\n'
+                '    ampmWrap.setAttribute("translate", "no");\n'
+                '    ampmWrap.setAttribute("lang", "en");\n'
+                '    ampmWrap.setAttribute("dir", "ltr");\n'
                 '    ampmWrap.setAttribute("role", "group");\n'
                 '    ampmWrap.setAttribute("aria-label", "AM or PM");\n'
                 '    var amBtn = document.createElement("button");\n'
-                '    amBtn.type = "button"; amBtn.textContent = "AM"; amBtn.disabled = nativeInput.disabled;\n'
+                '    amBtn.type = "button"; amBtn.textContent = "AM"; amBtn.className = "notranslate"; amBtn.setAttribute("translate", "no"); amBtn.setAttribute("lang", "en"); amBtn.disabled = nativeInput.disabled;\n'
                 '    var pmBtn = document.createElement("button");\n'
-                '    pmBtn.type = "button"; pmBtn.textContent = "PM"; pmBtn.disabled = nativeInput.disabled;\n'
+                '    pmBtn.type = "button"; pmBtn.textContent = "PM"; pmBtn.className = "notranslate"; pmBtn.setAttribute("translate", "no"); pmBtn.setAttribute("lang", "en"); pmBtn.disabled = nativeInput.disabled;\n'
                 '    ampmWrap.appendChild(amBtn);\n'
                 '    ampmWrap.appendChild(pmBtn);\n'
                 '    wrap.appendChild(main);\n'
                 '    wrap.appendChild(ampmWrap);\n'
                 '    var activePeriod = "AM";\n'
                 '    function setPeriod(p){\n'
+                '      if (amBtn.textContent !== "AM") amBtn.textContent = "AM";\n'
+                '      if (pmBtn.textContent !== "PM") pmBtn.textContent = "PM";\n'
                 '      activePeriod = (p === "PM") ? "PM" : "AM";\n'
                 '      amBtn.classList.toggle("is-active", activePeriod === "AM");\n'
                 '      pmBtn.classList.toggle("is-active", activePeriod === "PM");\n'
@@ -2701,7 +2948,7 @@ def inject_responsive_viewport_and_layout(response):
                 '        protoDesc.set.call(nativeInput, "");\n'
                 '        return;\n'
                 '      }\n'
-                '      var stripped = t.replace(/\\s*(A\\.?M\\.?|P\\.?M\\.?)\\s*$/i, "").trim();\n'
+                '      var stripped = toAsciiDigits(t).replace(/\\s*(A\\.?M\\.?|P\\.?M\\.?|पूर्वाह्न|पुर्वाह्न|सुबह|प्रातः|प्रात|सवेरे|अपराह्न|अपराहन|दोपहर|शाम|सायं|सांय|रात|रात्रि)\\s*$/i, "").trim();\n'
                 '      var parsed = parseManualTime(stripped, activePeriod);\n'
                 '      if (parsed && !parsed.empty) {\n'
                 '        protoDesc.set.call(nativeInput, parsed.hh24);\n'
@@ -2714,13 +2961,13 @@ def inject_responsive_viewport_and_layout(response):
                 '    amBtn.addEventListener("click", function(){ handlePeriodClick("AM"); });\n'
                 '    pmBtn.addEventListener("click", function(){ handlePeriodClick("PM"); });\n'
                 '    displayInput.addEventListener("input", function(){\n'
-                '      var t = displayInput.value.trim();\n'
+                '      var t = toAsciiDigits(displayInput.value).trim();\n'
                 '      if (!t) {\n'
                 '        protoDesc.set.call(nativeInput, "");\n'
                 '        displayInput.setCustomValidity("");\n'
                 '        return;\n'
                 '      }\n'
-                '      var ready = /^(\\d{1,2}[:.]\\d{2}|\\d{3,4})(\\s*[AP]\\.?M?\\.?)?$/i.test(t);\n'
+                '      var ready = /^(\\d{1,2}[:.]\\d{2}|\\d{3,4})(\\s*(?:[AP]\\.?M?\\.?|पूर्वाह्न|पुर्वाह्न|सुबह|प्रातः|प्रात|सवेरे|अपराह्न|अपराहन|दोपहर|शाम|सायं|सांय|रात|रात्रि))?$/i.test(t);\n'
                 '      if (ready) {\n'
                 '        var parsed = parseManualTime(t, activePeriod);\n'
                 '        if (parsed && !parsed.empty) {\n'
@@ -2731,7 +2978,7 @@ def inject_responsive_viewport_and_layout(response):
                 '      }\n'
                 '    });\n'
                 '    displayInput.addEventListener("blur", function(){\n'
-                '      var t = displayInput.value.trim();\n'
+                '      var t = toAsciiDigits(displayInput.value).trim();\n'
                 '      if (!t) {\n'
                 '        protoDesc.set.call(nativeInput, "");\n'
                 '        displayInput.setCustomValidity("");\n'
@@ -5283,10 +5530,18 @@ def tractor_daily_form():
                            entries=entries,
                            edit_entry=edit_entry,
                            today=datetime.now().strftime('%Y-%m-%d'),
-                           now_str=datetime.now().strftime('%d %b %Y %I:%M %p'),
+                           now_str=_fmt_dt_en_ampm(datetime.now(), '%d %b %Y'),
                            total_amount=total_amount,
                            total_advance=total_advance,
                            total_balance=total_balance)
+
+@app.route("/api/transliterate_hi")
+def api_transliterate_hi():
+    q = (request.args.get('q') or '').strip()
+    if not q:
+        return jsonify({'ok': True, 'candidates': []})
+    cands = _google_transliterate_hi_candidates(q, num=5)
+    return jsonify({'ok': True, 'candidates': cands})
 
 @app.route("/update/daily_tractor/<int:sl_no>", methods=["POST"])
 def update_tractor_daily(sl_no):
@@ -5302,7 +5557,7 @@ def update_tractor_daily(sl_no):
             flash("Entry not found.", "error")
             return redirect(url_for('tractor_daily_form'))
 
-        phone = request.form.get('phone', '').strip()
+        phone = request.form.get('phone', '').strip().translate(_DEVA_TO_ASCII_DIGITS)
         reason = request.form.get('reason', '').strip()
 
         if _daily_entry_locked(cur, conn, sl_no, bool(row[0])):
@@ -5311,11 +5566,15 @@ def update_tractor_daily(sl_no):
                         (phone, reason, sl_no))
             note = " (payments exist, so only phone and reason were changed)"
         else:
+            iname_hi = _normalize_hindi_farmer_name(request.form.get('iname', ''))
+            if not iname_hi:
+                flash("कृपया किसान का नाम हिन्दी में लिखें।", "error")
+                return redirect(url_for('tractor_daily_form', edit=sl_no))
             cur.execute("""UPDATE daily_tractor
                            SET s_date = %s, iname = %s, start_time = %s, stop_time = %s,
                                rate = %s, advance_amount = %s, reason = %s, phone = %s
                            WHERE sl_no = %s""",
-                        (_normalize_entry_date(request.form.get('s_date')), request.form.get('iname', '').strip(),
+                        (_normalize_entry_date(request.form.get('s_date')), iname_hi,
                          _normalize_entry_time(request.form.get('start_time')),
                          _normalize_entry_time(request.form.get('stop_time')),
                          float(request.form.get('rate') or 0),
@@ -5342,13 +5601,16 @@ def insert_tractor_daily():
     cur = conn.cursor()
     try:
         s_date = _normalize_entry_date(request.form.get('s_date'))
-        iname = request.form.get('iname')
+        iname = _normalize_hindi_farmer_name(request.form.get('iname', ''))
+        if not iname:
+            flash("कृपया किसान का नाम हिन्दी में लिखें।", "error")
+            return redirect(url_for('tractor_daily_form'))
         start_time = _normalize_entry_time(request.form.get('start_time'))
         stop_time = _normalize_entry_time(request.form.get('stop_time'))
         rate = float(request.form.get('rate', 0))
         advance_amount = float(request.form.get('advance_amount', 0))
         reason = request.form.get('reason', '').strip()
-        phone = request.form.get('phone', '').strip()
+        phone = request.form.get('phone', '').strip().translate(_DEVA_TO_ASCII_DIGITS)
         cur.execute("""INSERT INTO daily_tractor
                        (s_date, iname, start_time, stop_time, rate, advance_amount, reason, phone)
                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
@@ -5426,7 +5688,7 @@ def _build_tractor_receipt_html(rows, padded=False):
         </div>
         """
 
-    print_date = datetime.now().strftime('%d/%m/%Y %I:%M %p')
+    print_date = _fmt_dt_en_ampm(datetime.now(), '%d/%m/%Y')
     body_pad = "10px 14px" if padded else "0"
     body_width = "380px" if padded else "76mm"
 
@@ -5537,7 +5799,7 @@ def _build_tractor_receipt_pdf_reportlab(rows):
 
     elems = [
         Paragraph("Tractor Report", hdr_title),
-        Paragraph(datetime.now().strftime('%d/%m/%Y %I:%M %p'), hdr_meta),
+        Paragraph(_fmt_dt_en_ampm(datetime.now(), '%d/%m/%Y'), hdr_meta),
         Spacer(1, 2*mm),
     ]
     labels = {

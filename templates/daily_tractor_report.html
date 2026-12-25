@@ -111,6 +111,24 @@
         }
         .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(63,107,51,0.12); }
         .form-group input:disabled, .form-group select:disabled { background: #f3efe0; color: var(--ink-soft); cursor: not-allowed; }
+        .hi-name-badge {
+            display: inline-flex; align-items: center; padding: 1px 6px; margin-left: 2px;
+            border-radius: 4px; background: #edf7e8; border: 1px solid #b8d8ab;
+            color: var(--green-deep); font-size: 10px; font-weight: 700; line-height: 1.4;
+        }
+        .hi-suggest-bar {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+            margin-top: 6px;
+        }
+        .hi-suggest-chip {
+            display: inline-flex; align-items: center; padding: 3px 9px;
+            border-radius: 6px; border: 1px solid var(--rule); background: #fdfbf2;
+            color: var(--ink); font-size: 12.5px; font-weight: 600;
+            cursor: pointer; font-family: inherit; transition: all .15s;
+        }
+        .hi-suggest-chip:hover, .hi-suggest-chip.is-primary {
+            background: #edf7e8; border-color: var(--green); color: var(--green-deep);
+        }
         .form-actions { display: flex; align-items: center; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--rule-soft); flex-wrap: wrap; }
 
         .btn {
@@ -325,7 +343,7 @@
                 </div>
             </div>
             <div class="header-right">
-                <span class="date-pill"><i class="fas fa-calendar-alt"></i> {{ now_str|default('') }}</span>
+                <span class="date-pill notranslate" translate="no" lang="en"><i class="fas fa-calendar-alt"></i> {{ now_str|default('') }}</span>
                 <a href="{{ url_for('home') }}" class="btn-dash"><i class="fas fa-home"></i> Dashboard</a>
             </div>
         </header>
@@ -368,9 +386,10 @@
                         </div>
 
                         <div class="form-group">
-                            <label for="iname"><i class="fas fa-user"></i> Farmer Name <span class="req">*</span></label>
+                            <label for="iname"><i class="fas fa-user"></i> Farmer Name <span class="hi-name-badge" lang="hi">हिन्दी</span> <span class="req">*</span></label>
                             <input type="text" id="iname" name="iname" list="farmerNameList" required autocomplete="off"
-                                   placeholder="Enter farmer name"
+                                   lang="hi" spellcheck="false" autocapitalize="off" autocorrect="off"
+                                   placeholder="किसान का नाम हिन्दी में लिखें (e.g. ramesh → रमेश)"
                                    value="{{ active_edit.iname if active_edit else (selected_farmer or '') }}"
                                    {% if active_edit and active_edit.locked %}disabled{% endif %}>
                             <datalist id="farmerNameList">
@@ -378,6 +397,7 @@
                                 <option value="{{ n }}"></option>
                                 {% endfor %}
                             </datalist>
+                            <div id="hiSuggestBar" class="hi-suggest-bar is-hidden" aria-live="polite"></div>
                         </div>
 
                         <div class="form-group">
@@ -398,14 +418,14 @@
 
                         <div class="form-group">
                             <label for="start_time"><i class="fas fa-clock"></i> Start Time <span class="req">*</span></label>
-                            <input type="time" id="start_time" name="start_time" required
+                            <input type="time" id="start_time" name="start_time" required lang="en" translate="no" class="notranslate"
                                    value="{{ active_edit.start_val if active_edit else '' }}"
                                    {% if active_edit and active_edit.locked %}disabled{% endif %}>
                         </div>
 
                         <div class="form-group">
                             <label for="stop_time"><i class="fas fa-stopwatch"></i> Stop Time <span class="req">*</span></label>
-                            <input type="time" id="stop_time" name="stop_time" required
+                            <input type="time" id="stop_time" name="stop_time" required lang="en" translate="no" class="notranslate"
                                    value="{{ active_edit.stop_val if active_edit else '' }}"
                                    {% if active_edit and active_edit.locked %}disabled{% endif %}>
                         </div>
@@ -517,8 +537,8 @@
                                 <td class="mono">{{ e.date_str }}</td>
                                 <td class="farmer-cell">{{ e.iname }}</td>
                                 <td class="mono">{{ e.phone }}</td>
-                                <td class="mono">{{ e.start_str }}</td>
-                                <td class="mono">{{ e.stop_str }}</td>
+                                <td class="mono notranslate" translate="no" lang="en">{{ e.start_str }}</td>
+                                <td class="mono notranslate" translate="no" lang="en">{{ e.stop_str }}</td>
                                 <td class="mono">{{ e.total_time }}</td>
                                 <td class="mono">&#8377;{{ '%.2f'|format(e.rate) }}</td>
                                 <td class="mono amount-cell">&#8377;{{ '%.2f'|format(e.amount) }}</td>
@@ -702,13 +722,352 @@
                 syncFilterWhatsappState();
             }
 
+            // Hindi-only farmer name transliteration (offline phonetic + /api/transliterate_hi refinement)
+            var hiSuggestBar = document.getElementById('hiSuggestBar');
+            var HI_COMMON_WORDS = {
+                imli: 'इमली', wala: 'वाला', wale: 'वाले', wali: 'वाली', kisan: 'किसान',
+                ram: 'राम', shyam: 'श्याम', ramesh: 'रमेश', suresh: 'सुरेश', rajesh: 'राजेश',
+                mahesh: 'महेश', dinesh: 'दिनेश', ganesh: 'गणेश', mukesh: 'मुकेश', rakesh: 'राकेश',
+                naresh: 'नरेश', umesh: 'उमेश', kamlesh: 'कमलेश', akhilesh: 'अखिलेश', nimesh: 'निमेश',
+                kumar: 'कुमार', singh: 'सिंह', lal: 'लाल', patel: 'पटेल', sharma: 'शर्मा',
+                verma: 'वर्मा', varma: 'वर्मा', yadav: 'यादव', dhakad: 'धाकड़', gujjar: 'गुर्जर',
+                gurjar: 'गुर्जर', jat: 'जाट', pandey: 'पांडे', tiwari: 'तिवारी', mishra: 'मिश्रा',
+                dubey: 'दुबे', shukla: 'शुक्ला', joshi: 'जोशी', meena: 'मीणा', chauhan: 'चौहान',
+                rathore: 'राठौर', rawat: 'रावत', baba: 'बाबा', dada: 'दादा', ji: 'जी',
+                bhai: 'भाई', prasad: 'प्रसाद', prakash: 'प्रकाश', shankar: 'शंकर', mohan: 'मोहन',
+                sohan: 'सोहन', rohan: 'रोहन', gopal: 'गोपाल', krishna: 'कृष्ण', kishan: 'किशन',
+                arjun: 'अर्जुन', bheem: 'भीम', bhim: 'भीम', vijay: 'विजय', ajay: 'अजय',
+                sanjay: 'संजय', manoj: 'मनोज', vinod: 'विनोद', pramod: 'प्रमोद', ashok: 'अशोक',
+                sunil: 'सुनील', anil: 'अनिल', rahul: 'राहुल', rohit: 'रोहित', amit: 'अमित',
+                sumit: 'सुमित', ankit: 'अंकित', deepak: 'दीपक', dipak: 'दीपक', pawan: 'पवन',
+                pavan: 'पवन', arun: 'अरुण', tarun: 'तरुण', varun: 'वरुण', karan: 'करण',
+                ravi: 'रवि', kavi: 'कवि', hari: 'हरि', dev: 'देव', devi: 'देवी', bai: 'बाई',
+                bhagwan: 'भगवान', narayan: 'नारायण', govind: 'गोविंद', kailash: 'कैलाश',
+                santosh: 'संतोष', bharat: 'भारत', lakhan: 'लखन', laxman: 'लक्ष्मण',
+                lakshman: 'लक्ष्मण', hanuman: 'हनुमान', bablu: 'बबलू', pappu: 'पप्पू',
+                raju: 'राजू', sonu: 'सोनू', monu: 'मोनू', chotu: 'छोटू', chhotu: 'छोटू',
+                guddu: 'गुड्डू', bittu: 'बिट्टू', munna: 'मुन्ना', pintu: 'पिंटू',
+                rinku: 'रिंकू', tinku: 'टिंकू', kalu: 'कालू', bhura: 'भूरा', balram: 'बलराम',
+                sitaram: 'सीताराम', radheshyam: 'राधेश्याम', omprakash: 'ओमप्रकाश', prem: 'प्रेम',
+                dileep: 'दिलीप', dilip: 'दिलीप', sandeep: 'संदीप', sandip: 'संदीप',
+                pradeep: 'प्रदीप', pradip: 'प्रदीप', kuldeep: 'कुलदीप', kuldip: 'कुलदीप',
+                chhotelal: 'छोटेलाल', rampal: 'रामपाल', ramlal: 'रामलाल', shyamlal: 'श्यामलाल',
+                mohanlal: 'मोहनलाल', babulal: 'बाबूलाल', chandan: 'चंदन', narendra: 'नरेंद्र',
+                surendra: 'सुरेंद्र', mahendra: 'महेंद्र', rajendra: 'राजेंद्र', devendra: 'देवेंद्र',
+                jitendra: 'जितेंद्र', dharmendra: 'धर्मेंद्र', ravindra: 'रविंद्र', khemraj: 'खेमराज',
+                khet: 'खेत', gaon: 'गाँव', mandir: 'मंदिर', nadi: 'नदी', road: 'रोड',
+                bazaar: 'बाज़ार', bajar: 'बाजार', nagar: 'नगर', pur: 'पुर', garh: 'गढ़'
+            };
+            var HI_CONS_MAP = [
+                ['ksh', 'क्ष'], ['gya', 'ज्ञ'], ['shr', 'श्र'], ['chh', 'छ'],
+                ['kh', 'ख'], ['gh', 'घ'], ['ch', 'च'], ['jh', 'झ'], ['th', 'थ'],
+                ['dh', 'ध'], ['ph', 'फ'], ['bh', 'भ'], ['sh', 'श'], ['ng', 'ंग'],
+                ['ny', 'ञ'], ['gy', 'ज्ञ'], ['tr', 'त्र'],
+                ['k', 'क'], ['g', 'ग'], ['c', 'क'], ['j', 'ज'], ['t', 'त'],
+                ['d', 'द'], ['n', 'न'], ['p', 'प'], ['f', 'फ'], ['b', 'ब'],
+                ['m', 'म'], ['y', 'य'], ['r', 'र'], ['l', 'ल'], ['v', 'व'],
+                ['w', 'व'], ['s', 'स'], ['h', 'ह'], ['z', 'ज़'], ['q', 'क'], ['x', 'क्स']
+            ];
+            var HI_VOWELS_INDEP = [
+                ['aa', 'आ'], ['ee', 'ई'], ['oo', 'ऊ'], ['ai', 'ऐ'], ['au', 'औ'],
+                ['ou', 'औ'], ['ei', 'ऐ'], ['ri', 'ऋ'],
+                ['a', 'अ'], ['i', 'इ'], ['u', 'उ'], ['e', 'ए'], ['o', 'ओ']
+            ];
+            var HI_VOWELS_MATRA = [
+                ['aa', 'ा'], ['ee', 'ी'], ['oo', 'ू'], ['ai', 'ै'], ['au', 'ौ'],
+                ['ou', 'ौ'], ['ei', 'ै'],
+                ['a', ''], ['i', 'ि'], ['u', 'ु'], ['e', 'े'], ['o', 'ो']
+            ];
+            var hiWordCache = {};
+            var hiSuggestTimer = null;
+            var hiSuggestSeq = 0;
+            var hiIsComposing = false;
+
+            function hasEnglishLetters(text) {
+                return /[A-Za-z]/.test(String(text || ''));
+            }
+
+            function toHindiWord(word) {
+                var w = String(word || '').trim();
+                if (!w || !hasEnglishLetters(w)) return w;
+                var low = w.toLowerCase();
+                if (Object.prototype.hasOwnProperty.call(hiWordCache, low)) {
+                    return hiWordCache[low];
+                }
+                if (Object.prototype.hasOwnProperty.call(HI_COMMON_WORDS, low)) {
+                    return HI_COMMON_WORDS[low];
+                }
+                var out = '';
+                var i = 0;
+                var n = low.length;
+                while (i < n) {
+                    var ch = low.charAt(i);
+                    if (ch < 'a' || ch > 'z') {
+                        out += ch;
+                        i += 1;
+                        continue;
+                    }
+                    var matchedC = null;
+                    for (var ci = 0; ci < HI_CONS_MAP.length; ci++) {
+                        if (low.indexOf(HI_CONS_MAP[ci][0], i) === i) {
+                            matchedC = HI_CONS_MAP[ci];
+                            break;
+                        }
+                    }
+                    if (matchedC) {
+                        var pat = matchedC[0];
+                        var dev = matchedC[1];
+                        i += pat.length;
+                        var matchedV = null;
+                        for (var vi = 0; vi < HI_VOWELS_MATRA.length; vi++) {
+                            if (low.indexOf(HI_VOWELS_MATRA[vi][0], i) === i) {
+                                matchedV = HI_VOWELS_MATRA[vi];
+                                break;
+                            }
+                        }
+                        if (matchedV) {
+                            var vpat = matchedV[0];
+                            var matra = matchedV[1];
+                            if (vpat === 'a' && i + 1 === n && n >= 3) {
+                                out += dev + 'ा';
+                            } else {
+                                out += dev + matra;
+                            }
+                            i += vpat.length;
+                        } else {
+                            var nextCh = i < n ? low.charAt(i) : '';
+                            if (i >= n || nextCh < 'a' || nextCh > 'z') {
+                                out += dev;
+                            } else if (pat === 'n' && 'gkcjtdpbs'.indexOf(nextCh) !== -1) {
+                                out += 'ं';
+                            } else if (pat === 'm' && 'pbfvw'.indexOf(nextCh) !== -1) {
+                                out += 'ं';
+                            } else {
+                                out += dev + '्';
+                            }
+                        }
+                        continue;
+                    }
+                    var matchedIV = null;
+                    for (var ivi = 0; ivi < HI_VOWELS_INDEP.length; ivi++) {
+                        if (low.indexOf(HI_VOWELS_INDEP[ivi][0], i) === i) {
+                            matchedIV = HI_VOWELS_INDEP[ivi];
+                            break;
+                        }
+                    }
+                    if (matchedIV) {
+                        out += matchedIV[1];
+                        i += matchedIV[0].length;
+                    } else {
+                        i += 1;
+                    }
+                }
+                return out;
+            }
+
+            function toHindiPhrase(text) {
+                var s = String(text || '');
+                if (!s || !hasEnglishLetters(s)) return s;
+                return s.replace(/[A-Za-z]+/g, function (m) {
+                    return toHindiWord(m);
+                }).replace(/\s{2,}/g, ' ');
+            }
+
+            function fillPhoneFromOriginalName(rawName) {
+                var key = normalizeFarmerKey(rawName);
+                if (key && phoneInput && !phoneInput.value.trim() && phoneByLower[key]) {
+                    phoneInput.value = phoneByLower[key];
+                }
+            }
+
+            function hideHiSuggestions() {
+                if (!hiSuggestBar) return;
+                hiSuggestBar.classList.add('is-hidden');
+                hiSuggestBar.innerHTML = '';
+            }
+
+            function getActiveEnglishToken() {
+                if (!inameInput) return null;
+                var val = inameInput.value || '';
+                var caret = typeof inameInput.selectionStart === 'number' ? inameInput.selectionStart : val.length;
+                var before = val.slice(0, caret);
+                var m = before.match(/[A-Za-z]+$/);
+                if (!m) return null;
+                var start = caret - m[0].length;
+                var after = val.slice(caret);
+                var tail = after.match(/^[A-Za-z]+/);
+                var end = caret + (tail ? tail[0].length : 0);
+                return { word: val.slice(start, end), start: start, end: end };
+            }
+
+            function applySuggestionToken(token, hindiWord) {
+                if (!inameInput || !token || !hindiWord) return;
+                var val = inameInput.value || '';
+                var updated = val.slice(0, token.start) + hindiWord + val.slice(token.end);
+                inameInput.value = updated;
+                var nextPos = token.start + hindiWord.length;
+                try {
+                    inameInput.setSelectionRange(nextPos, nextPos);
+                } catch (e) {}
+                hideHiSuggestions();
+                syncEntryFarmerControls();
+                inameInput.focus();
+            }
+
+            function renderHiSuggestions(token, candidates) {
+                if (!hiSuggestBar || !token || !candidates || !candidates.length) {
+                    hideHiSuggestions();
+                    return;
+                }
+                hiSuggestBar.innerHTML = '';
+                candidates.forEach(function (cand, idx) {
+                    var btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'hi-suggest-chip' + (idx === 0 ? ' is-primary' : '');
+                    btn.setAttribute('lang', 'hi');
+                    btn.textContent = cand;
+                    btn.addEventListener('mousedown', function (e) {
+                        e.preventDefault();
+                        applySuggestionToken(token, cand);
+                    });
+                    hiSuggestBar.appendChild(btn);
+                });
+                hiSuggestBar.classList.remove('is-hidden');
+            }
+
+            function requestHiSuggestions() {
+                if (!inameInput || inameInput.disabled || hiIsComposing) {
+                    hideHiSuggestions();
+                    return;
+                }
+                var token = getActiveEnglishToken();
+                if (!token) {
+                    hideHiSuggestions();
+                    return;
+                }
+                var low = token.word.toLowerCase();
+                var localCand = toHindiWord(token.word);
+                if (localCand) {
+                    renderHiSuggestions(token, [localCand]);
+                }
+                if (hiSuggestTimer) clearTimeout(hiSuggestTimer);
+                var reqSeq = ++hiSuggestSeq;
+                hiSuggestTimer = setTimeout(function () {
+                    fetch('/api/transliterate_hi?q=' + encodeURIComponent(token.word), { credentials: 'same-origin' })
+                        .then(function (resp) {
+                            if (!resp.ok) return null;
+                            return resp.json();
+                        })
+                        .then(function (data) {
+                            if (reqSeq !== hiSuggestSeq || !data || !Array.isArray(data.candidates)) return;
+                            var clean = data.candidates
+                                .map(function (c) { return String(c || '').trim(); })
+                                .filter(function (c) { return c && !hasEnglishLetters(c); });
+                            if (!clean.length) return;
+                            hiWordCache[low] = clean[0];
+                            var currentTok = getActiveEnglishToken();
+                            if (currentTok && currentTok.word.toLowerCase() === low) {
+                                renderHiSuggestions(currentTok, clean);
+                            }
+                        })
+                        .catch(function () {});
+                }, 150);
+            }
+
+            function convertFarmerNameToHindi(preserveCaret) {
+                if (!inameInput || inameInput.disabled) return;
+                var raw = inameInput.value || '';
+                if (!hasEnglishLetters(raw)) {
+                    hideHiSuggestions();
+                    return;
+                }
+                fillPhoneFromOriginalName(raw.trim());
+                var caret = (preserveCaret && typeof inameInput.selectionStart === 'number') ? inameInput.selectionStart : null;
+                if (caret !== null) {
+                    var beforeConv = toHindiPhrase(raw.slice(0, caret));
+                    var afterConv = toHindiPhrase(raw.slice(caret));
+                    inameInput.value = (beforeConv + afterConv).replace(/\s{2,}/g, ' ');
+                    var pos = beforeConv.length;
+                    try { inameInput.setSelectionRange(pos, pos); } catch (e) {}
+                } else {
+                    inameInput.value = toHindiPhrase(raw).trim();
+                }
+                hideHiSuggestions();
+                syncEntryFarmerControls();
+            }
+
             if (inameInput) {
-                inameInput.addEventListener('input', syncEntryFarmerControls);
-                inameInput.addEventListener('change', syncEntryFarmerControls);
+                inameInput.addEventListener('compositionstart', function () {
+                    hiIsComposing = true;
+                });
+                inameInput.addEventListener('compositionend', function () {
+                    hiIsComposing = false;
+                    syncEntryFarmerControls();
+                    requestHiSuggestions();
+                });
+                inameInput.addEventListener('input', function () {
+                    syncEntryFarmerControls();
+                    requestHiSuggestions();
+                });
+                inameInput.addEventListener('keydown', function (e) {
+                    if (hiIsComposing || inameInput.disabled) return;
+                    if (e.key === ' ' || e.key === 'Spacebar') {
+                        var token = getActiveEnglishToken();
+                        if (token && hasEnglishLetters(token.word)) {
+                            var val = inameInput.value || '';
+                            var caret = typeof inameInput.selectionStart === 'number' ? inameInput.selectionStart : val.length;
+                            if (caret === token.end) {
+                                e.preventDefault();
+                                var hiWord = toHindiWord(token.word);
+                                var nextVal = val.slice(0, token.start) + hiWord + ' ' + val.slice(token.end);
+                                inameInput.value = nextVal;
+                                var nextPos = token.start + hiWord.length + 1;
+                                try { inameInput.setSelectionRange(nextPos, nextPos); } catch (err) {}
+                                hideHiSuggestions();
+                                syncEntryFarmerControls();
+                            }
+                        }
+                    }
+                });
+                inameInput.addEventListener('paste', function () {
+                    setTimeout(function () {
+                        convertFarmerNameToHindi(true);
+                    }, 0);
+                });
+                inameInput.addEventListener('change', function () {
+                    if (!hiIsComposing) {
+                        fillPhoneFromOriginalName((inameInput.value || '').trim());
+                        convertFarmerNameToHindi(false);
+                    }
+                    syncEntryFarmerControls();
+                });
+                inameInput.addEventListener('blur', function () {
+                    if (hiIsComposing) return;
+                    convertFarmerNameToHindi(false);
+                });
+                if (hasEnglishLetters(inameInput.value) && !inameInput.disabled) {
+                    fillPhoneFromOriginalName((inameInput.value || '').trim());
+                    inameInput.value = toHindiPhrase(inameInput.value).trim();
+                }
             }
             if (resetBtn) {
                 resetBtn.addEventListener('click', function () {
+                    hideHiSuggestions();
                     setTimeout(syncEntryFarmerControls, 0);
+                });
+            }
+            var dailyEntryFormEl = document.getElementById('dailyEntryForm');
+            if (dailyEntryFormEl && inameInput) {
+                dailyEntryFormEl.addEventListener('submit', function (e) {
+                    if (inameInput.disabled) return;
+                    if (hasEnglishLetters(inameInput.value)) {
+                        convertFarmerNameToHindi(false);
+                    }
+                    var finalName = (inameInput.value || '').trim();
+                    if (!finalName || hasEnglishLetters(finalName)) {
+                        e.preventDefault();
+                        inameInput.focus();
+                    }
                 });
             }
 
@@ -957,10 +1316,13 @@
                 filterSelect.addEventListener('change', function () {
                     applyFarmerFilter();
                     if (filterSelect.value && inameInput && !inameInput.disabled) {
-                        inameInput.value = filterSelect.value;
-                        if (phoneInput && phoneByLower[filterSelect.value.trim().toLowerCase()]) {
-                            phoneInput.value = phoneByLower[filterSelect.value.trim().toLowerCase()];
+                        var origFarmer = filterSelect.value;
+                        var origKey = origFarmer.trim().toLowerCase();
+                        if (phoneInput && phoneByLower[origKey]) {
+                            phoneInput.value = phoneByLower[origKey];
                         }
+                        inameInput.value = hasEnglishLetters(origFarmer) ? toHindiPhrase(origFarmer).trim() : origFarmer;
+                        hideHiSuggestions();
                         syncEntryFarmerControls();
                     }
                 });
