@@ -6798,17 +6798,25 @@ def tractor_whatsapp_receipt_image():
 def record_payment():
     farmer = (request.form.get("farmer") or "").strip()
     method = (request.form.get("method") or "CASH").upper()
+    if method not in ("CASH", "UPI", "BANK", "CHEQUE", "PHONEPE", "GPAY", "ONLINE"):
+        method = "CASH"
     notes  = (request.form.get("notes") or "").strip()
     redirect_to_full = request.form.get("show_full", "false") == "true"
+    next_ep = (request.form.get("next") or "daily_tractor_report").strip()
+    if next_ep not in ("daily_tractor_report", "tractor_daily_form"):
+        next_ep = "daily_tractor_report"
 
     try:
         amount = float(request.form.get("amount") or 0)
     except (ValueError, TypeError):
         amount = 0
 
-    back = redirect(url_for("daily_tractor_report",
-                            farmer_name=farmer,
-                            show_full_statement=str(redirect_to_full).lower()))
+    if next_ep == "tractor_daily_form":
+        back = redirect(url_for("tractor_daily_form", farmer_name=farmer) if farmer else url_for("tractor_daily_form"))
+    else:
+        back = redirect(url_for("daily_tractor_report",
+                                farmer_name=farmer,
+                                show_full_statement=str(redirect_to_full).lower()))
 
     if not farmer:
         flash("Farmer name is required", "error")
