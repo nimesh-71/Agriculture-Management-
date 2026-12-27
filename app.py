@@ -5386,18 +5386,71 @@ def _daily_entry_locked(cur, conn, sl_no, paid_flag):
         conn.rollback()          # payment_transactions missing -> treat as no payments
         return False
 
-def ensure_daily_tractor_whatsapp_column(conn):
+def _get_daily_tractor_columns(cur, conn):
+    """Return lowercase column names present on daily_tractor, or empty set on failure."""
     try:
-        cur = conn.cursor()
-        cur.execute("ALTER TABLE public.daily_tractor ADD COLUMN IF NOT EXISTS whatsapp_full_sent BOOLEAN NOT NULL DEFAULT FALSE")
-        conn.commit()
-        cur.close()
+        cur.execute("""
+            SELECT LOWER(column_name)
+            FROM information_schema.columns
+            WHERE table_name = 'daily_tractor'
+              AND table_schema = ANY(current_schemas(FALSE))
+        """)
+        cols = {r[0] for r in cur.fetchall() if r and r[0]}
+        if cols:
+            return cols
     except Exception as e:
         try:
             conn.rollback()
         except Exception:
             pass
-        logger.debug(f"ensure_daily_tractor_whatsapp_column skipped: {e}")
+        logger.debug(f"_get_daily_tractor_columns info_schema fallback: {e}")
+    try:
+        cur.execute("SELECT * FROM daily_tractor LIMIT 0")
+        return {d[0].lower() for d in (cur.description or []) if d and d[0]}
+    except Exception as e:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        logger.debug(f"_get_daily_tractor_columns describe failed: {e}")
+        return set()
+
+def ensure_daily_tractor_whatsapp_column(conn):
+    for tbl in ("daily_tractor", "public.daily_tractor"):
+        try:
+            cur = conn.cursor()
+            cur.execute(f"ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS whatsapp_full_sent BOOLEAN NOT NULL DEFAULT FALSE")
+            conn.commit()
+            cur.close()
+            return True
+        except Exception as e:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+            logger.debug(f"ensure_daily_tractor_whatsapp_column ({tbl}) skipped: {e}")
+    return False
+
+def _fmt_entry_date_short(val):
+    if val is None:
+        return ''
+    if hasattr(val, 'strftime'):
+        return val.strftime('%d/%m/%y')
+    norm = _normalize_entry_date(str(val))
+    if norm and re.match(r'^\d{4}-\d{2}-\d{2}$', norm):
+        try:
+            return datetime.strptime(norm, '%Y-%m-%d').strftime('%d/%m/%y')
+        except ValueError:
+            pass
+    return str(val).strip()
+
+def _fmt_entry_date_iso(val):
+    if val is None:
+        return ''
+    if hasattr(val, 'isoformat'):
+        return val.isoformat()[:10]
+    norm = _normalize_entry_date(str(val))
+    return norm or ''
 
 
 @app.route("/tractor_daily_form")
@@ -5412,95 +5465,164 @@ def tractor_daily_form():
 
     conn = get_db_connection()
     if conn:
+        cur = None
         try:
             ensure_daily_tractor_whatsapp_column(conn)
             cur = conn.cursor()
-            cur.execute("""
-                SELECT DISTINCT iname
-                FROM daily_tractor
-                WHERE iname IS NOT NULL AND TRIM(iname) != ''
-                ORDER BY iname
-            """)
-            farmer_names = [r[0] for r in cur.fetchall()]
+            dt_cols = _get_daily_tractor_columns(cur, conn)
+            has_paid = (not dt_cols) or ('paid' in dt_cols)
+            has_rem_bal = (not dt_cols) or ('remaining_balance' in dt_cols)
+            has_wa_sent = (not dt_cols) or ('whatsapp_full_sent' in dt_cols)
+            has_phone = (not dt_cols) or ('phone' in dt_cols)
+            has_total_time = (not dt_cols) or ('total_time' in dt_cols)
+            has_bal_amt = (not dt_cols) or ('balance_amount' in dt_cols)
+            has_reason = (not dt_cols) or ('reason' in dt_cols)
 
-            cur.execute("""
-                SELECT DISTINCT ON (iname) iname, phone::text
-                FROM daily_tractor
-                WHERE iname IS NOT NULL AND TRIM(iname) != ''
-                  AND phone IS NOT NULL AND TRIM(phone::text) != ''
-                ORDER BY iname, s_date DESC, sl_no DESC
-            """)
-            for r in cur.fetchall():
-                cleaned_phone = str(r[1]).strip().replace('.0', '')
-                farmer_phones[r[0]] = cleaned_phone
+            # 1) Distinct farmer names
+            try:
+                cur.execute("""
+                    SELECT DISTINCT iname
+                    FROM daily_tractor
+                    WHERE iname IS NOT NULL AND TRIM(iname) != ''
+                    ORDER BY iname
+                """)
+                farmer_names = [r[0] for r in cur.fetchall()]
+            except Exception as e:
+                conn.rollback()
+                logger.error(f"Error fetching daily_tractor farmer_names: {e}")
 
-            cur.execute("""
-                SELECT sl_no, s_date, iname, phone, start_time, stop_time,
-                       total_time, rate, amount, advance_amount, balance_amount,
-                       reason, paid, COALESCE(remaining_balance, 0),
-                       COALESCE(whatsapp_full_sent, FALSE)
-                FROM daily_tractor
-                ORDER BY s_date DESC, sl_no DESC
-                LIMIT 500
-            """)
-            for r in cur.fetchall():
-                tt = r[6]
-                if tt is not None and hasattr(tt, 'total_seconds'):
-                    ts = tt.total_seconds()
-                    duration = f"{int(ts // 3600)}h {int((ts % 3600) // 60)}m"
-                else:
-                    duration = str(tt) if tt else '0h 0m'
+            # 2) Latest phone per farmer (with safe fallback if DISTINCT ON fails)
+            if has_phone:
+                try:
+                    cur.execute("""
+                        SELECT DISTINCT ON (iname) iname, phone::text
+                        FROM daily_tractor
+                        WHERE iname IS NOT NULL AND TRIM(iname) != ''
+                          AND phone IS NOT NULL AND TRIM(phone::text) != ''
+                        ORDER BY iname, s_date DESC, sl_no DESC
+                    """)
+                    for r in cur.fetchall():
+                        farmer_phones[r[0]] = str(r[1]).strip().replace('.0', '')
+                except Exception as e:
+                    conn.rollback()
+                    logger.warning(f"DISTINCT ON farmer_phones failed, falling back: {e}")
+                    try:
+                        cur.execute("""
+                            SELECT iname, phone
+                            FROM daily_tractor
+                            WHERE iname IS NOT NULL AND phone IS NOT NULL
+                            ORDER BY s_date DESC, sl_no DESC
+                        """)
+                        for r in cur.fetchall():
+                            name_k = r[0]
+                            p_val = str(r[1] or '').strip().replace('.0', '')
+                            if name_k and p_val and name_k not in farmer_phones:
+                                farmer_phones[name_k] = p_val
+                    except Exception as e2:
+                        conn.rollback()
+                        logger.error(f"Fallback farmer_phones query failed: {e2}")
 
-                entries.append({
-                    'sl_no': r[0],
-                    's_date': r[1],
-                    'date_str': r[1].strftime('%d/%m/%y') if r[1] else '',
-                    'iname': r[2] or '',
-                    'phone': str(r[3] or '').replace('.0', ''),
-                    'start_time': r[4],
-                    'stop_time': r[5],
-                    'start_str': _hhmm(r[4]),
-                    'stop_str': _hhmm(r[5]),
-                    'total_time': duration,
-                    'rate': float(r[7] or 0),
-                    'amount': float(r[8] or 0),
-                    'advance_amount': float(r[9] or 0),
-                    'balance_amount': float(r[10] or 0),
-                    'reason': r[11] or '',
-                    'paid': bool(r[12]),
-                    'remaining_balance': float(r[13] or 0),
-                    'whatsapp_full_sent': bool(r[14]),
-                })
+            # 3) Recent entries (resilient to missing optional columns)
+            try:
+                phone_expr = "phone" if has_phone else "''"
+                tt_expr = "total_time" if has_total_time else "NULL"
+                bal_expr = "balance_amount" if has_bal_amt else "0"
+                reason_expr = "reason" if has_reason else "''"
+                paid_expr = "COALESCE(paid, FALSE)" if has_paid else "FALSE"
+                rem_expr = "COALESCE(remaining_balance, 0)" if has_rem_bal else "0"
+                wa_expr = "COALESCE(whatsapp_full_sent, FALSE)" if has_wa_sent else "FALSE"
 
+                cur.execute(f"""
+                    SELECT sl_no, s_date, iname, {phone_expr}, start_time, stop_time,
+                           {tt_expr}, rate, amount, advance_amount, {bal_expr},
+                           {reason_expr}, {paid_expr}, {rem_expr}, {wa_expr}
+                    FROM daily_tractor
+                    ORDER BY s_date DESC, sl_no DESC
+                    LIMIT 500
+                """)
+                for r in cur.fetchall():
+                    tt = r[6]
+                    if tt is not None and hasattr(tt, 'total_seconds'):
+                        ts = tt.total_seconds()
+                        duration = f"{int(ts // 3600)}h {int((ts % 3600) // 60)}m"
+                    else:
+                        duration = str(tt) if tt else '0h 0m'
+
+                    iname_val = r[2] or ''
+                    phone_val = str(r[3] or '').strip().replace('.0', '')
+                    if iname_val and phone_val and iname_val not in farmer_phones:
+                        farmer_phones[iname_val] = phone_val
+                    if iname_val and iname_val not in farmer_names:
+                        farmer_names.append(iname_val)
+
+                    entries.append({
+                        'sl_no': r[0],
+                        's_date': r[1],
+                        'date_str': _fmt_entry_date_short(r[1]),
+                        'iname': iname_val,
+                        'phone': phone_val,
+                        'start_time': r[4],
+                        'stop_time': r[5],
+                        'start_str': _hhmm(r[4]),
+                        'stop_str': _hhmm(r[5]),
+                        'total_time': duration,
+                        'rate': float(r[7] or 0),
+                        'amount': float(r[8] or 0),
+                        'advance_amount': float(r[9] or 0),
+                        'balance_amount': float(r[10] or 0),
+                        'reason': r[11] or '',
+                        'paid': bool(r[12]),
+                        'remaining_balance': float(r[13] or 0),
+                        'whatsapp_full_sent': bool(r[14]),
+                    })
+            except Exception as e:
+                conn.rollback()
+                logger.error(f"Error fetching daily_tractor entries: {e}")
+                traceback.print_exc()
+                flash(f"Could not load previous tractor entries: {e}", "error")
+
+            # 4) Active edit row (isolated)
             if edit_id:
-                cur.execute("""SELECT sl_no, s_date, iname, phone, start_time, stop_time,
-                                      rate, advance_amount, reason, COALESCE(paid, FALSE)
-                               FROM daily_tractor WHERE sl_no = %s""", (edit_id,))
-                row = cur.fetchone()
-                if row:
-                    edit_entry = {
-                        'sl_no': row[0],
-                        'date_val': row[1].isoformat() if row[1] else '',
-                        'date_str': row[1].strftime('%d/%m/%y') if row[1] else '',
-                        'iname': row[2] or '',
-                        'phone': str(row[3] or '').replace('.0', ''),
-                        'start_val': _hhmm(row[4]),
-                        'stop_val': _hhmm(row[5]),
-                        'rate': float(row[6] or 0),
-                        'advance': float(row[7] or 0),
-                        'reason': row[8] or '',
-                        'paid': bool(row[9]),
-                        'locked': _daily_entry_locked(cur, conn, row[0], bool(row[9])),
-                    }
-                    if edit_entry['reason'] and edit_entry['reason'] not in [v for v, _ in reason_options]:
-                        reason_options.append((edit_entry['reason'], edit_entry['reason']))
-                else:
-                    flash("Entry not found.", "error")
-            cur.close()
+                try:
+                    paid_expr = "COALESCE(paid, FALSE)" if has_paid else "FALSE"
+                    phone_expr = "phone" if has_phone else "''"
+                    reason_expr = "reason" if has_reason else "''"
+                    cur.execute(f"""SELECT sl_no, s_date, iname, {phone_expr}, start_time, stop_time,
+                                           rate, advance_amount, {reason_expr}, {paid_expr}
+                                    FROM daily_tractor WHERE sl_no = %s""", (edit_id,))
+                    row = cur.fetchone()
+                    if row:
+                        edit_entry = {
+                            'sl_no': row[0],
+                            'date_val': _fmt_entry_date_iso(row[1]),
+                            'date_str': _fmt_entry_date_short(row[1]),
+                            'iname': row[2] or '',
+                            'phone': str(row[3] or '').strip().replace('.0', ''),
+                            'start_val': _hhmm(row[4]),
+                            'stop_val': _hhmm(row[5]),
+                            'rate': float(row[6] or 0),
+                            'advance': float(row[7] or 0),
+                            'reason': row[8] or '',
+                            'paid': bool(row[9]),
+                            'locked': _daily_entry_locked(cur, conn, row[0], bool(row[9])),
+                        }
+                        if edit_entry['reason'] and edit_entry['reason'] not in [v for v, _ in reason_options]:
+                            reason_options.append((edit_entry['reason'], edit_entry['reason']))
+                    else:
+                        flash("Entry not found.", "error")
+                except Exception as e:
+                    conn.rollback()
+                    logger.error(f"Error fetching edit entry #{edit_id}: {e}")
+                    flash("Could not load the entry for editing.", "error")
         except Exception as e:
-            logger.error(f"Error fetching daily_tractor entries: {e}")
+            logger.error(f"Error in tractor_daily_form DB block: {e}")
             traceback.print_exc()
         finally:
+            if cur is not None:
+                try:
+                    cur.close()
+                except Exception:
+                    pass
             conn.close()
 
     batayidars = get_batayidars()
@@ -5927,18 +6049,24 @@ def daily_tractor_report():
         selected_farmer = request.args.get('farmer_name', '')
         show_full = request.args.get('show_full_statement', 'false') == 'true'
 
+        dt_cols = _get_daily_tractor_columns(cur, conn)
+        has_paid = (not dt_cols) or ('paid' in dt_cols)
+        has_rem_bal = (not dt_cols) or ('remaining_balance' in dt_cols)
+        paid_expr = "COALESCE(paid, FALSE)" if has_paid else "FALSE"
+        rem_expr = "COALESCE(remaining_balance, 0)" if has_rem_bal else "0"
+
         cur.execute("SELECT DISTINCT iname FROM daily_tractor WHERE iname IS NOT NULL ORDER BY iname")
         farmer_names = [row[0] for row in cur.fetchall()]
 
-        query = """SELECT sl_no, s_date, iname, phone, start_time, stop_time,
-                          total_time, rate, amount, advance_amount, balance_amount,
-                          reason, paid, COALESCE(remaining_balance, 0)
-                   FROM daily_tractor WHERE 1=1"""
+        query = f"""SELECT sl_no, s_date, iname, phone, start_time, stop_time,
+                           total_time, rate, amount, advance_amount, balance_amount,
+                           reason, {paid_expr}, {rem_expr}
+                    FROM daily_tractor WHERE 1=1"""
         params = []
         if selected_farmer:
             query += " AND iname = %s"
             params.append(selected_farmer)
-        if not show_full:
+        if not show_full and has_paid:
             query += " AND COALESCE(paid, FALSE) = FALSE"
         query += " ORDER BY s_date DESC, sl_no DESC"
         cur.execute(query, params)
@@ -8313,7 +8441,6 @@ def _hhmm(v):
 
 TRACTOR_REASON_OPTIONS = [
     ('बखरनी', 'बखरनी (Bakharani)'),
-    ('बुवाई', 'बोनी (sowing )'),
     ('प्लाऊ', 'प्लाऊ (Plough)'),
     ('ट्राली', 'ट्राली (Trolley)'),
     ('रोटरवेटर', 'रोटरवेटर (Rotavator)'),

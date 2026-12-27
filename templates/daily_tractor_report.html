@@ -343,7 +343,7 @@
                 </div>
             </div>
             <div class="header-right">
-                <span class="date-pill notranslate" translate="no" lang="en"><i class="fas fa-calendar-alt"></i> {{ now_str|default('') }}</span>
+                <span class="date-pill notranslate" translate="no" lang="en"><i class="fas fa-calendar-alt"></i> <span id="headerDatePillText">{{ now_str|default('') }}</span></span>
                 <a href="{{ url_for('home') }}" class="btn-dash"><i class="fas fa-home"></i> Dashboard</a>
             </div>
         </header>
@@ -655,8 +655,26 @@
 
             var phoneByLower = {};
             var canonicalByLower = {};
+            var headerDatePillText = document.getElementById('headerDatePillText');
+            if (headerDatePillText && !String(headerDatePillText.textContent || '').trim()) {
+                var nowDt = new Date();
+                var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                var dd = String(nowDt.getDate()).padStart(2, '0');
+                var mmName = months[nowDt.getMonth()];
+                var yyyy = nowDt.getFullYear();
+                var hr24 = nowDt.getHours();
+                var ampm = hr24 < 12 ? 'AM' : 'PM';
+                var hr12 = String(hr24 % 12 || 12).padStart(2, '0');
+                var minStr = String(nowDt.getMinutes()).padStart(2, '0');
+                headerDatePillText.textContent = dd + ' ' + mmName + ' ' + yyyy + ' ' + hr12 + ':' + minStr + ' ' + ampm;
+            }
+
             function normalizeFarmerKey(v) {
-                return String(v || '').trim().replace(/\s+/g, ' ').toLowerCase();
+                var s = String(v || '');
+                if (typeof s.normalize === 'function') {
+                    s = s.normalize('NFC');
+                }
+                return s.trim().replace(/\s+/g, ' ').toLowerCase();
             }
             Object.keys(farmerPhones).forEach(function (k) {
                 phoneByLower[normalizeFarmerKey(k)] = farmerPhones[k];
@@ -1244,7 +1262,7 @@
                     return;
                 }
                 var selected = (filterSelect.value || '').trim();
-                var selectedLower = selected.toLowerCase();
+                var selectedKey = normalizeFarmerKey(selected);
 
                 var visibleIdx = 0;
                 var totAmt = 0;
@@ -1252,8 +1270,8 @@
                 var totBal = 0;
 
                 rows.forEach(function (tr) {
-                    var rowFarmer = (tr.dataset.farmer || '').trim().toLowerCase();
-                    var matches = !selectedLower || rowFarmer === selectedLower;
+                    var rowFarmerKey = normalizeFarmerKey(tr.dataset.farmer || '');
+                    var matches = !selectedKey || rowFarmerKey === selectedKey;
                     tr.classList.toggle('is-hidden', !matches);
                     var cb = tr.querySelector('.row-check');
                     if (!matches && cb) {
@@ -1317,7 +1335,7 @@
                     applyFarmerFilter();
                     if (filterSelect.value && inameInput && !inameInput.disabled) {
                         var origFarmer = filterSelect.value;
-                        var origKey = origFarmer.trim().toLowerCase();
+                        var origKey = normalizeFarmerKey(origFarmer);
                         if (phoneInput && phoneByLower[origKey]) {
                             phoneInput.value = phoneByLower[origKey];
                         }
