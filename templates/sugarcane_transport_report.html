@@ -587,9 +587,23 @@
             .stats-grid { grid-template-columns: 1fr; }
             .payment-method-container { grid-template-columns: 1fr; }
         }
+        .btn-edit-row {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 4px 10px; border-radius: 6px; border: 1px solid #c4b5fd;
+            background: #f5f3ff; color: #6d28d9; font-size: 12px; font-weight: 600;
+            cursor: pointer; transition: all 0.2s ease;
+        }
+        .btn-edit-row:hover {
+            background: #7c3aed; color: #fff; border-color: #7c3aed;
+        }
+        .edit-amount-preview {
+            background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px;
+            padding: 9px 12px; display: flex; justify-content: space-between; align-items: center;
+            font-size: 13.5px; color: #166534; font-weight: 600; margin-top: 6px;
+        }
         @media print {
             .header-card { background: #1a1a2e !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            .btn, .filter-actions, .btn-copy-upi, .btn-pay-now, .filter-card { display: none !important; }
+            .btn, .btn-edit-row, .col-edit, .filter-actions, .btn-copy-upi, .btn-pay-now, .filter-card { display: none !important; }
             .stat-card, .card { box-shadow: none !important; border: 1px solid #dee2e6; }
         }
     </style>
@@ -630,6 +644,18 @@
                 </div>
             </div>
         </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ 'danger' if category in ('error', 'danger') else ('warning' if category == 'warning' else 'success') }} alert-dismissible fade show" role="alert">
+                        <i class="fas fa-{% if category == 'success' %}check-circle{% elif category in ('error', 'danger') %}exclamation-circle{% else %}info-circle{% endif %} me-1"></i>
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
 
         <div class="filter-card">
             <form method="get" action="{{ url_for('sugarcane_transport_report') }}" class="row g-3 align-items-end">
@@ -761,6 +787,9 @@
                                 <th>Amount</th>
                                 <th>Entered By</th>
                                 <th>Status</th>
+                                {% if not is_demo %}
+                                <th class="col-edit">Edit</th>
+                                {% endif %}
                             </tr>
                         </thead>
                         <tbody>
@@ -782,6 +811,23 @@
                                             <span class="badge-unpaid"><i class="fas fa-times"></i> UNPAID</span>
                                         {% endif %}
                                     </td>
+                                    {% if not is_demo %}
+                                    <td class="col-edit">
+                                        <button type="button"
+                                                class="btn-edit-row"
+                                                data-sl-no="{{ row.sl_no }}"
+                                                data-date="{{ row.i_date.strftime('%Y-%m-%d') if row.i_date else '' }}"
+                                                data-slip="{{ row.slip_no or '' }}"
+                                                data-farmer="{{ row.i_name or '' }}"
+                                                data-phone="{{ row.phone or '' }}"
+                                                data-wet="{{ '%.2f'|format(row.wet|float) }}"
+                                                data-charge="{{ '%.2f'|format(row.transport_charge|float) }}"
+                                                data-paid="{{ '1' if row.paid else '0' }}"
+                                                title="Edit entry #{{ row.sl_no }}">
+                                            <i class="fas fa-pen"></i> Edit
+                                        </button>
+                                    </td>
+                                    {% endif %}
                                 </tr>
                             {% endfor %}
                         </tbody>
@@ -796,6 +842,75 @@
             </div>
         </div>
     </div>
+
+    {% if not is_demo %}
+    <!-- Edit Transport Entry Modal -->
+    <div class="modal fade" id="editTransportModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-pen-to-square me-1 text-primary"></i> Edit Transport Entry <span id="editSlipBadge" class="badge bg-secondary ms-1"></span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form id="editTransportForm" method="POST" action="">
+                    <div class="modal-body">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+                        <input type="hidden" name="return_farmer" value="{{ selected_farmer|default('') }}">
+                        <input type="hidden" name="return_fy" value="{{ selected_fy|default('all') }}">
+                        <input type="hidden" name="return_from_date" value="{{ from_date|default('') }}">
+                        <input type="hidden" name="return_to_date" value="{{ to_date|default('') }}">
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label" for="editDate">Transport Date *</label>
+                                <input type="date" class="form-control" id="editDate" name="i_date" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="editSlipNo">Slip Number *</label>
+                                <input type="text" class="form-control" id="editSlipNo" name="slip_no" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="editFarmer">Farmer Name *</label>
+                                <input type="text" class="form-control" id="editFarmer" name="i_name" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="editPhone">Phone Number</label>
+                                <input type="tel" class="form-control" id="editPhone" name="phone" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="10-digit phone number">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="editWet">Weight (Quintal) *</label>
+                                <input type="number" class="form-control" id="editWet" name="wet" step="0.01" min="0" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="editCharge">Transport Charges (per quintal) *</label>
+                                <input type="number" class="form-control" id="editCharge" name="transport_charge" step="0.01" min="0" required>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="editPaid">Payment Status</label>
+                                <select class="form-select" id="editPaid" name="paid">
+                                    <option value="0">UNPAID</option>
+                                    <option value="1">PAID</option>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <div class="edit-amount-preview">
+                                    <span>Calculated Amount</span>
+                                    <strong id="editAmountPreview">₹0.00</strong>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" style="background:#7c3aed;border-color:#7c3aed;">
+                            <i class="fas fa-save me-1"></i> Save Changes
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 
     <div class="modal fade payment-modal" id="paymentModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
@@ -1092,6 +1207,54 @@
                 }
                 var retryBtn = document.getElementById('btnRetryModal');
                 if (retryBtn) retryBtn.addEventListener('click', resetPaymentModal);
+
+                // Edit Transport Modal
+                var editModalEl = document.getElementById('editTransportModal');
+                var editModal = (editModalEl && window.bootstrap) ? new bootstrap.Modal(editModalEl) : null;
+                var editForm = document.getElementById('editTransportForm');
+                var editSlipBadge = document.getElementById('editSlipBadge');
+                var editDate = document.getElementById('editDate');
+                var editSlipNo = document.getElementById('editSlipNo');
+                var editFarmer = document.getElementById('editFarmer');
+                var editPhone = document.getElementById('editPhone');
+                var editWet = document.getElementById('editWet');
+                var editCharge = document.getElementById('editCharge');
+                var editPaid = document.getElementById('editPaid');
+                var editAmountPreview = document.getElementById('editAmountPreview');
+
+                function updateEditAmountPreview() {
+                    if (!editAmountPreview) return;
+                    var w = parseFloat(editWet && editWet.value ? editWet.value : '0') || 0;
+                    var c = parseFloat(editCharge && editCharge.value ? editCharge.value : '0') || 0;
+                    editAmountPreview.textContent = '₹' + (w * c).toFixed(2);
+                }
+
+                if (editPhone) {
+                    editPhone.addEventListener('input', function () {
+                        var digits = this.value.replace(/\D/g, '').slice(0, 10);
+                        if (this.value !== digits) this.value = digits;
+                    });
+                }
+                if (editWet) editWet.addEventListener('input', updateEditAmountPreview);
+                if (editCharge) editCharge.addEventListener('input', updateEditAmountPreview);
+
+                document.querySelectorAll('.btn-edit-row').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        var slNo = btn.dataset.slNo;
+                        if (!slNo || !editForm) return;
+                        editForm.action = '/update/sugarcane_transport/' + encodeURIComponent(slNo);
+                        if (editSlipBadge) editSlipBadge.textContent = '#' + slNo;
+                        if (editDate) editDate.value = btn.dataset.date || '';
+                        if (editSlipNo) editSlipNo.value = btn.dataset.slip || '';
+                        if (editFarmer) editFarmer.value = btn.dataset.farmer || '';
+                        if (editPhone) editPhone.value = (btn.dataset.phone || '').replace(/\D/g, '').slice(0, 10);
+                        if (editWet) editWet.value = btn.dataset.wet || '';
+                        if (editCharge) editCharge.value = btn.dataset.charge || '';
+                        if (editPaid) editPaid.value = btn.dataset.paid === '1' ? '1' : '0';
+                        updateEditAmountPreview();
+                        if (editModal) editModal.show();
+                    });
+                });
             });
         })();
     </script>

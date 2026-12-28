@@ -2352,6 +2352,7 @@ ENDPOINT_PERMISSION_MAP = {
     'insert_sugarcane_n': 'sugarcane_entry',
     'sugarcane_transport_form': 'sugarcane_transport',
     'insert_sugarcane_transport': 'sugarcane_transport',
+    'update_sugarcane_transport': ('sugarcane_transport', 'sugarcane_transport_report'),
     'diesel_add': 'diesel_purchase',
     'add_purchase_route': 'diesel_purchase',
     'diesel_edit': 'diesel_purchase',
@@ -4788,6 +4789,21 @@ def insert_sugarcane_n():
         cur.close(); conn.close()
     return redirect(url_for('sugarcane_form'))
 
+def _get_sugarcane_transport_columns(conn):
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT column_name
+            FROM information_schema.columns
+            WHERE table_schema = current_schema()
+              AND table_name = 'sugarcane_transport'
+        """)
+        return {r[0] for r in cur.fetchall()}
+    except Exception:
+        return set()
+    finally:
+        cur.close()
+
 def ensure_sugarcane_transport_columns(conn):
     cur = conn.cursor()
     cur.execute("ALTER TABLE public.sugarcane_transport ADD COLUMN IF NOT EXISTS entered_by VARCHAR(100)")
@@ -4838,10 +4854,17 @@ def insert_sugarcane_transport():
             flash('Please enter a valid 10-digit phone number.', 'error')
             return redirect(url_for('sugarcane_transport_form'))
 
-        cur.execute("""INSERT INTO sugarcane_transport
-                       (i_date, slip_no, i_name, phone, wet, transport_charge, entered_by, entered_at)
-                       VALUES (%s,%s,%s,%s,%s,%s,%s,CURRENT_TIMESTAMP)""",
-                    (i_date, slip_no, i_name, phone, wet, transport_charge, entered_by))
+        cols = _get_sugarcane_transport_columns(conn)
+        if 'phone_number' in cols:
+            cur.execute("""INSERT INTO sugarcane_transport
+                           (i_date, slip_no, i_name, phone, phone_number, wet, transport_charge, entered_by, entered_at)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,CURRENT_TIMESTAMP)""",
+                        (i_date, slip_no, i_name, phone, phone, wet, transport_charge, entered_by))
+        else:
+            cur.execute("""INSERT INTO sugarcane_transport
+                           (i_date, slip_no, i_name, phone, wet, transport_charge, entered_by, entered_at)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s,CURRENT_TIMESTAMP)""",
+                        (i_date, slip_no, i_name, phone, wet, transport_charge, entered_by))
         conn.commit()
         flash('✅ Transport record saved successfully!', 'success')
     except Exception as e:
@@ -4850,6 +4873,106 @@ def insert_sugarcane_transport():
     finally:
         cur.close(); conn.close()
     return redirect(url_for('sugarcane_transport_form'))
+
+@app.route("/update/sugarcane_transport/<int:sl_no>", methods=["POST"])
+def update_sugarcane_transport(sl_no):
+    next_farmer = (request.form.get('return_farmer') or '').strip()
+    next_fy = (request.form.get('return_fy') or 'all').strip()
+    next_from = (request.form.get('return_from_date') or '').strip()
+    next_to = (request.form.get('return_to_date') or '').strip()
+    back_kwargs = {}
+    if next_farmer:
+        back_kwargs['farmer_name'] = next_farmer
+    if next_fy:
+        back_kwargs['fy'] = next_fy
+    if next_from:
+        back_kwargs['from_date'] = next_from
+    if next_to:
+        back_kwargs['to_date'] = next_to
+    back = redirect(url_for('sugarcane_transport_report', **back_kwargs))
+
+    if not verify_csrf_token():
+        flash("Session expired or invalid security token. Please try again.", "error")
+        return back
+
+    conn = get_db_connection()
+    if not conn:
+        flash("Database connection failed", "error")
+        return back
+
+    cur = conn.cursor()
+    try:
+        ensure_sugarcane_transport_columns(conn)
+        i_date = _normalize_entry_date(request.form.get('i_date', ''))
+        slip_no = (request.form.get('slip_no') or '').strip()
+        i_name = (request.form.get('i_name') or '').strip()
+        phone_raw = (request.form.get('phone') or '').strip()
+        phone = re.sub(r'\D', '', phone_raw)
+        wet_raw = (request.form.get('wet') or '').strip()
+        charge_raw = (request.form.get('transport_charge') or '').strip()
+        paid_val = (request.form.get('paid') or '').strip().lower() in ('1', 'true', 'yes', 'paid', 'on')
+
+        if not (i_date and slip_no and i_name and wet_raw and charge_raw):
+            flash('Please fill all required transport fields.', 'error')
+            return back
+
+        if phone and len(phone) != 10:
+            flash('Phone number must be 10 digits (or leave blank).', 'error')
+            return back
+
+        try:
+            wet = float(wet_raw)
+            transport_charge = float(charge_raw)
+            if wet < 0 or transport_charge < 0:
+                raise ValueError("negative")
+        except (ValueError, TypeError):
+            flash('Weight and transport charge must be valid non-negative numbers.', 'error')
+            return back
+
+        cur.execute("""
+            SELECT column_name, COALESCE(is_generated, 'NEVER')
+            FROM information_schema.columns
+            WHERE table_schema = current_schema()
+              AND table_name = 'sugarcane_transport'
+        """)
+        col_meta = {r[0]: r[1] for r in cur.fetchall()}
+
+        sets = [
+            "i_date = %s",
+            "slip_no = %s",
+            "i_name = %s",
+            "wet = %s",
+            "transport_charge = %s",
+            "paid = %s",
+        ]
+        params = [i_date, slip_no, i_name, wet, transport_charge, paid_val]
+
+        phone_to_save = phone or None
+        if 'phone' in col_meta:
+            sets.append("phone = %s")
+            params.append(phone_to_save)
+        if 'phone_number' in col_meta:
+            sets.append("phone_number = %s")
+            params.append(phone_to_save)
+        if 'amount' in col_meta and col_meta['amount'] == 'NEVER':
+            sets.append("amount = %s")
+            params.append(round(wet * transport_charge, 2))
+
+        params.append(sl_no)
+        cur.execute(f"UPDATE sugarcane_transport SET {', '.join(sets)} WHERE sl_no = %s", params)
+        if cur.rowcount == 0:
+            conn.rollback()
+            flash('Transport record not found.', 'error')
+            return back
+        conn.commit()
+        flash('✅ Transport record updated successfully!', 'success')
+    except Exception as e:
+        conn.rollback()
+        flash(f'Error updating record: {str(e)}', 'error')
+    finally:
+        cur.close()
+        conn.close()
+    return back
 
 # ================================================
 # SUGARCANE REPORT
@@ -8176,27 +8299,38 @@ def sugarcane_transport_report():
         return redirect(url_for('home'))
     try:
         ensure_sugarcane_transport_columns(conn)
+        cols = _get_sugarcane_transport_columns(conn)
+        if 'phone' in cols and 'phone_number' in cols:
+            phone_expr = "COALESCE(NULLIF(TRIM(phone), ''), NULLIF(TRIM(phone_number), ''), '')"
+        elif 'phone' in cols:
+            phone_expr = "COALESCE(TRIM(phone), '')"
+        elif 'phone_number' in cols:
+            phone_expr = "COALESCE(TRIM(phone_number), '')"
+        else:
+            phone_expr = "''"
+
         cur = conn.cursor()
-        from_date = request.args.get('from_date', '')
-        to_date = request.args.get('to_date', '')
+        from_date = request.args.get('from_date', '').strip()
+        to_date = request.args.get('to_date', '').strip()
         selected_fy = request.args.get('fy', '').strip()
-        allow_auto = ('fy' not in request.args and 'from_date' not in request.args and 'to_date' not in request.args)
-        from_date, to_date, selected_fy = resolve_fy_state('sugarcane', from_date, to_date, selected_fy, allow_auto=allow_auto)
+        if 'fy' not in request.args and not from_date and not to_date:
+            selected_fy = 'all'
+        from_date, to_date, selected_fy = resolve_fy_state('sugarcane', from_date, to_date, selected_fy, allow_auto=False)
         farmer_name = request.args.get('farmer_name', '').strip()
-        cur.execute("SELECT DISTINCT i_name FROM sugarcane_transport WHERE i_name IS NOT NULL ORDER BY i_name")
+        cur.execute("SELECT DISTINCT TRIM(i_name) FROM sugarcane_transport WHERE i_name IS NOT NULL AND TRIM(i_name) <> '' ORDER BY TRIM(i_name)")
         farmer_names = [row[0] for row in cur.fetchall()]
-        query = """SELECT sl_no, i_date, slip_no, i_name, wet, transport_charge,
-                          COALESCE(amount, wet * transport_charge),
-                          COALESCE(entered_by, ''), entered_at, COALESCE(paid, FALSE),
-                          COALESCE(phone, '')
-                   FROM sugarcane_transport WHERE 1=1"""
+        query = f"""SELECT sl_no, i_date, slip_no, i_name, wet, transport_charge,
+                           COALESCE(amount, wet * transport_charge),
+                           COALESCE(entered_by, ''), entered_at, COALESCE(paid, FALSE),
+                           {phone_expr}
+                    FROM sugarcane_transport WHERE 1=1"""
         params = []
         if from_date:
             query += " AND i_date >= %s"; params.append(from_date)
         if to_date:
             query += " AND i_date <= %s"; params.append(to_date)
         if farmer_name:
-            query += " AND i_name = %s"; params.append(farmer_name)
+            query += " AND TRIM(i_name) = %s"; params.append(farmer_name)
         query += " ORDER BY i_date DESC, sl_no DESC"
         cur.execute(query, params)
         rows = cur.fetchall()
@@ -8252,19 +8386,29 @@ def download_transport_report_pdf():
         return redirect(url_for('sugarcane_transport_report'))
     try:
         ensure_sugarcane_transport_columns(conn)
+        cols = _get_sugarcane_transport_columns(conn)
+        if 'phone' in cols and 'phone_number' in cols:
+            phone_expr = "COALESCE(NULLIF(TRIM(phone), ''), NULLIF(TRIM(phone_number), ''), '')"
+        elif 'phone' in cols:
+            phone_expr = "COALESCE(TRIM(phone), '')"
+        elif 'phone_number' in cols:
+            phone_expr = "COALESCE(TRIM(phone_number), '')"
+        else:
+            phone_expr = "''"
+
         cur = conn.cursor()
-        query = """SELECT i_date, slip_no, i_name, wet, transport_charge,
-                          COALESCE(amount, wet * transport_charge),
-                          COALESCE(entered_by, ''), COALESCE(paid, FALSE),
-                          COALESCE(phone, '')
-                   FROM sugarcane_transport WHERE 1=1"""
+        query = f"""SELECT i_date, slip_no, i_name, wet, transport_charge,
+                           COALESCE(amount, wet * transport_charge),
+                           COALESCE(entered_by, ''), COALESCE(paid, FALSE),
+                           {phone_expr}
+                    FROM sugarcane_transport WHERE 1=1"""
         params = []
         if from_date:
             query += " AND i_date >= %s"; params.append(from_date)
         if to_date:
             query += " AND i_date <= %s"; params.append(to_date)
         if farmer_name:
-            query += " AND i_name = %s"; params.append(farmer_name)
+            query += " AND TRIM(i_name) = %s"; params.append(farmer_name)
         query += " ORDER BY i_date DESC, sl_no DESC"
         cur.execute(query, params)
         rows = cur.fetchall()
@@ -8408,7 +8552,7 @@ def record_transport_payment():
     try:
         ensure_sugarcane_transport_columns(conn)
         cur = conn.cursor()
-        sql = "UPDATE sugarcane_transport SET paid = TRUE WHERE i_name = %s AND COALESCE(paid, FALSE) = FALSE"
+        sql = "UPDATE sugarcane_transport SET paid = TRUE WHERE TRIM(i_name) = %s AND COALESCE(paid, FALSE) = FALSE"
         params = [farmer]
         if from_date:
             sql += " AND i_date >= %s"; params.append(from_date)
@@ -10568,4 +10712,4 @@ if __name__ == "__main__":
     print("🚀 Server running at: http://localhost:5000")
     print("=" * 70)
 
-    app.run(debug=True, port=5000, host="0.0.0.0")
+    app.run(debug=True, port=5000, h
