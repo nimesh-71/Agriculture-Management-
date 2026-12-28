@@ -4793,6 +4793,7 @@ def ensure_sugarcane_transport_columns(conn):
     cur.execute("ALTER TABLE public.sugarcane_transport ADD COLUMN IF NOT EXISTS entered_by VARCHAR(100)")
     cur.execute("ALTER TABLE public.sugarcane_transport ADD COLUMN IF NOT EXISTS entered_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP")
     cur.execute("ALTER TABLE public.sugarcane_transport ADD COLUMN IF NOT EXISTS paid BOOLEAN DEFAULT FALSE")
+    cur.execute("ALTER TABLE public.sugarcane_transport ADD COLUMN IF NOT EXISTS phone VARCHAR(20)")
     conn.commit()
     cur.close()
 
@@ -4824,18 +4825,23 @@ def insert_sugarcane_transport():
         i_date = _normalize_entry_date(request.form.get('i_date', ''))
         slip_no = request.form.get('slip_no', '').strip()
         i_name = request.form.get('i_name', '').strip()
+        phone = re.sub(r'\D', '', (request.form.get('phone') or '').strip())
         wet = request.form.get('wet', '').strip()
         transport_charge = request.form.get('transport_charge', '').strip()
         entered_by = ((session.get('username') or '').strip() or 'Unknown')[:100]
 
-        if not (i_date and slip_no and i_name and wet and transport_charge):
+        if not (i_date and slip_no and i_name and phone and wet and transport_charge):
             flash('Please fill all required sugarcane transport fields.', 'error')
             return redirect(url_for('sugarcane_transport_form'))
 
+        if len(phone) != 10:
+            flash('Please enter a valid 10-digit phone number.', 'error')
+            return redirect(url_for('sugarcane_transport_form'))
+
         cur.execute("""INSERT INTO sugarcane_transport
-                       (i_date, slip_no, i_name, wet, transport_charge, entered_by, entered_at)
-                       VALUES (%s,%s,%s,%s,%s,%s,CURRENT_TIMESTAMP)""",
-                    (i_date, slip_no, i_name, wet, transport_charge, entered_by))
+                       (i_date, slip_no, i_name, phone, wet, transport_charge, entered_by, entered_at)
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,CURRENT_TIMESTAMP)""",
+                    (i_date, slip_no, i_name, phone, wet, transport_charge, entered_by))
         conn.commit()
         flash('✅ Transport record saved successfully!', 'success')
     except Exception as e:
@@ -8181,7 +8187,8 @@ def sugarcane_transport_report():
         farmer_names = [row[0] for row in cur.fetchall()]
         query = """SELECT sl_no, i_date, slip_no, i_name, wet, transport_charge,
                           COALESCE(amount, wet * transport_charge),
-                          COALESCE(entered_by, ''), entered_at, COALESCE(paid, FALSE)
+                          COALESCE(entered_by, ''), entered_at, COALESCE(paid, FALSE),
+                          COALESCE(phone, '')
                    FROM sugarcane_transport WHERE 1=1"""
         params = []
         if from_date:
@@ -8208,6 +8215,7 @@ def sugarcane_transport_report():
                 'entered_by': row[7] or '',
                 'entered_at': row[8],
                 'paid': is_paid,
+                'phone': row[10] or '',
             })
             total_wet += float(row[4] or 0)
             total_transport_charge += float(row[5] or 0)
@@ -8247,7 +8255,8 @@ def download_transport_report_pdf():
         cur = conn.cursor()
         query = """SELECT i_date, slip_no, i_name, wet, transport_charge,
                           COALESCE(amount, wet * transport_charge),
-                          COALESCE(entered_by, ''), COALESCE(paid, FALSE)
+                          COALESCE(entered_by, ''), COALESCE(paid, FALSE),
+                          COALESCE(phone, '')
                    FROM sugarcane_transport WHERE 1=1"""
         params = []
         if from_date:
@@ -8290,6 +8299,7 @@ def download_transport_report_pdf():
                 f"<td>{r[0].strftime('%d-%m-%Y') if r[0] else ''}</td>"
                 f"<td><b>{_esc(r[1])}</b></td>"
                 f"<td>{_esc(r[2])}</td>"
+                f"<td>{_esc(r[8] or '-')}</td>"
                 f"<td class='num'>{_num(r[3])}</td>"
                 f"<td class='num'>Rs. {_num(r[4])}</td>"
                 f"<td class='num'><b>Rs. {_num(r[5])}</b></td>"
@@ -8297,7 +8307,7 @@ def download_transport_report_pdf():
                 f"<td>{'PAID' if r[7] else 'UNPAID'}</td>"
                 f"</tr>"
                 for idx, r in enumerate(rows, 1)
-            ) or '<tr><td colspan="9" style="text-align:center;padding:16px;">No transport records found</td></tr>'
+            ) or '<tr><td colspan="10" style="text-align:center;padding:16px;">No transport records found</td></tr>'
 
             html = f"""<!DOCTYPE html>
 <html><head><meta charset="UTF-8"><style>
@@ -8328,9 +8338,9 @@ tfoot td {{ background: #f3f4f6; font-weight: 700; border-top: 2px solid #374151
     <div class="sbox"><div class="lbl">Total Amount</div><div class="val">Rs. {_num(total_amt)}</div></div>
 </div>
 <table>
-    <thead><tr><th>#</th><th>Date</th><th>Slip No</th><th>Farmer</th><th class="num">Wet (kg)</th><th class="num">Rate / Charge</th><th class="num">Amount</th><th>Entered By</th><th>Status</th></tr></thead>
+    <thead><tr><th>#</th><th>Date</th><th>Slip No</th><th>Farmer</th><th>Phone</th><th class="num">Wet (kg)</th><th class="num">Rate / Charge</th><th class="num">Amount</th><th>Entered By</th><th>Status</th></tr></thead>
     <tbody>{tr_html}</tbody>
-    <tfoot><tr><td colspan="4">TOTAL ({len(rows)} records)</td><td class="num">{_num(total_wet)}</td><td class="num">Rs. {_num(total_tc)}</td><td class="num">Rs. {_num(total_amt)}</td><td colspan="2"></td></tr></tfoot>
+    <tfoot><tr><td colspan="5">TOTAL ({len(rows)} records)</td><td class="num">{_num(total_wet)}</td><td class="num">Rs. {_num(total_tc)}</td><td class="num">Rs. {_num(total_amt)}</td><td colspan="2"></td></tr></tfoot>
 </table>
 </body></html>"""
 
@@ -8352,14 +8362,14 @@ tfoot td {{ background: #f3f4f6; font-weight: 700; border-top: 2px solid #374151
             Paragraph(f"Sugarcane Transport Report — {_esc(farmer_label)} ({_esc(period_label)})", styles['Heading2']),
             Spacer(1, 0.15*inch),
         ]
-        tbl_data = [["#", "Date", "Slip No", "Farmer", "Wet (kg)", "Charge", "Amount", "Status"]]
+        tbl_data = [["#", "Date", "Slip No", "Farmer", "Phone", "Wet (kg)", "Charge", "Amount", "Status"]]
         for idx, r in enumerate(rows, 1):
             tbl_data.append([
                 str(idx), r[0].strftime('%d-%m-%Y') if r[0] else '', str(r[1] or ''),
-                str(r[2] or ''), _num(r[3]), _num(r[4]), _num(r[5]),
+                str(r[2] or ''), str(r[8] or '-'), _num(r[3]), _num(r[4]), _num(r[5]),
                 'PAID' if r[7] else 'UNPAID'
             ])
-        tbl_data.append(["", "", "", "TOTAL", _num(total_wet), _num(total_tc), _num(total_amt), ""])
+        tbl_data.append(["", "", "", "TOTAL", "", _num(total_wet), _num(total_tc), _num(total_amt), ""])
         t = Table(tbl_data, repeatRows=1)
         t.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e5e7eb')),
@@ -8369,7 +8379,7 @@ tfoot td {{ background: #f3f4f6; font-weight: 700; border-top: 2px solid #374151
             ('FONTNAME', (0, 1), (-1, -2), HINDI_FONT),
             ('FONTNAME', (0, -1), (-1, -1), HINDI_BOLD_FONT),
             ('FONTSIZE', (0, 0), (-1, -1), 9),
-            ('ALIGN', (4, 0), (6, -1), 'RIGHT'),
+            ('ALIGN', (5, 0), (7, -1), 'RIGHT'),
         ]))
         elems.append(t)
         doc.build(elems)

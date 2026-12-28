@@ -579,8 +579,13 @@
                 gap: 8px;
             }
             .stat-value {
-                font-size: 22px;
+                font-size: 20px;
             }
+            .header-card h1 { font-size: 22px; }
+        }
+        @media (max-width: 480px) {
+            .stats-grid { grid-template-columns: 1fr; }
+            .payment-method-container { grid-template-columns: 1fr; }
         }
         @media print {
             .header-card { background: #1a1a2e !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -750,6 +755,7 @@
                                 <th>Date</th>
                                 <th>Slip No</th>
                                 <th>Farmer</th>
+                                <th>Phone</th>
                                 <th>Wet (kg)</th>
                                 <th>Transport Charge</th>
                                 <th>Amount</th>
@@ -764,6 +770,7 @@
                                     <td>{{ row.i_date.strftime('%d-%m-%Y') if row.i_date else '' }}</td>
                                     <td><strong>{{ row.slip_no }}</strong></td>
                                     <td>{{ row.i_name }}</td>
+                                    <td>{{ row.phone or '-' }}</td>
                                     <td class="text-amount">{{ "%.2f"|format(row.wet|float) }}</td>
                                     <td>₹{{ "%.2f"|format(row.transport_charge|float) }}</td>
                                     <td class="text-amount text-success">₹{{ "%.2f"|format(row.amount|float) }}</td>
