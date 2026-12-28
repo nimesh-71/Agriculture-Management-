@@ -30,6 +30,41 @@
         font-weight: 400;
         font-size: 11px;
     }
+    .hi-name-badge {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-size: 10.5px;
+        font-weight: 600;
+        background: #ede9fe;
+        color: #6d28d9;
+        vertical-align: middle;
+    }
+    .hi-suggestions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 6px;
+    }
+    .hi-suggestions.is-hidden { display: none; }
+    .hi-chip {
+        padding: 4px 10px;
+        border-radius: 999px;
+        border: 1px solid #c4b5fd;
+        background: #f5f3ff;
+        color: #4c1d95;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        font-family: 'Noto Sans Devanagari', 'Inter', sans-serif;
+        transition: all 0.15s ease;
+    }
+    .hi-chip:hover {
+        background: #7c3aed;
+        color: #fff;
+        border-color: #7c3aed;
+    }
     .form-group input,
     .form-group select {
         width: 100%;
@@ -239,8 +274,9 @@
 
     <div class="form-row">
         <div class="form-group">
-            <label for="i_name">Farmer Name <span class="required">*</span></label>
-            <input type="text" id="i_name" name="i_name" required placeholder="Enter farmer name" value="{{ request.form.get('i_name', '') }}">
+            <label for="i_name">Farmer Name <span class="required">*</span> <span class="hi-name-badge">हिन्दी</span></label>
+            <input type="text" id="i_name" name="i_name" lang="hi" autocomplete="off" required placeholder="किसान का नाम हिन्दी में लिखें (English auto-convert)" value="{{ request.form.get('i_name', '') }}">
+            <div id="hiSuggestions" class="hi-suggestions is-hidden" aria-label="Hindi name suggestions"></div>
         </div>
 
         <div class="form-group">
@@ -310,6 +346,131 @@
             phoneInput.addEventListener('input', function() {
                 var digits = this.value.replace(/\D/g, '').slice(0, 10);
                 if (this.value !== digits) this.value = digits;
+            });
+        }
+
+        // Hindi farmer name transliteration using /api/transliterate_hi
+        var nameInput = document.getElementById('i_name');
+        var hiBox = document.getElementById('hiSuggestions');
+        var formEl = document.getElementById('sugarcaneTransportForm');
+        var hiTimer = null;
+        var hiReqId = 0;
+
+        function hasEnglish(txt) {
+            return /[A-Za-z]/.test(String(txt || ''));
+        }
+
+        function hideHiBox() {
+            if (!hiBox) return;
+            hiBox.innerHTML = '';
+            hiBox.classList.add('is-hidden');
+        }
+
+        function renderHiChips(cands, applyToWord) {
+            if (!hiBox) return;
+            hiBox.innerHTML = '';
+            if (!cands || !cands.length) {
+                hiBox.classList.add('is-hidden');
+                return;
+            }
+            cands.forEach(function(cand) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'hi-chip';
+                btn.textContent = cand;
+                btn.addEventListener('mousedown', function(e) {
+                    e.preventDefault();
+                    if (!nameInput) return;
+                    if (applyToWord) {
+                        var parts = nameInput.value.split(/\s+/);
+                        parts[parts.length - 1] = cand;
+                        nameInput.value = parts.join(' ').trim() + ' ';
+                    } else {
+                        nameInput.value = cand;
+                    }
+                    hideHiBox();
+                    nameInput.focus();
+                });
+                hiBox.appendChild(btn);
+            });
+            hiBox.classList.remove('is-hidden');
+        }
+
+        function fetchHiCandidates(query, cb) {
+            var q = String(query || '').trim();
+            if (!q || !hasEnglish(q)) { cb([]); return; }
+            var reqId = ++hiReqId;
+            fetch('/api/transliterate_hi?q=' + encodeURIComponent(q))
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (reqId !== hiReqId) return;
+                    cb((data && data.ok && Array.isArray(data.candidates)) ? data.candidates : []);
+                })
+                .catch(function() { if (reqId === hiReqId) cb([]); });
+        }
+
+        function convertNameToHindi(cb) {
+            if (!nameInput || !hasEnglish(nameInput.value)) {
+                hideHiBox();
+                if (typeof cb === 'function') cb();
+                return;
+            }
+            var raw = nameInput.value.trim();
+            fetchHiCandidates(raw, function(cands) {
+                if (cands && cands.length) {
+                    nameInput.value = cands[0];
+                }
+                hideHiBox();
+                if (typeof cb === 'function') cb();
+            });
+        }
+
+        if (nameInput) {
+            nameInput.addEventListener('input', function() {
+                clearTimeout(hiTimer);
+                var val = nameInput.value;
+                if (!hasEnglish(val)) {
+                    hideHiBox();
+                    return;
+                }
+                // Auto-convert completed word on trailing space
+                if (/\s$/.test(val)) {
+                    var trimmed = val.trim();
+                    if (trimmed) {
+                        fetchHiCandidates(trimmed, function(cands) {
+                            if (cands && cands.length && nameInput.value.trim() === trimmed) {
+                                nameInput.value = cands[0] + ' ';
+                            }
+                            hideHiBox();
+                        });
+                    }
+                    return;
+                }
+                hiTimer = setTimeout(function() {
+                    var raw = nameInput.value.trim();
+                    fetchHiCandidates(raw, function(cands) {
+                        renderHiChips(cands, false);
+                    });
+                }, 180);
+            });
+
+            nameInput.addEventListener('blur', function() {
+                setTimeout(function() {
+                    convertNameToHindi();
+                }, 150);
+            });
+        }
+
+        if (formEl && nameInput) {
+            var convertingSubmit = false;
+            formEl.addEventListener('submit', function(e) {
+                if (!convertingSubmit && hasEnglish(nameInput.value)) {
+                    e.preventDefault();
+                    convertingSubmit = true;
+                    convertNameToHindi(function() {
+                        formEl.submit();
+                    });
+                }
             });
         }
     });

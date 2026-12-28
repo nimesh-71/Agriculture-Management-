@@ -623,6 +623,23 @@
             padding: 9px 12px; display: flex; justify-content: space-between; align-items: center;
             font-size: 13.5px; color: #166534; font-weight: 600; margin-top: 6px;
         }
+        .hi-name-badge {
+            display: inline-block; margin-left: 5px; padding: 1px 7px; border-radius: 999px;
+            font-size: 10px; font-weight: 700; background: #ede9fe; color: #6d28d9;
+            vertical-align: middle;
+        }
+        .hi-suggestions {
+            display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px;
+        }
+        .hi-suggestions.d-none { display: none; }
+        .hi-chip {
+            padding: 3px 9px; border-radius: 999px; border: 1px solid #c4b5fd;
+            background: #f5f3ff; color: #4c1d95; font-size: 12.5px; font-weight: 600;
+            cursor: pointer; transition: all 0.15s ease;
+        }
+        .hi-chip:hover {
+            background: #7c3aed; color: #fff; border-color: #7c3aed;
+        }
         @media print {
             .header-card { background: #1a1a2e !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .btn, .btn-edit-row, .btn-wa-row, .btn-whatsapp, .col-edit, .filter-actions, .btn-copy-upi, .btn-pay-now, .filter-card { display: none !important; }
@@ -909,8 +926,9 @@
                                 <input type="text" class="form-control" id="editSlipNo" name="slip_no" required>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label" for="editFarmer">Farmer Name *</label>
-                                <input type="text" class="form-control" id="editFarmer" name="i_name" required>
+                                <label class="form-label" for="editFarmer">Farmer Name * <span class="hi-name-badge">हिन्दी</span></label>
+                                <input type="text" class="form-control" id="editFarmer" name="i_name" lang="hi" autocomplete="off" placeholder="किसान का नाम हिन्दी में" required>
+                                <div id="editHiSuggestions" class="hi-suggestions d-none"></div>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="editPhone">Phone Number</label>
@@ -1277,6 +1295,87 @@
                 if (editWet) editWet.addEventListener('input', updateEditAmountPreview);
                 if (editCharge) editCharge.addEventListener('input', updateEditAmountPreview);
 
+                // Live Hindi transliteration for Edit modal Farmer Name
+                var editHiBox = document.getElementById('editHiSuggestions');
+                var editHiTimer = null;
+                var editHiReqId = 0;
+
+                function hasEnglishLetters(txt) {
+                    return /[A-Za-z]/.test(String(txt || ''));
+                }
+                function hideEditHiBox() {
+                    if (!editHiBox) return;
+                    editHiBox.innerHTML = '';
+                    editHiBox.classList.add('d-none');
+                }
+                function fetchEditHi(query, cb) {
+                    var q = String(query || '').trim();
+                    if (!q || !hasEnglishLetters(q)) { cb([]); return; }
+                    var reqId = ++editHiReqId;
+                    fetch('/api/transliterate_hi?q=' + encodeURIComponent(q))
+                        .then(function (r) { return r.json(); })
+                        .then(function (data) {
+                            if (reqId !== editHiReqId) return;
+                            cb((data && data.ok && Array.isArray(data.candidates)) ? data.candidates : []);
+                        })
+                        .catch(function () { if (reqId === editHiReqId) cb([]); });
+                }
+                function renderEditHiChips(cands) {
+                    if (!editHiBox) return;
+                    editHiBox.innerHTML = '';
+                    if (!cands || !cands.length) {
+                        editHiBox.classList.add('d-none');
+                        return;
+                    }
+                    cands.forEach(function (cand) {
+                        var b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'hi-chip';
+                        b.textContent = cand;
+                        b.addEventListener('mousedown', function (e) {
+                            e.preventDefault();
+                            if (editFarmer) editFarmer.value = cand;
+                            hideEditHiBox();
+                        });
+                        editHiBox.appendChild(b);
+                    });
+                    editHiBox.classList.remove('d-none');
+                }
+                if (editFarmer) {
+                    editFarmer.addEventListener('input', function () {
+                        clearTimeout(editHiTimer);
+                        if (!hasEnglishLetters(editFarmer.value)) {
+                            hideEditHiBox();
+                            return;
+                        }
+                        if (/\s$/.test(editFarmer.value)) {
+                            var tr = editFarmer.value.trim();
+                            if (tr) {
+                                fetchEditHi(tr, function (cands) {
+                                    if (cands && cands.length && editFarmer.value.trim() === tr) {
+                                        editFarmer.value = cands[0] + ' ';
+                                    }
+                                    hideEditHiBox();
+                                });
+                            }
+                            return;
+                        }
+                        editHiTimer = setTimeout(function () {
+                            fetchEditHi(editFarmer.value.trim(), renderEditHiChips);
+                        }, 180);
+                    });
+                    editFarmer.addEventListener('blur', function () {
+                        setTimeout(function () {
+                            if (hasEnglishLetters(editFarmer.value)) {
+                                fetchEditHi(editFarmer.value.trim(), function (cands) {
+                                    if (cands && cands.length) editFarmer.value = cands[0];
+                                    hideEditHiBox();
+                                });
+                            }
+                        }, 150);
+                    });
+                }
+
                 document.querySelectorAll('.btn-edit-row').forEach(function (btn) {
                     btn.addEventListener('click', function () {
                         var slNo = btn.dataset.slNo;
@@ -1290,6 +1389,10 @@
                         if (editWet) editWet.value = btn.dataset.wet || '';
                         if (editCharge) editCharge.value = btn.dataset.charge || '';
                         if (editPaid) editPaid.value = btn.dataset.paid === '1' ? '1' : '0';
+                        hideEditHiBox();
+                        if (editFarmer && hasEnglishLetters(editFarmer.value)) {
+                            fetchEditHi(editFarmer.value.trim(), renderEditHiChips);
+                        }
                         updateEditAmountPreview();
                         if (editModal) editModal.show();
                     });

@@ -4841,7 +4841,7 @@ def insert_sugarcane_transport():
     try:
         i_date = _normalize_entry_date(request.form.get('i_date', ''))
         slip_no = request.form.get('slip_no', '').strip()
-        i_name = request.form.get('i_name', '').strip()
+        i_name = _normalize_hindi_farmer_name(request.form.get('i_name', ''))
         phone = re.sub(r'\D', '', (request.form.get('phone') or '').strip())
         wet = request.form.get('wet', '').strip()
         transport_charge = request.form.get('transport_charge', '').strip()
@@ -4906,7 +4906,7 @@ def update_sugarcane_transport(sl_no):
         ensure_sugarcane_transport_columns(conn)
         i_date = _normalize_entry_date(request.form.get('i_date', ''))
         slip_no = (request.form.get('slip_no') or '').strip()
-        i_name = (request.form.get('i_name') or '').strip()
+        i_name = _normalize_hindi_farmer_name(request.form.get('i_name', ''))
         phone_raw = (request.form.get('phone') or '').strip()
         phone = re.sub(r'\D', '', phone_raw)
         wet_raw = (request.form.get('wet') or '').strip()
