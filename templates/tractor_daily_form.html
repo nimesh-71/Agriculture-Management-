@@ -614,6 +614,8 @@
         table.entries td.mono { font-family: 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; }
         table.entries td.farmer-cell { font-weight: 600; }
         table.entries td.amount-cell { font-weight: 700; color: var(--green); }
+        table.entries td.balance-cell { font-weight: 700; color: var(--danger); }
+        .summary-bar .val-balance { font-weight: 700; color: var(--danger); }
         table.entries input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--green); cursor: pointer; }
 
         .reason-pill {
@@ -1027,7 +1029,7 @@
                                 <td class="mono">&#8377;{{ '%.2f'|format(e.rate) }}</td>
                                 <td class="mono amount-cell">&#8377;{{ '%.2f'|format(e.amount) }}</td>
                                 <td class="mono">&#8377;{{ '%.2f'|format(e.advance_amount) }}</td>
-                                <td class="mono">&#8377;{{ '%.2f'|format(shown_bal) }}</td>
+                                <td class="mono balance-cell">&#8377;{{ '%.2f'|format(shown_bal) }}</td>
                                 <td><span class="reason-pill">{{ e.reason }}</span></td>
                                 <td>
                                     {% if e.paid %}
@@ -1056,7 +1058,7 @@
                     <span class="item"><i class="fas fa-receipt"></i> Total Entries: <span class="val" id="sumEntries">{{ entries|length }}</span></span>
                     <span class="item"><i class="fas fa-coins"></i> Total Amount: <span class="val" id="sumAmount">&#8377;{{ '%.2f'|format(total_amount) }}</span></span>
                     <span class="item"><i class="fas fa-hand-holding-dollar"></i> Total Advance: <span class="val" id="sumAdvance">&#8377;{{ '%.2f'|format(total_advance) }}</span></span>
-                    <span class="item"><i class="fas fa-scale-balanced"></i> Total Balance: <span class="val" id="sumBalance">&#8377;{{ '%.2f'|format(total_balance) }}</span></span>
+                    <span class="item"><i class="fas fa-scale-balanced"></i> Total Balance: <span class="val val-balance" id="sumBalance">&#8377;{{ '%.2f'|format(total_balance) }}</span></span>
                 </div>
             </form>
             {% else %}
