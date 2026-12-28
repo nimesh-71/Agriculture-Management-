@@ -10712,4 +10712,4 @@ if __name__ == "__main__":
     print("🚀 Server running at: http://localhost:5000")
     print("=" * 70)
 
-    app.run(debug=True, port=5000, h
+    app.run(debug=True, port=5000, host="0.0.0.0")
