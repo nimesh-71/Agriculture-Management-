@@ -2307,6 +2307,7 @@ ENDPOINT_PERMISSION_MAP = {
     'tractor_running_time': 'tractor_running_time',
     'sugarcane_transport_report': 'sugarcane_transport_report',
     'download_transport_report_pdf': 'sugarcane_transport_report',
+    'send_whatsapp_sugarcane_transport': ('sugarcane_transport_report', 'sugarcane_transport'),
     'record_transport_payment': 'payments',
     'profit_loss': 'profit_loss',
     'download_profit_loss_pdf': 'profit_loss',
@@ -8566,6 +8567,185 @@ def record_transport_payment():
     except Exception as e:
         conn.rollback()
         return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route("/send_whatsapp_sugarcane_transport")
+def send_whatsapp_sugarcane_transport():
+    farmer = (request.args.get('farmer_name') or '').strip()
+    sl_no_raw = (request.args.get('sl_no') or '').strip()
+    from_date = (request.args.get('from_date') or '').strip()
+    to_date = (request.args.get('to_date') or '').strip()
+    selected_fy = (request.args.get('fy') or 'all').strip()
+    single_sl_no = int(sl_no_raw) if sl_no_raw.isdigit() else None
+
+    back_kwargs = {}
+    if farmer:
+        back_kwargs['farmer_name'] = farmer
+    if selected_fy:
+        back_kwargs['fy'] = selected_fy
+    if from_date:
+        back_kwargs['from_date'] = from_date
+    if to_date:
+        back_kwargs['to_date'] = to_date
+    back_url = url_for('sugarcane_transport_report', **back_kwargs)
+
+    if not farmer and single_sl_no is None:
+        flash("Please select a farmer first to send the report on WhatsApp.", "warning")
+        return redirect(back_url)
+
+    conn = get_db_connection()
+    if not conn:
+        flash("Database connection failed", "error")
+        return redirect(back_url)
+
+    cur = conn.cursor()
+    try:
+        ensure_sugarcane_transport_columns(conn)
+        cols = _get_sugarcane_transport_columns(conn)
+        if 'phone' in cols and 'phone_number' in cols:
+            phone_expr = "COALESCE(NULLIF(TRIM(phone), ''), NULLIF(TRIM(phone_number), ''), '')"
+        elif 'phone' in cols:
+            phone_expr = "COALESCE(TRIM(phone), '')"
+        elif 'phone_number' in cols:
+            phone_expr = "COALESCE(TRIM(phone_number), '')"
+        else:
+            phone_expr = "''"
+
+        query = f"""SELECT sl_no, i_date, slip_no, TRIM(i_name), wet, transport_charge,
+                           COALESCE(amount, wet * transport_charge),
+                           COALESCE(paid, FALSE), {phone_expr}
+                    FROM sugarcane_transport WHERE 1=1"""
+        params = []
+        if single_sl_no is not None:
+            query += " AND sl_no = %s"
+            params.append(single_sl_no)
+        else:
+            query += " AND TRIM(i_name) = %s"
+            params.append(farmer)
+            if from_date:
+                query += " AND i_date >= %s"
+                params.append(from_date)
+            if to_date:
+                query += " AND i_date <= %s"
+                params.append(to_date)
+        query += " ORDER BY i_date ASC, sl_no ASC"
+
+        cur.execute(query, params)
+        rows = cur.fetchall()
+        if not rows:
+            flash("No sugarcane transport records found to send on WhatsApp.", "warning")
+            return redirect(back_url)
+
+        if not farmer:
+            farmer = (rows[0][3] or '').strip()
+            back_kwargs['farmer_name'] = farmer
+            back_url = url_for('sugarcane_transport_report', **back_kwargs)
+
+        raw_phone = next((str(r[8] or '').strip() for r in reversed(rows) if str(r[8] or '').strip()), '')
+        if not raw_phone:
+            cur.execute(f"""
+                SELECT {phone_expr} FROM sugarcane_transport
+                WHERE LOWER(TRIM(i_name)) = LOWER(TRIM(%s))
+                  AND {phone_expr} <> ''
+                ORDER BY i_date DESC, sl_no DESC LIMIT 1
+            """, (farmer,))
+            p_row = cur.fetchone()
+            raw_phone = str(p_row[0]).strip() if (p_row and p_row[0]) else ''
+
+        if not raw_phone:
+            flash(f"WhatsApp number not found for {farmer}. Click Edit to add a 10-digit phone number first.", "error")
+            return redirect(back_url)
+
+        phone = _normalize_whatsapp_phone(raw_phone)
+        if len(phone) < 10:
+            flash(f"Invalid WhatsApp number for {farmer}. Click Edit to save a valid 10-digit mobile number.", "error")
+            return redirect(back_url)
+
+        total_wet = sum(float(r[4] or 0) for r in rows)
+        total_amt = sum(float(r[6] or 0) for r in rows)
+        paid_amt = sum(float(r[6] or 0) for r in rows if bool(r[7]))
+        unpaid_amt = round(max(0.0, total_amt - paid_amt), 2)
+
+        period_str = (
+            f"{from_date} से {to_date}" if (from_date and to_date)
+            else (f"{from_date} से आगे" if from_date else (f"{to_date} तक" if to_date else "सभी रिकॉर्ड"))
+        )
+
+        header_hindi = (
+            "*गन्ना परिवहन विवरण*\n\n"
+            f"नमस्ते {farmer},\n"
+            f"अवधि: {period_str}\n"
+            "आपकी गन्ना परिवहन प्रविष्टियाँ नीचे दी गई हैं:\n\n"
+        )
+
+        summary_lines = []
+        blocks = []
+        for r in rows:
+            date_str = r[1].strftime('%d-%m-%Y') if r[1] else '-'
+            slip_str = str(r[2] or '-').strip()
+            wet_val = float(r[4] or 0)
+            rate_val = float(r[5] or 0)
+            amt_val = float(r[6] or 0)
+            status_hi = "PAID" if bool(r[7]) else "UNPAID"
+            summary_lines.append(f"• {date_str} | पर्ची {slip_str} | {wet_val:.2f} कुंतल | ₹{amt_val:.2f} ({status_hi})")
+            blocks.append(
+                f"*तारीख :* {date_str}\n"
+                f"*पर्ची नं :* {slip_str}\n"
+                f"*वजन :* {wet_val:.2f} कुंतल\n"
+                f"*दर :* Rs. {rate_val:,.2f}/कुंतल\n"
+                f"*कुल राशि :* Rs. {amt_val:,.2f}\n"
+                f"*स्थिति :* {status_hi}"
+            )
+
+        footer_parts = [
+            f"\n\n*कुल पर्ची:* {len(rows)}",
+            f"*कुल वजन:* {total_wet:.2f} कुंतल",
+            f"*कुल राशि:* ₹{total_amt:,.2f}",
+        ]
+        if paid_amt > 0:
+            footer_parts.append(f"*जमा राशि:* ₹{paid_amt:,.2f}")
+        footer_parts.append(f"*कुल बकाया राशि:* ₹{unpaid_amt:,.2f}")
+        if unpaid_amt > 0:
+            footer_parts.append(
+                "\nकृपया शीघ्र ही बकाया राशि जमा करें।\n\n"
+                f"*UPI से भुगतान करें:* {UPI_ID}\n"
+                f"नाम: {UPI_PAYEE_NAME}"
+            )
+        footer_hindi = "\n".join(footer_parts)
+
+        summary_message = header_hindi + "\n".join(summary_lines) + footer_hindi
+        full_message = header_hindi + "\n----------------------\n".join(blocks) + footer_hindi
+
+        safe_name = re.sub(r'[^A-Za-z0-9_-]+', '_', farmer).strip('_') or 'farmer'
+        if os.environ.get('WHATSAPP_PHONE_NUMBER_ID', '').strip() and os.environ.get('WHATSAPP_ACCESS_TOKEN', '').strip():
+            sent_ok, send_status = _send_whatsapp_cloud_api_with_image(
+                phone, full_message, png_bytes=None, filename=f"sugarcane_transport_{safe_name}.png"
+            )
+            if sent_ok:
+                flash(f"✅ Sugarcane transport report sent on WhatsApp to {farmer} ({phone})!", "success")
+                return redirect(back_url)
+            if send_status != "not_configured":
+                flash(f"Auto WhatsApp send failed ({send_status}). Opening WhatsApp link instead.", "warning")
+
+        url_message, was_truncated = _fit_whatsapp_url_message(
+            full_message, summary_message, header_hindi, summary_lines, footer_hindi, True
+        )
+        return _render_whatsapp_launch_page(
+            farmer=farmer,
+            phone=phone,
+            full_message=full_message,
+            url_message=url_message,
+            back_url=back_url,
+            send_full_report=True,
+            was_truncated=was_truncated,
+        )
+    except Exception as e:
+        traceback.print_exc()
+        flash(f"Error preparing WhatsApp message: {str(e)}", "error")
+        return redirect(back_url)
+    finally:
+        cur.close()
+        conn.close()
 
 # ================================================
 # OTHER FORM ROUTES

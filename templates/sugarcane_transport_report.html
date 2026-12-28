@@ -596,6 +596,28 @@
         .btn-edit-row:hover {
             background: #7c3aed; color: #fff; border-color: #7c3aed;
         }
+        .btn-whatsapp {
+            display: inline-flex; align-items: center; gap: 6px;
+            background: #25D366; color: #fff; border: none;
+            font-weight: 600; text-decoration: none; border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+        .btn-whatsapp:hover {
+            background: #1DA851; color: #fff; transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(37, 211, 102, 0.3);
+        }
+        .btn-wa-row {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 28px; height: 28px; border-radius: 6px;
+            background: #dcfce7; color: #16a34a; border: 1px solid #bbf7d0;
+            text-decoration: none; font-size: 14px; transition: all 0.2s ease;
+        }
+        .btn-wa-row:hover {
+            background: #25D366; color: #fff; border-color: #25D366;
+        }
+        .row-actions {
+            display: inline-flex; align-items: center; gap: 6px;
+        }
         .edit-amount-preview {
             background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px;
             padding: 9px 12px; display: flex; justify-content: space-between; align-items: center;
@@ -603,7 +625,7 @@
         }
         @media print {
             .header-card { background: #1a1a2e !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            .btn, .btn-edit-row, .col-edit, .filter-actions, .btn-copy-upi, .btn-pay-now, .filter-card { display: none !important; }
+            .btn, .btn-edit-row, .btn-wa-row, .btn-whatsapp, .col-edit, .filter-actions, .btn-copy-upi, .btn-pay-now, .filter-card { display: none !important; }
             .stat-card, .card { box-shadow: none !important; border: 1px solid #dee2e6; }
         }
     </style>
@@ -744,6 +766,10 @@
                     <div class="upi-amount">₹{{ "%.2f"|format((unpaid_amount|default(total_amount))|float) }}</div>
                 </div>
                 <div class="upi-actions">
+                    <a href="{{ url_for('send_whatsapp_sugarcane_transport', farmer_name=selected_farmer, fy=selected_fy, from_date=from_date, to_date=to_date) }}"
+                       class="btn btn-whatsapp" target="_blank" rel="noopener noreferrer" style="padding:8px 16px;">
+                        <i class="fab fa-whatsapp"></i> WhatsApp
+                    </a>
                     <button type="button" id="btnCopyUpiTop" class="btn-copy-upi">
                         <i class="fas fa-copy"></i> Copy UPI
                     </button>
@@ -762,7 +788,13 @@
                     {% if selected_farmer %} &mdash; <strong>{{ selected_farmer }}</strong>{% endif %}
                     <span class="badge bg-secondary badge-count ms-1">{{ rows|length }}</span>
                 </div>
-                <div class="d-flex gap-2">
+                <div class="d-flex gap-2 flex-wrap">
+                    {% if selected_farmer and rows %}
+                    <a href="{{ url_for('send_whatsapp_sugarcane_transport', farmer_name=selected_farmer, fy=selected_fy, from_date=from_date, to_date=to_date) }}"
+                       class="btn btn-sm btn-whatsapp" target="_blank" rel="noopener noreferrer">
+                        <i class="fab fa-whatsapp"></i> Send WhatsApp
+                    </a>
+                    {% endif %}
                     <button type="button" id="btnPrintTable" class="btn btn-sm btn-outline-secondary">
                         <i class="fas fa-print"></i> Print
                     </button>
@@ -788,7 +820,7 @@
                                 <th>Entered By</th>
                                 <th>Status</th>
                                 {% if not is_demo %}
-                                <th class="col-edit">Edit</th>
+                                <th class="col-edit">Actions</th>
                                 {% endif %}
                             </tr>
                         </thead>
@@ -813,19 +845,26 @@
                                     </td>
                                     {% if not is_demo %}
                                     <td class="col-edit">
-                                        <button type="button"
-                                                class="btn-edit-row"
-                                                data-sl-no="{{ row.sl_no }}"
-                                                data-date="{{ row.i_date.strftime('%Y-%m-%d') if row.i_date else '' }}"
-                                                data-slip="{{ row.slip_no or '' }}"
-                                                data-farmer="{{ row.i_name or '' }}"
-                                                data-phone="{{ row.phone or '' }}"
-                                                data-wet="{{ '%.2f'|format(row.wet|float) }}"
-                                                data-charge="{{ '%.2f'|format(row.transport_charge|float) }}"
-                                                data-paid="{{ '1' if row.paid else '0' }}"
-                                                title="Edit entry #{{ row.sl_no }}">
-                                            <i class="fas fa-pen"></i> Edit
-                                        </button>
+                                        <div class="row-actions">
+                                            <a href="{{ url_for('send_whatsapp_sugarcane_transport', sl_no=row.sl_no, farmer_name=row.i_name, fy=selected_fy, from_date=from_date, to_date=to_date) }}"
+                                               class="btn-wa-row" target="_blank" rel="noopener noreferrer"
+                                               title="Send slip #{{ row.slip_no }} on WhatsApp">
+                                                <i class="fab fa-whatsapp"></i>
+                                            </a>
+                                            <button type="button"
+                                                    class="btn-edit-row"
+                                                    data-sl-no="{{ row.sl_no }}"
+                                                    data-date="{{ row.i_date.strftime('%Y-%m-%d') if row.i_date else '' }}"
+                                                    data-slip="{{ row.slip_no or '' }}"
+                                                    data-farmer="{{ row.i_name or '' }}"
+                                                    data-phone="{{ row.phone or '' }}"
+                                                    data-wet="{{ '%.2f'|format(row.wet|float) }}"
+                                                    data-charge="{{ '%.2f'|format(row.transport_charge|float) }}"
+                                                    data-paid="{{ '1' if row.paid else '0' }}"
+                                                    title="Edit entry #{{ row.sl_no }}">
+                                                <i class="fas fa-pen"></i> Edit
+                                            </button>
+                                        </div>
                                     </td>
                                     {% endif %}
                                 </tr>
