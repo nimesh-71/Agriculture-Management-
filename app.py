@@ -5655,7 +5655,10 @@ def tractor_daily_form():
                            now_str=_fmt_dt_en_ampm(datetime.now(), '%d %b %Y'),
                            total_amount=total_amount,
                            total_advance=total_advance,
-                           total_balance=total_balance)
+                           total_balance=total_balance,
+                           upi_id=UPI_ID,
+                           upi_payee_name=UPI_PAYEE_NAME,
+                           upi_note=UPI_NOTE)
 
 @app.route("/api/transliterate_hi")
 def api_transliterate_hi():

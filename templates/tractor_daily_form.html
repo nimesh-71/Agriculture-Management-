@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Daily Tractor Entry — Agriculture Ledger</title>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         :root {
@@ -19,6 +19,8 @@
             --whatsapp-deep: #1DA851;
             --danger: #dc2626;
             --danger-deep: #b91c1c;
+            --purple: #7c3aed;
+            --purple-deep: #6d28d9;
             --rule: #C7BC94;
             --rule-soft: #E1D9BA;
             --shadow-card: 0 10px 24px -8px rgba(38,48,30,0.16), 0 2px 6px rgba(38,48,30,0.06);
@@ -111,6 +113,24 @@
         }
         .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(63,107,51,0.12); }
         .form-group input:disabled, .form-group select:disabled { background: #f3efe0; color: var(--ink-soft); cursor: not-allowed; }
+        .hi-name-badge {
+            display: inline-flex; align-items: center; padding: 1px 6px; margin-left: 2px;
+            border-radius: 4px; background: #edf7e8; border: 1px solid #b8d8ab;
+            color: var(--green-deep); font-size: 10px; font-weight: 700; line-height: 1.4;
+        }
+        .hi-suggest-bar {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+            margin-top: 6px;
+        }
+        .hi-suggest-chip {
+            display: inline-flex; align-items: center; padding: 3px 9px;
+            border-radius: 6px; border: 1px solid var(--rule); background: #fdfbf2;
+            color: var(--ink); font-size: 12.5px; font-weight: 600;
+            cursor: pointer; font-family: inherit; transition: all .15s;
+        }
+        .hi-suggest-chip:hover, .hi-suggest-chip.is-primary {
+            background: #edf7e8; border-color: var(--green); color: var(--green-deep);
+        }
         .form-actions { display: flex; align-items: center; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--rule-soft); flex-wrap: wrap; }
 
         .btn {
@@ -152,6 +172,428 @@
             padding: 5px 10px; font-size: 13px; font-weight: 600; min-width: 170px; font-family: inherit;
         }
         .farmer-filter-select:focus { outline: none; border-color: var(--green); }
+
+        /* ===== CASH & UPI PAYMENT DESIGN (matches Daily Tractor Report) ===== */
+        .btn-cash {
+            background: var(--green); color: #fff;
+            box-shadow: 0 4px 12px rgba(63, 107, 51, 0.24);
+        }
+        .btn-cash:hover {
+            background: var(--green-deep); color: #fff;
+            transform: translateY(-2px); box-shadow: 0 4px 12px rgba(63, 107, 51, 0.34);
+        }
+        .btn-upi {
+            background: var(--purple); color: #fff;
+            box-shadow: 0 4px 12px rgba(124, 58, 237, 0.24);
+        }
+        .btn-upi:hover {
+            background: var(--purple-deep); color: #fff;
+            transform: translateY(-2px); box-shadow: 0 4px 12px rgba(124, 58, 237, 0.34);
+        }
+
+        .upi-section-wrap {
+            padding: 14px 22px 6px;
+            background: #f6f1e2;
+            border-bottom: 1px solid var(--rule-soft);
+        }
+        .upi-section {
+            background: var(--card);
+            border: 2px solid var(--purple);
+            border-radius: var(--radius-md);
+            padding: 16px 22px;
+            box-shadow: 0 2px 8px rgba(38, 48, 30, 0.08);
+        }
+        .upi-grid {
+            display: grid;
+            grid-template-columns: auto 1fr auto auto;
+            gap: 16px;
+            align-items: center;
+        }
+        .upi-label {
+            font-size: 10px;
+            color: var(--ink-soft);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+        .upi-id {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--ink);
+            font-family: 'IBM Plex Mono', monospace;
+        }
+        .upi-payee {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--ink);
+        }
+        .upi-amount {
+            font-size: 22px;
+            font-weight: 700;
+            color: #dc2626;
+            font-family: 'IBM Plex Mono', monospace;
+        }
+        .upi-banner-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+        .btn-copy-upi {
+            background: #fff;
+            border: 2px solid var(--purple);
+            color: var(--purple);
+            padding: 6px 16px;
+            border-radius: var(--radius-sm);
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-copy-upi:hover {
+            background: var(--purple);
+            color: #fff;
+            transform: translateY(-1px);
+        }
+        .btn-pay-now {
+            background: var(--green);
+            color: #fff;
+            border: none;
+            padding: 8px 24px;
+            border-radius: var(--radius-sm);
+            font-weight: 700;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .btn-pay-now:hover {
+            background: var(--green-deep);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(63, 107, 51, 0.35);
+        }
+        .pay-status-strip {
+            padding: 10px 22px;
+            font-size: 13px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            border-bottom: 1px solid var(--rule-soft);
+        }
+        .pay-status-strip.is-paid {
+            background: #f0fdf4;
+            color: #166534;
+        }
+        .pay-status-strip.is-muted {
+            background: #f5f0de;
+            color: var(--ink-soft);
+        }
+
+        /* ===== PAYMENT MODAL (self-contained, no Bootstrap CSS conflict) ===== */
+        .payment-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 10050;
+            background: rgba(24, 30, 18, 0.56);
+            backdrop-filter: blur(2px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            overflow-y: auto;
+        }
+        .payment-modal-backdrop.is-hidden { display: none !important; }
+        .payment-modal-dialog {
+            width: 100%;
+            max-width: 720px;
+            margin: auto;
+            animation: payModalPop 0.18s ease-out;
+        }
+        @keyframes payModalPop {
+            from { opacity: 0; transform: translateY(10px) scale(0.985); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .payment-modal-content {
+            border-radius: var(--radius-md);
+            border: 1px solid var(--rule);
+            background: var(--card);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+            overflow: hidden;
+        }
+        .payment-modal-header {
+            background: var(--card);
+            border-bottom: 2px solid var(--rule-soft);
+            padding: 14px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .payment-modal-title {
+            font-family: 'Fraunces', serif;
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--ink);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0;
+        }
+        .payment-modal-close {
+            width: 34px;
+            height: 34px;
+            border: 1px solid var(--rule-soft);
+            background: transparent;
+            border-radius: 6px;
+            font-size: 22px;
+            line-height: 1;
+            color: var(--ink-soft);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        .payment-modal-close:hover {
+            background: #f1f5f9;
+            color: var(--ink);
+        }
+        .payment-modal-body {
+            padding: 20px 24px;
+        }
+        .modal-farmer-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--rule-soft);
+            margin-bottom: 16px;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .modal-farmer-info .farmer-name {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--ink);
+        }
+        .modal-farmer-info .farmer-name i {
+            color: var(--green);
+            margin-right: 6px;
+        }
+        .modal-farmer-info .balance {
+            font-size: 15px;
+            font-weight: 700;
+            color: #dc2626;
+            font-family: 'IBM Plex Mono', monospace;
+        }
+        .modal-farmer-info .balance span.bal-label {
+            font-family: 'Noto Sans Devanagari', 'Inter', sans-serif;
+            font-weight: 400;
+            color: var(--ink-soft);
+            font-size: 12px;
+            margin-right: 4px;
+        }
+        .payment-method-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .payment-method-btn {
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            border: 2px solid var(--rule);
+            background: #fff;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.25s ease;
+            font-family: inherit;
+        }
+        .payment-method-btn.active {
+            border-color: var(--purple);
+            background: #f3e8ff;
+        }
+        .payment-method-btn:hover {
+            border-color: var(--purple);
+            background: #faf5ff;
+        }
+        .payment-method-btn i {
+            font-size: 20px;
+            display: block;
+            margin-bottom: 3px;
+        }
+        .payment-method-btn i.icon-cash { color: var(--green); }
+        .payment-method-btn i.icon-upi { color: #2563eb; }
+        .payment-method-btn strong {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--ink);
+            display: block;
+        }
+        .payment-method-btn small {
+            font-size: 10.5px;
+            color: var(--ink-soft);
+            display: block;
+        }
+        .modal-form-group {
+            margin-bottom: 12px;
+        }
+        .modal-form-group label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--ink);
+            margin-bottom: 4px;
+            display: block;
+        }
+        .modal-form-group input {
+            width: 100%;
+            padding: 9px 12px;
+            border: 2px solid var(--rule);
+            border-radius: var(--radius-sm);
+            font-size: 14px;
+            font-family: inherit;
+            background: #fff;
+            color: var(--ink);
+            transition: all 0.25s ease;
+        }
+        .modal-form-group input:focus {
+            outline: none;
+            border-color: var(--purple);
+            box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.08);
+        }
+        .btn-confirm-payment, .btn-confirm-upi {
+            width: 100%;
+            padding: 11px 20px;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-weight: 700;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            font-family: inherit;
+            margin-top: 8px;
+            color: #fff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-confirm-payment { background: var(--green); }
+        .btn-confirm-payment:hover { background: var(--green-deep); transform: translateY(-1px); }
+        .btn-confirm-upi { background: var(--purple); }
+        .btn-confirm-upi:hover { background: var(--purple-deep); transform: translateY(-1px); }
+
+        .upi-details-box {
+            background: var(--paper);
+            padding: 18px 20px;
+            border-radius: var(--radius-sm);
+            border: 2px solid var(--purple);
+            margin-top: 12px;
+            margin-bottom: 6px;
+        }
+        .upi-details-layout {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 24px;
+            align-items: center;
+        }
+        .upi-qr-column {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .upi-details-column {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            text-align: left;
+            align-items: flex-start;
+        }
+        .upi-details-column .upi-label {
+            margin-top: 6px;
+            text-align: left;
+        }
+        .upi-details-column .upi-label:first-child { margin-top: 0; }
+        .upi-details-column .upi-id-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 17px;
+            font-weight: 700;
+            color: var(--ink);
+            font-family: 'IBM Plex Mono', monospace;
+        }
+        .upi-details-column .upi-amount-row {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--purple);
+            font-family: 'IBM Plex Mono', monospace;
+        }
+        .upi-details-column .upi-merchant-row {
+            font-size: 14px;
+            color: var(--ink);
+            font-weight: 600;
+        }
+        .upi-details-column .upi-note-row {
+            font-size: 11px;
+            color: var(--ink-soft);
+            margin-top: 6px;
+            line-height: 1.4;
+        }
+        #qrcodeContainer {
+            padding: 8px;
+            background: #ffffff;
+            border-radius: 8px;
+            border: 2px solid var(--purple);
+            display: inline-block;
+            box-shadow: 0 2px 8px rgba(124, 58, 237, 0.15);
+            min-width: 176px;
+            min-height: 176px;
+        }
+        #qrcode { display: block; line-height: 0; }
+        #qrcode img, #qrcode canvas { display: block; border-radius: 4px; }
+        .copy-btn {
+            cursor: pointer;
+            color: var(--purple);
+            font-size: 14px;
+            transition: color 0.2s ease;
+        }
+        .copy-btn:hover { color: var(--purple-deep); }
+        body.modal-open-pay { overflow: hidden; }
+
+        @media (max-width: 768px) {
+            .upi-section-wrap { padding: 12px 14px 4px; }
+            .upi-grid { grid-template-columns: 1fr; gap: 8px; text-align: center; }
+            .upi-section { padding: 14px 16px; }
+            .upi-banner-actions { justify-content: center; }
+            .upi-section .btn-copy-upi,
+            .upi-section .btn-pay-now { width: 100%; justify-content: center; }
+            .payment-modal-body { padding: 14px 16px; }
+            .upi-details-layout { grid-template-columns: 1fr; text-align: center; gap: 14px; }
+            .upi-details-column { align-items: center; text-align: center; }
+            .upi-details-column .upi-label { text-align: center; }
+        }
+        @media (max-width: 480px) {
+            .payment-method-row { grid-template-columns: 1fr 1fr; gap: 6px; }
+            .payment-method-btn { padding: 8px 10px; }
+            .payment-method-btn i { font-size: 16px; }
+            .payment-method-btn strong { font-size: 12px; }
+            .modal-farmer-info { flex-direction: column; align-items: flex-start; gap: 4px; }
+            .btn-pay-now { font-size: 13px; padding: 7px 16px; }
+            .upi-id { font-size: 15px; }
+            .upi-amount { font-size: 18px; }
+        }
 
         /* table */
         .table-wrap { overflow-x: auto; }
@@ -259,23 +701,39 @@
         .nk-btn.nk-zero { grid-column: span 2; }
         .nk-btn:disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
 
+        .num-keypad { max-width: calc(100vw - 16px); }
+
         @media (max-width: 960px) {
             .form-grid { grid-template-columns: repeat(2, 1fr); }
+            .card-head { padding: 13px 16px; }
+            .card-body { padding: 16px; }
         }
-        @media (max-width: 560px) {
+        @media (max-width: 600px) {
+            body { padding: 12px 10px 36px; }
+            .page-header { padding: 14px 16px 14px 24px; }
+            .page-header h1 { font-size: 18px; }
+            .header-right { width: 100%; justify-content: space-between; }
             .form-grid { grid-template-columns: 1fr; }
-            .page-header h1 { font-size: 19px; }
-            .farmer-filter-select { min-width: 135px; }
+            .form-group input, .form-group select { font-size: 16px; }
+            .form-actions { flex-direction: column; align-items: stretch; }
+            .form-actions .btn { justify-content: center; width: 100%; }
+            .card-head-actions { width: 100%; flex-direction: column; align-items: stretch; }
+            .farmer-filter-wrap { width: 100%; justify-content: space-between; }
+            .farmer-filter-select { flex: 1; min-width: 0; font-size: 16px; }
+            .card-head-actions .btn { width: 100%; justify-content: center; }
+            .summary-bar { justify-content: space-between; gap: 8px 14px; padding: 11px 14px; }
         }
         @media print {
             body { background: #fff; padding: 0; }
-            .btn, .form-actions, .farmer-filter-wrap, .col-check, .col-action, .alert-container, .num-keypad { display: none !important; }
+            .btn, .form-actions, .farmer-filter-wrap, .col-check, .col-action, .alert-container, .num-keypad, .payment-modal-backdrop, .btn-copy-upi, .btn-pay-now { display: none !important; }
+            .upi-section { border: 2px solid #ccc !important; }
             .card { box-shadow: none; }
         }
     </style>
 </head>
 <body>
     {% set can_admin_edit = is_admin if is_admin is defined else (current_user and current_user.is_admin) %}
+    {% set can_record_payment = can_access('payments') if can_access is defined else can_admin_edit %}
     {% set active_edit = edit_entry if (edit_entry and can_admin_edit) else none %}
 
     <script type="application/json" id="tractorDailyData">{{ {
@@ -284,7 +742,12 @@
         'selectedFarmer': selected_farmer|default(''),
         'whatsappBaseUrl': url_for('send_whatsapp_tractor'),
         'receiptImageUrl': url_for('tractor_whatsapp_receipt_image'),
-        'whatsappAutoEnabled': whatsapp_auto_enabled|default(false)
+        'whatsappAutoEnabled': whatsapp_auto_enabled|default(false),
+        'upiId': upi_id|default('nimeshab@ybl'),
+        'upiPayeeName': upi_payee_name|default('Nimesh Agritech'),
+        'upiNote': upi_note|default('Tractor Payment'),
+        'canRecordPayment': (True if (can_record_payment and not is_demo) else False),
+        'isDemo': (True if is_demo else False)
     }|tojson }}</script>
 
     <!-- Flash messages -->
@@ -307,21 +770,22 @@
                 <div class="icon-tile"><i class="fas fa-tractor"></i></div>
                 <div>
                     <h1>Daily Tractor Entry</h1>
-                    <div class="sub">Manage tractor records &amp; farmer details</div>
+                    <div class="sub">{% if active_edit %}Edit tractor record &amp; farmer details{% else %}Previous tractor records &amp; farmer details{% endif %}</div>
                 </div>
             </div>
             <div class="header-right">
-                <span class="date-pill"><i class="fas fa-calendar-alt"></i> {{ now_str|default('') }}</span>
+                <span class="date-pill notranslate" translate="no" lang="en"><i class="fas fa-calendar-alt"></i> <span id="headerDatePillText">{{ now_str|default('') }}</span></span>
                 <a href="{{ url_for('home') }}" class="btn-dash"><i class="fas fa-home"></i> Dashboard</a>
             </div>
         </header>
 
-        <!-- New Entry Form -->
+        {% if active_edit %}
+        <!-- Edit Entry Form (shown only when editing an existing entry) -->
         <section class="card" id="form">
             <div class="card-head">
                 <h2>
-                    <i class="fas fa-{% if active_edit %}pen-to-square{% else %}circle-plus{% endif %}"></i>
-                    {% if active_edit %}Edit Entry #{{ active_edit.sl_no }}{% else %}New Entry{% endif %}
+                    <i class="fas fa-pen-to-square"></i>
+                    Edit Entry #{{ active_edit.sl_no }}
                 </h2>
                 <span class="note">All fields marked * are required</span>
             </div>
@@ -354,9 +818,10 @@
                         </div>
 
                         <div class="form-group">
-                            <label for="iname"><i class="fas fa-user"></i> Farmer Name <span class="req">*</span></label>
+                            <label for="iname"><i class="fas fa-user"></i> Farmer Name <span class="hi-name-badge" lang="hi">हिन्दी</span> <span class="req">*</span></label>
                             <input type="text" id="iname" name="iname" list="farmerNameList" required autocomplete="off"
-                                   placeholder="Enter farmer name"
+                                   lang="hi" spellcheck="false" autocapitalize="off" autocorrect="off"
+                                   placeholder="किसान का नाम हिन्दी में लिखें (e.g. ramesh → रमेश)"
                                    value="{{ active_edit.iname if active_edit else (selected_farmer or '') }}"
                                    {% if active_edit and active_edit.locked %}disabled{% endif %}>
                             <datalist id="farmerNameList">
@@ -364,6 +829,7 @@
                                 <option value="{{ n }}"></option>
                                 {% endfor %}
                             </datalist>
+                            <div id="hiSuggestBar" class="hi-suggest-bar is-hidden" aria-live="polite"></div>
                         </div>
 
                         <div class="form-group">
@@ -384,14 +850,14 @@
 
                         <div class="form-group">
                             <label for="start_time"><i class="fas fa-clock"></i> Start Time <span class="req">*</span></label>
-                            <input type="time" id="start_time" name="start_time" required
+                            <input type="time" id="start_time" name="start_time" required lang="en" translate="no" class="notranslate"
                                    value="{{ active_edit.start_val if active_edit else '' }}"
                                    {% if active_edit and active_edit.locked %}disabled{% endif %}>
                         </div>
 
                         <div class="form-group">
                             <label for="stop_time"><i class="fas fa-stopwatch"></i> Stop Time <span class="req">*</span></label>
-                            <input type="time" id="stop_time" name="stop_time" required
+                            <input type="time" id="stop_time" name="stop_time" required lang="en" translate="no" class="notranslate"
                                    value="{{ active_edit.stop_val if active_edit else '' }}"
                                    {% if active_edit and active_edit.locked %}disabled{% endif %}>
                         </div>
@@ -433,6 +899,7 @@
                 </form>
             </div>
         </section>
+        {% endif %}
 
         <!-- Previous Entries -->
         <section class="card">
@@ -451,6 +918,12 @@
                             {% endfor %}
                         </select>
                     </div>
+                    <button type="button" id="filterCashBtn" class="btn btn-cash is-hidden">
+                        <i class="fas fa-money-bill"></i> Cash
+                    </button>
+                    <button type="button" id="filterUpiBtn" class="btn btn-upi is-hidden">
+                        <i class="fas fa-qrcode"></i> UPI
+                    </button>
                     <a href="#" id="filterWhatsappBtn" class="btn btn-whatsapp is-idle" target="_blank" rel="noopener noreferrer" title="Select a farmer or check a farmer's row to send WhatsApp">
                         <i class="fab fa-whatsapp"></i> <span id="filterWhatsappLabel">Send WhatsApp</span>
                     </a>
@@ -458,6 +931,51 @@
                         <i class="fas fa-file-pdf"></i> Download Selected as PDF
                     </button>
                 </div>
+            </div>
+
+            <!-- UPI Payment Banner (matches Daily Tractor Report; shown when a farmer with due > 0 is selected) -->
+            {% if can_record_payment and not is_demo %}
+            <div id="upiBannerSection" class="upi-section-wrap is-hidden">
+                <div class="upi-section">
+                    <div class="upi-grid">
+                        <div>
+                            <div class="upi-label"><i class="fas fa-qrcode"></i> Pay via UPI</div>
+                            <div class="upi-id" id="bannerUpiId">{{ upi_id|default('nimeshab@ybl') }}</div>
+                        </div>
+                        <div>
+                            <div class="upi-label">Payee</div>
+                            <div class="upi-payee" id="bannerUpiPayee">{{ upi_payee_name|default('Nimesh Agritech') }}</div>
+                        </div>
+                        <div>
+                            <div class="upi-label">Amount (<span id="bannerFarmerName"></span>)</div>
+                            <div class="upi-amount">&#8377;<span id="bannerBalanceAmount">0.00</span></div>
+                        </div>
+                        <div class="upi-banner-actions">
+                            <button type="button" class="btn-copy-upi" id="bannerCopyUpiBtn">
+                                <i class="fas fa-copy"></i> Copy UPI
+                            </button>
+                            <button type="button" class="btn-pay-now" id="bannerPayNowBtn">
+                                <i class="fas fa-hand-holding-usd"></i> Pay Now
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% elif is_demo %}
+            <div id="payStatusBanner" class="pay-status-strip is-muted is-hidden">
+                <span><i class="fas fa-eye"></i> View-only Demo mode: recording payments is disabled.</span>
+                <span>Due: &#8377;<strong id="bannerReadonlyDue">0.00</strong></span>
+            </div>
+            {% else %}
+            <div id="payStatusBanner" class="pay-status-strip is-muted is-hidden">
+                <span><i class="fas fa-lock"></i> You do not have permission to record payments.</span>
+                <span>Due: &#8377;<strong id="bannerReadonlyDue">0.00</strong></span>
+            </div>
+            {% endif %}
+
+            <div id="payAllPaidBanner" class="pay-status-strip is-paid is-hidden">
+                <span><i class="fas fa-circle-check"></i> All entries for <strong id="paidBannerFarmerName"></strong> are PAID &mdash; no pending due balance.</span>
+                <span>Due: &#8377;0.00</span>
             </div>
 
             {% if entries %}
@@ -503,8 +1021,8 @@
                                 <td class="mono">{{ e.date_str }}</td>
                                 <td class="farmer-cell">{{ e.iname }}</td>
                                 <td class="mono">{{ e.phone }}</td>
-                                <td class="mono">{{ e.start_str }}</td>
-                                <td class="mono">{{ e.stop_str }}</td>
+                                <td class="mono notranslate" translate="no" lang="en">{{ e.start_str }}</td>
+                                <td class="mono notranslate" translate="no" lang="en">{{ e.stop_str }}</td>
                                 <td class="mono">{{ e.total_time }}</td>
                                 <td class="mono">&#8377;{{ '%.2f'|format(e.rate) }}</td>
                                 <td class="mono amount-cell">&#8377;{{ '%.2f'|format(e.amount) }}</td>
@@ -579,6 +1097,111 @@
         </div>
     </div>
 
+    {% if can_record_payment and not is_demo %}
+    <!-- ================================================================ -->
+    <!-- ===== PAYMENT MODAL (matches Daily Tractor Report design) ===== -->
+    <!-- ================================================================ -->
+    <div class="payment-modal-backdrop is-hidden" id="paymentModal" role="dialog" aria-modal="true" aria-labelledby="paymentModalTitle">
+        <div class="payment-modal-dialog">
+            <div class="payment-modal-content">
+                <div class="payment-modal-header">
+                    <h5 class="payment-modal-title" id="paymentModalTitle">
+                        <i class="fas fa-rupee-sign"></i> Make Payment
+                    </h5>
+                    <button type="button" class="payment-modal-close" id="paymentModalCloseBtn" aria-label="Close">&times;</button>
+                </div>
+                <div class="payment-modal-body">
+                    <form id="paymentForm" method="POST" action="{{ url_for('record_payment') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="farmer" id="payModalFarmerInput" value="">
+                        <input type="hidden" name="next" value="tractor_daily_form">
+                        <input type="hidden" name="method" id="paymentMethodHidden" value="CASH">
+
+                        <div class="modal-farmer-info">
+                            <div class="farmer-name">
+                                <i class="fas fa-user"></i>
+                                <strong id="modalFarmerName"></strong>
+                            </div>
+                            <div class="balance">
+                                <span class="bal-label">Unpaid Balance:</span>&#8377;<span id="modalBalance">0.00</span>
+                            </div>
+                        </div>
+
+                        <div class="payment-method-row">
+                            <button type="button" class="payment-method-btn active" id="cashBtn">
+                                <i class="fas fa-money-bill icon-cash"></i>
+                                <strong>Cash</strong>
+                                <small>Instant confirmation</small>
+                            </button>
+                            <button type="button" class="payment-method-btn" id="upiBtn">
+                                <i class="fas fa-qrcode icon-upi"></i>
+                                <strong>UPI</strong>
+                                <small>Pay using UPI</small>
+                            </button>
+                        </div>
+
+                        <!-- CASH -->
+                        <div id="cashPaymentForm">
+                            <div class="modal-form-group">
+                                <label for="paymentAmount">Amount to Pay (&#8377;)</label>
+                                <input type="number" name="amount" id="paymentAmount" step="0.01" min="0.01" inputmode="decimal" required placeholder="Enter amount">
+                            </div>
+                            <div class="modal-form-group">
+                                <label for="paymentNotes">Payment Notes (optional)</label>
+                                <input type="text" name="notes" id="paymentNotes" maxlength="200" placeholder="Optional notes">
+                            </div>
+                            <button type="submit" class="btn-confirm-payment">
+                                <i class="fas fa-check"></i> Confirm Cash Payment
+                            </button>
+                        </div>
+
+                        <!-- UPI -->
+                        <div id="upiPaymentForm" style="display:none;">
+                            <div class="modal-form-group">
+                                <label for="upiAmount">Amount to Pay (&#8377;)</label>
+                                <input type="number" id="upiAmount" step="0.01" min="0.01" inputmode="decimal" placeholder="Enter amount">
+                            </div>
+                            <div class="modal-form-group">
+                                <label for="upiNotes">Payment Notes (optional)</label>
+                                <input type="text" id="upiNotes" maxlength="200" placeholder="Optional notes">
+                            </div>
+
+                            <div class="upi-details-box">
+                                <div class="upi-details-layout">
+                                    <div class="upi-qr-column">
+                                        <div id="qrcodeContainer">
+                                            <div id="qrcode"></div>
+                                        </div>
+                                    </div>
+                                    <div class="upi-details-column">
+                                        <div class="upi-label">Pay using any UPI App</div>
+                                        <div class="upi-id-row">
+                                            <span id="upiIdDisplay">{{ upi_id|default('nimeshab@ybl') }}</span>
+                                            <i class="fas fa-copy copy-btn" id="modalCopyUpiIcon" title="Copy UPI ID" role="button" tabindex="0"></i>
+                                        </div>
+                                        <div class="upi-label">Amount</div>
+                                        <div class="upi-amount-row" id="upiAmountDisplay">&#8377;0.00</div>
+                                        <div class="upi-label">Merchant</div>
+                                        <div class="upi-merchant-row" id="upiMerchantDisplay">{{ upi_payee_name|default('Nimesh Agritech') }}</div>
+                                        <div class="upi-note-row">
+                                            Pay using any UPI app (Google Pay, PhonePe, Paytm, etc.)
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn-confirm-upi" id="confirmUpiBtn">
+                                <i class="fas fa-check"></i> Confirm UPI Payment
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
     <script>
         (function () {
             function closeAlert(el) {
@@ -621,12 +1244,40 @@
 
             var phoneByLower = {};
             var canonicalByLower = {};
+            var headerDatePillText = document.getElementById('headerDatePillText');
+            if (headerDatePillText && !String(headerDatePillText.textContent || '').trim()) {
+                var nowDt = new Date();
+                var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                var dd = String(nowDt.getDate()).padStart(2, '0');
+                var mmName = months[nowDt.getMonth()];
+                var yyyy = nowDt.getFullYear();
+                var hr24 = nowDt.getHours();
+                var ampm = hr24 < 12 ? 'AM' : 'PM';
+                var hr12 = String(hr24 % 12 || 12).padStart(2, '0');
+                var minStr = String(nowDt.getMinutes()).padStart(2, '0');
+                headerDatePillText.textContent = dd + ' ' + mmName + ' ' + yyyy + ' ' + hr12 + ':' + minStr + ' ' + ampm;
+            }
+
+            function normalizeFarmerKey(v) {
+                var s = String(v || '');
+                if (typeof s.normalize === 'function') {
+                    s = s.normalize('NFC');
+                }
+                return s.trim().replace(/\s+/g, ' ').toLowerCase();
+            }
             Object.keys(farmerPhones).forEach(function (k) {
-                phoneByLower[k.trim().toLowerCase()] = farmerPhones[k];
+                phoneByLower[normalizeFarmerKey(k)] = farmerPhones[k];
             });
             farmerNames.forEach(function (k) {
-                canonicalByLower[k.trim().toLowerCase()] = k;
+                canonicalByLower[normalizeFarmerKey(k)] = k;
             });
+
+            function isMobileWhatsappEnv() {
+                var ua = navigator.userAgent || '';
+                var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+                var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+                return standalone || coarse || window.innerWidth <= 768 || /Android|iPhone|iPad|iPod|Mobile|; wv\)/i.test(ua);
+            }
 
             function buildWhatsappUrl(farmer, selectedIds) {
                 var url = whatsappBase + '?farmer_name=' + encodeURIComponent(farmer) + '&next=tractor_daily_form';
@@ -659,7 +1310,7 @@
             function syncEntryFarmerControls() {
                 if (!inameInput) return;
                 var raw = (inameInput.value || '').trim();
-                var key = raw.toLowerCase();
+                var key = normalizeFarmerKey(raw);
                 var canonical = canonicalByLower[key] || '';
 
                 if (canonical && phoneInput && !phoneInput.value.trim() && phoneByLower[key]) {
@@ -678,13 +1329,352 @@
                 syncFilterWhatsappState();
             }
 
+            // Hindi-only farmer name transliteration (offline phonetic + /api/transliterate_hi refinement)
+            var hiSuggestBar = document.getElementById('hiSuggestBar');
+            var HI_COMMON_WORDS = {
+                imli: 'इमली', wala: 'वाला', wale: 'वाले', wali: 'वाली', kisan: 'किसान',
+                ram: 'राम', shyam: 'श्याम', ramesh: 'रमेश', suresh: 'सुरेश', rajesh: 'राजेश',
+                mahesh: 'महेश', dinesh: 'दिनेश', ganesh: 'गणेश', mukesh: 'मुकेश', rakesh: 'राकेश',
+                naresh: 'नरेश', umesh: 'उमेश', kamlesh: 'कमलेश', akhilesh: 'अखिलेश', nimesh: 'निमेश',
+                kumar: 'कुमार', singh: 'सिंह', lal: 'लाल', patel: 'पटेल', sharma: 'शर्मा',
+                verma: 'वर्मा', varma: 'वर्मा', yadav: 'यादव', dhakad: 'धाकड़', gujjar: 'गुर्जर',
+                gurjar: 'गुर्जर', jat: 'जाट', pandey: 'पांडे', tiwari: 'तिवारी', mishra: 'मिश्रा',
+                dubey: 'दुबे', shukla: 'शुक्ला', joshi: 'जोशी', meena: 'मीणा', chauhan: 'चौहान',
+                rathore: 'राठौर', rawat: 'रावत', baba: 'बाबा', dada: 'दादा', ji: 'जी',
+                bhai: 'भाई', prasad: 'प्रसाद', prakash: 'प्रकाश', shankar: 'शंकर', mohan: 'मोहन',
+                sohan: 'सोहन', rohan: 'रोहन', gopal: 'गोपाल', krishna: 'कृष्ण', kishan: 'किशन',
+                arjun: 'अर्जुन', bheem: 'भीम', bhim: 'भीम', vijay: 'विजय', ajay: 'अजय',
+                sanjay: 'संजय', manoj: 'मनोज', vinod: 'विनोद', pramod: 'प्रमोद', ashok: 'अशोक',
+                sunil: 'सुनील', anil: 'अनिल', rahul: 'राहुल', rohit: 'रोहित', amit: 'अमित',
+                sumit: 'सुमित', ankit: 'अंकित', deepak: 'दीपक', dipak: 'दीपक', pawan: 'पवन',
+                pavan: 'पवन', arun: 'अरुण', tarun: 'तरुण', varun: 'वरुण', karan: 'करण',
+                ravi: 'रवि', kavi: 'कवि', hari: 'हरि', dev: 'देव', devi: 'देवी', bai: 'बाई',
+                bhagwan: 'भगवान', narayan: 'नारायण', govind: 'गोविंद', kailash: 'कैलाश',
+                santosh: 'संतोष', bharat: 'भारत', lakhan: 'लखन', laxman: 'लक्ष्मण',
+                lakshman: 'लक्ष्मण', hanuman: 'हनुमान', bablu: 'बबलू', pappu: 'पप्पू',
+                raju: 'राजू', sonu: 'सोनू', monu: 'मोनू', chotu: 'छोटू', chhotu: 'छोटू',
+                guddu: 'गुड्डू', bittu: 'बिट्टू', munna: 'मुन्ना', pintu: 'पिंटू',
+                rinku: 'रिंकू', tinku: 'टिंकू', kalu: 'कालू', bhura: 'भूरा', balram: 'बलराम',
+                sitaram: 'सीताराम', radheshyam: 'राधेश्याम', omprakash: 'ओमप्रकाश', prem: 'प्रेम',
+                dileep: 'दिलीप', dilip: 'दिलीप', sandeep: 'संदीप', sandip: 'संदीप',
+                pradeep: 'प्रदीप', pradip: 'प्रदीप', kuldeep: 'कुलदीप', kuldip: 'कुलदीप',
+                chhotelal: 'छोटेलाल', rampal: 'रामपाल', ramlal: 'रामलाल', shyamlal: 'श्यामलाल',
+                mohanlal: 'मोहनलाल', babulal: 'बाबूलाल', chandan: 'चंदन', narendra: 'नरेंद्र',
+                surendra: 'सुरेंद्र', mahendra: 'महेंद्र', rajendra: 'राजेंद्र', devendra: 'देवेंद्र',
+                jitendra: 'जितेंद्र', dharmendra: 'धर्मेंद्र', ravindra: 'रविंद्र', khemraj: 'खेमराज',
+                khet: 'खेत', gaon: 'गाँव', mandir: 'मंदिर', nadi: 'नदी', road: 'रोड',
+                bazaar: 'बाज़ार', bajar: 'बाजार', nagar: 'नगर', pur: 'पुर', garh: 'गढ़'
+            };
+            var HI_CONS_MAP = [
+                ['ksh', 'क्ष'], ['gya', 'ज्ञ'], ['shr', 'श्र'], ['chh', 'छ'],
+                ['kh', 'ख'], ['gh', 'घ'], ['ch', 'च'], ['jh', 'झ'], ['th', 'थ'],
+                ['dh', 'ध'], ['ph', 'फ'], ['bh', 'भ'], ['sh', 'श'], ['ng', 'ंग'],
+                ['ny', 'ञ'], ['gy', 'ज्ञ'], ['tr', 'त्र'],
+                ['k', 'क'], ['g', 'ग'], ['c', 'क'], ['j', 'ज'], ['t', 'त'],
+                ['d', 'द'], ['n', 'न'], ['p', 'प'], ['f', 'फ'], ['b', 'ब'],
+                ['m', 'म'], ['y', 'य'], ['r', 'र'], ['l', 'ल'], ['v', 'व'],
+                ['w', 'व'], ['s', 'स'], ['h', 'ह'], ['z', 'ज़'], ['q', 'क'], ['x', 'क्स']
+            ];
+            var HI_VOWELS_INDEP = [
+                ['aa', 'आ'], ['ee', 'ई'], ['oo', 'ऊ'], ['ai', 'ऐ'], ['au', 'औ'],
+                ['ou', 'औ'], ['ei', 'ऐ'], ['ri', 'ऋ'],
+                ['a', 'अ'], ['i', 'इ'], ['u', 'उ'], ['e', 'ए'], ['o', 'ओ']
+            ];
+            var HI_VOWELS_MATRA = [
+                ['aa', 'ा'], ['ee', 'ी'], ['oo', 'ू'], ['ai', 'ै'], ['au', 'ौ'],
+                ['ou', 'ौ'], ['ei', 'ै'],
+                ['a', ''], ['i', 'ि'], ['u', 'ु'], ['e', 'े'], ['o', 'ो']
+            ];
+            var hiWordCache = {};
+            var hiSuggestTimer = null;
+            var hiSuggestSeq = 0;
+            var hiIsComposing = false;
+
+            function hasEnglishLetters(text) {
+                return /[A-Za-z]/.test(String(text || ''));
+            }
+
+            function toHindiWord(word) {
+                var w = String(word || '').trim();
+                if (!w || !hasEnglishLetters(w)) return w;
+                var low = w.toLowerCase();
+                if (Object.prototype.hasOwnProperty.call(hiWordCache, low)) {
+                    return hiWordCache[low];
+                }
+                if (Object.prototype.hasOwnProperty.call(HI_COMMON_WORDS, low)) {
+                    return HI_COMMON_WORDS[low];
+                }
+                var out = '';
+                var i = 0;
+                var n = low.length;
+                while (i < n) {
+                    var ch = low.charAt(i);
+                    if (ch < 'a' || ch > 'z') {
+                        out += ch;
+                        i += 1;
+                        continue;
+                    }
+                    var matchedC = null;
+                    for (var ci = 0; ci < HI_CONS_MAP.length; ci++) {
+                        if (low.indexOf(HI_CONS_MAP[ci][0], i) === i) {
+                            matchedC = HI_CONS_MAP[ci];
+                            break;
+                        }
+                    }
+                    if (matchedC) {
+                        var pat = matchedC[0];
+                        var dev = matchedC[1];
+                        i += pat.length;
+                        var matchedV = null;
+                        for (var vi = 0; vi < HI_VOWELS_MATRA.length; vi++) {
+                            if (low.indexOf(HI_VOWELS_MATRA[vi][0], i) === i) {
+                                matchedV = HI_VOWELS_MATRA[vi];
+                                break;
+                            }
+                        }
+                        if (matchedV) {
+                            var vpat = matchedV[0];
+                            var matra = matchedV[1];
+                            if (vpat === 'a' && i + 1 === n && n >= 3) {
+                                out += dev + 'ा';
+                            } else {
+                                out += dev + matra;
+                            }
+                            i += vpat.length;
+                        } else {
+                            var nextCh = i < n ? low.charAt(i) : '';
+                            if (i >= n || nextCh < 'a' || nextCh > 'z') {
+                                out += dev;
+                            } else if (pat === 'n' && 'gkcjtdpbs'.indexOf(nextCh) !== -1) {
+                                out += 'ं';
+                            } else if (pat === 'm' && 'pbfvw'.indexOf(nextCh) !== -1) {
+                                out += 'ं';
+                            } else {
+                                out += dev + '्';
+                            }
+                        }
+                        continue;
+                    }
+                    var matchedIV = null;
+                    for (var ivi = 0; ivi < HI_VOWELS_INDEP.length; ivi++) {
+                        if (low.indexOf(HI_VOWELS_INDEP[ivi][0], i) === i) {
+                            matchedIV = HI_VOWELS_INDEP[ivi];
+                            break;
+                        }
+                    }
+                    if (matchedIV) {
+                        out += matchedIV[1];
+                        i += matchedIV[0].length;
+                    } else {
+                        i += 1;
+                    }
+                }
+                return out;
+            }
+
+            function toHindiPhrase(text) {
+                var s = String(text || '');
+                if (!s || !hasEnglishLetters(s)) return s;
+                return s.replace(/[A-Za-z]+/g, function (m) {
+                    return toHindiWord(m);
+                }).replace(/\s{2,}/g, ' ');
+            }
+
+            function fillPhoneFromOriginalName(rawName) {
+                var key = normalizeFarmerKey(rawName);
+                if (key && phoneInput && !phoneInput.value.trim() && phoneByLower[key]) {
+                    phoneInput.value = phoneByLower[key];
+                }
+            }
+
+            function hideHiSuggestions() {
+                if (!hiSuggestBar) return;
+                hiSuggestBar.classList.add('is-hidden');
+                hiSuggestBar.innerHTML = '';
+            }
+
+            function getActiveEnglishToken() {
+                if (!inameInput) return null;
+                var val = inameInput.value || '';
+                var caret = typeof inameInput.selectionStart === 'number' ? inameInput.selectionStart : val.length;
+                var before = val.slice(0, caret);
+                var m = before.match(/[A-Za-z]+$/);
+                if (!m) return null;
+                var start = caret - m[0].length;
+                var after = val.slice(caret);
+                var tail = after.match(/^[A-Za-z]+/);
+                var end = caret + (tail ? tail[0].length : 0);
+                return { word: val.slice(start, end), start: start, end: end };
+            }
+
+            function applySuggestionToken(token, hindiWord) {
+                if (!inameInput || !token || !hindiWord) return;
+                var val = inameInput.value || '';
+                var updated = val.slice(0, token.start) + hindiWord + val.slice(token.end);
+                inameInput.value = updated;
+                var nextPos = token.start + hindiWord.length;
+                try {
+                    inameInput.setSelectionRange(nextPos, nextPos);
+                } catch (e) {}
+                hideHiSuggestions();
+                syncEntryFarmerControls();
+                inameInput.focus();
+            }
+
+            function renderHiSuggestions(token, candidates) {
+                if (!hiSuggestBar || !token || !candidates || !candidates.length) {
+                    hideHiSuggestions();
+                    return;
+                }
+                hiSuggestBar.innerHTML = '';
+                candidates.forEach(function (cand, idx) {
+                    var btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'hi-suggest-chip' + (idx === 0 ? ' is-primary' : '');
+                    btn.setAttribute('lang', 'hi');
+                    btn.textContent = cand;
+                    btn.addEventListener('mousedown', function (e) {
+                        e.preventDefault();
+                        applySuggestionToken(token, cand);
+                    });
+                    hiSuggestBar.appendChild(btn);
+                });
+                hiSuggestBar.classList.remove('is-hidden');
+            }
+
+            function requestHiSuggestions() {
+                if (!inameInput || inameInput.disabled || hiIsComposing) {
+                    hideHiSuggestions();
+                    return;
+                }
+                var token = getActiveEnglishToken();
+                if (!token) {
+                    hideHiSuggestions();
+                    return;
+                }
+                var low = token.word.toLowerCase();
+                var localCand = toHindiWord(token.word);
+                if (localCand) {
+                    renderHiSuggestions(token, [localCand]);
+                }
+                if (hiSuggestTimer) clearTimeout(hiSuggestTimer);
+                var reqSeq = ++hiSuggestSeq;
+                hiSuggestTimer = setTimeout(function () {
+                    fetch('/api/transliterate_hi?q=' + encodeURIComponent(token.word), { credentials: 'same-origin' })
+                        .then(function (resp) {
+                            if (!resp.ok) return null;
+                            return resp.json();
+                        })
+                        .then(function (data) {
+                            if (reqSeq !== hiSuggestSeq || !data || !Array.isArray(data.candidates)) return;
+                            var clean = data.candidates
+                                .map(function (c) { return String(c || '').trim(); })
+                                .filter(function (c) { return c && !hasEnglishLetters(c); });
+                            if (!clean.length) return;
+                            hiWordCache[low] = clean[0];
+                            var currentTok = getActiveEnglishToken();
+                            if (currentTok && currentTok.word.toLowerCase() === low) {
+                                renderHiSuggestions(currentTok, clean);
+                            }
+                        })
+                        .catch(function () {});
+                }, 150);
+            }
+
+            function convertFarmerNameToHindi(preserveCaret) {
+                if (!inameInput || inameInput.disabled) return;
+                var raw = inameInput.value || '';
+                if (!hasEnglishLetters(raw)) {
+                    hideHiSuggestions();
+                    return;
+                }
+                fillPhoneFromOriginalName(raw.trim());
+                var caret = (preserveCaret && typeof inameInput.selectionStart === 'number') ? inameInput.selectionStart : null;
+                if (caret !== null) {
+                    var beforeConv = toHindiPhrase(raw.slice(0, caret));
+                    var afterConv = toHindiPhrase(raw.slice(caret));
+                    inameInput.value = (beforeConv + afterConv).replace(/\s{2,}/g, ' ');
+                    var pos = beforeConv.length;
+                    try { inameInput.setSelectionRange(pos, pos); } catch (e) {}
+                } else {
+                    inameInput.value = toHindiPhrase(raw).trim();
+                }
+                hideHiSuggestions();
+                syncEntryFarmerControls();
+            }
+
             if (inameInput) {
-                inameInput.addEventListener('input', syncEntryFarmerControls);
-                inameInput.addEventListener('change', syncEntryFarmerControls);
+                inameInput.addEventListener('compositionstart', function () {
+                    hiIsComposing = true;
+                });
+                inameInput.addEventListener('compositionend', function () {
+                    hiIsComposing = false;
+                    syncEntryFarmerControls();
+                    requestHiSuggestions();
+                });
+                inameInput.addEventListener('input', function () {
+                    syncEntryFarmerControls();
+                    requestHiSuggestions();
+                });
+                inameInput.addEventListener('keydown', function (e) {
+                    if (hiIsComposing || inameInput.disabled) return;
+                    if (e.key === ' ' || e.key === 'Spacebar') {
+                        var token = getActiveEnglishToken();
+                        if (token && hasEnglishLetters(token.word)) {
+                            var val = inameInput.value || '';
+                            var caret = typeof inameInput.selectionStart === 'number' ? inameInput.selectionStart : val.length;
+                            if (caret === token.end) {
+                                e.preventDefault();
+                                var hiWord = toHindiWord(token.word);
+                                var nextVal = val.slice(0, token.start) + hiWord + ' ' + val.slice(token.end);
+                                inameInput.value = nextVal;
+                                var nextPos = token.start + hiWord.length + 1;
+                                try { inameInput.setSelectionRange(nextPos, nextPos); } catch (err) {}
+                                hideHiSuggestions();
+                                syncEntryFarmerControls();
+                            }
+                        }
+                    }
+                });
+                inameInput.addEventListener('paste', function () {
+                    setTimeout(function () {
+                        convertFarmerNameToHindi(true);
+                    }, 0);
+                });
+                inameInput.addEventListener('change', function () {
+                    if (!hiIsComposing) {
+                        fillPhoneFromOriginalName((inameInput.value || '').trim());
+                        convertFarmerNameToHindi(false);
+                    }
+                    syncEntryFarmerControls();
+                });
+                inameInput.addEventListener('blur', function () {
+                    if (hiIsComposing) return;
+                    convertFarmerNameToHindi(false);
+                });
+                if (hasEnglishLetters(inameInput.value) && !inameInput.disabled) {
+                    fillPhoneFromOriginalName((inameInput.value || '').trim());
+                    inameInput.value = toHindiPhrase(inameInput.value).trim();
+                }
             }
             if (resetBtn) {
                 resetBtn.addEventListener('click', function () {
+                    hideHiSuggestions();
                     setTimeout(syncEntryFarmerControls, 0);
+                });
+            }
+            var dailyEntryFormEl = document.getElementById('dailyEntryForm');
+            if (dailyEntryFormEl && inameInput) {
+                dailyEntryFormEl.addEventListener('submit', function (e) {
+                    if (inameInput.disabled) return;
+                    if (hasEnglishLetters(inameInput.value)) {
+                        convertFarmerNameToHindi(false);
+                    }
+                    var finalName = (inameInput.value || '').trim();
+                    if (!finalName || hasEnglishLetters(finalName)) {
+                        e.preventDefault();
+                        inameInput.focus();
+                    }
                 });
             }
 
@@ -711,7 +1701,7 @@
                     if (cb && cb.checked) {
                         ids.push(cb.value);
                         var fname = (tr.dataset.farmer || '').trim();
-                        var key = fname.toLowerCase();
+                        var key = normalizeFarmerKey(fname);
                         if (fname && !seen[key]) {
                             seen[key] = true;
                             farmers.push(fname);
@@ -734,7 +1724,7 @@
                     return { farmer: '', selectedIds: [], multiError: true };
                 }
                 var typedRaw = inameInput ? (inameInput.value || '').trim() : '';
-                var typedCanonical = typedRaw ? (canonicalByLower[typedRaw.toLowerCase()] || '') : '';
+                var typedCanonical = typedRaw ? (canonicalByLower[normalizeFarmerKey(typedRaw)] || '') : '';
                 if (typedCanonical) {
                     return { farmer: typedCanonical, selectedIds: [], multiError: false };
                 }
@@ -742,10 +1732,10 @@
             }
 
             function getUnsentFullRows(farmer, selectedIds) {
-                var key = (farmer || '').trim().toLowerCase();
+                var key = normalizeFarmerKey(farmer);
                 if (!key) return [];
                 var matching = rows.filter(function (tr) {
-                    return (tr.dataset.farmer || '').trim().toLowerCase() === key && tr.dataset.paid !== '1';
+                    return normalizeFarmerKey(tr.dataset.farmer) === key && tr.dataset.paid !== '1';
                 });
                 if (selectedIds && selectedIds.length) {
                     var idSet = {};
@@ -762,7 +1752,7 @@
             }
 
             function triggerReceiptAttachment(farmer, selectedIds) {
-                if (!farmer) return;
+                if (!farmer || isMobileWhatsappEnv()) return;
                 var unsentRows = getUnsentFullRows(farmer, selectedIds);
                 if (!unsentRows.length) return;
                 unsentRows.forEach(function (tr) { tr.dataset.waSent = '1'; });
@@ -784,13 +1774,14 @@
 
             function syncFilterWhatsappState() {
                 if (!filterWaBtn) return;
-                if (whatsappAutoEnabled) {
+                var openSameTab = whatsappAutoEnabled || isMobileWhatsappEnv();
+                if (openSameTab) {
                     filterWaBtn.removeAttribute('target');
                 } else {
                     filterWaBtn.setAttribute('target', '_blank');
                 }
                 if (entryWaBtn) {
-                    if (whatsappAutoEnabled) {
+                    if (openSameTab) {
                         entryWaBtn.removeAttribute('target');
                     } else {
                         entryWaBtn.setAttribute('target', '_blank');
@@ -826,6 +1817,9 @@
                         return;
                     }
                     filterWaBtn.href = buildWhatsappUrl(target.farmer, target.selectedIds);
+                    if (isMobileWhatsappEnv()) {
+                        filterWaBtn.removeAttribute('target');
+                    }
                     if (!whatsappAutoEnabled) {
                         triggerReceiptAttachment(target.farmer, target.selectedIds);
                     }
@@ -833,10 +1827,19 @@
             }
 
             if (entryWaBtn) {
-                entryWaBtn.addEventListener('click', function () {
+                entryWaBtn.addEventListener('click', function (e) {
                     var raw = inameInput ? (inameInput.value || '').trim() : '';
-                    var canonical = raw ? (canonicalByLower[raw.toLowerCase()] || '') : '';
-                    if (canonical && !whatsappAutoEnabled) {
+                    var canonical = raw ? (canonicalByLower[normalizeFarmerKey(raw)] || '') : '';
+                    if (!canonical) {
+                        e.preventDefault();
+                        showFlash('Please select or enter an existing farmer name first.', 'warning');
+                        return;
+                    }
+                    entryWaBtn.href = buildWhatsappUrl(canonical);
+                    if (isMobileWhatsappEnv()) {
+                        entryWaBtn.removeAttribute('target');
+                    }
+                    if (!whatsappAutoEnabled) {
                         triggerReceiptAttachment(canonical, []);
                     }
                 });
@@ -848,7 +1851,7 @@
                     return;
                 }
                 var selected = (filterSelect.value || '').trim();
-                var selectedLower = selected.toLowerCase();
+                var selectedKey = normalizeFarmerKey(selected);
 
                 var visibleIdx = 0;
                 var totAmt = 0;
@@ -856,8 +1859,8 @@
                 var totBal = 0;
 
                 rows.forEach(function (tr) {
-                    var rowFarmer = (tr.dataset.farmer || '').trim().toLowerCase();
-                    var matches = !selectedLower || rowFarmer === selectedLower;
+                    var rowFarmerKey = normalizeFarmerKey(tr.dataset.farmer || '');
+                    var matches = !selectedKey || rowFarmerKey === selectedKey;
                     tr.classList.toggle('is-hidden', !matches);
                     var cb = tr.querySelector('.row-check');
                     if (!matches && cb) {
@@ -903,6 +1906,7 @@
                         }
                     });
                     syncFilterWhatsappState();
+                    syncPaymentPanelForActiveTarget(false);
                 });
             }
 
@@ -912,23 +1916,367 @@
                     cb.addEventListener('change', function () {
                         syncSelectAllState();
                         syncFilterWhatsappState();
+                        syncPaymentPanelForActiveTarget(false);
                     });
+                }
+            });
+
+            // Cash + UPI QR Payment System (matches Daily Tractor Report design)
+            var upiId = (appData.upiId || 'nimeshab@ybl').trim();
+            var upiPayeeName = (appData.upiPayeeName || 'Nimesh Agritech').trim();
+            var upiNote = (appData.upiNote || 'Tractor Payment').trim();
+            var canRecordPayment = Boolean(appData.canRecordPayment);
+
+            var filterCashBtn = document.getElementById('filterCashBtn');
+            var filterUpiBtn = document.getElementById('filterUpiBtn');
+            var upiBannerSection = document.getElementById('upiBannerSection');
+            var bannerFarmerName = document.getElementById('bannerFarmerName');
+            var bannerBalanceAmount = document.getElementById('bannerBalanceAmount');
+            var bannerCopyUpiBtn = document.getElementById('bannerCopyUpiBtn');
+            var bannerPayNowBtn = document.getElementById('bannerPayNowBtn');
+            var payStatusBanner = document.getElementById('payStatusBanner');
+            var bannerReadonlyDue = document.getElementById('bannerReadonlyDue');
+            var payAllPaidBanner = document.getElementById('payAllPaidBanner');
+            var paidBannerFarmerName = document.getElementById('paidBannerFarmerName');
+
+            var paymentModal = document.getElementById('paymentModal');
+            var paymentModalCloseBtn = document.getElementById('paymentModalCloseBtn');
+            var paymentForm = document.getElementById('paymentForm');
+            var payModalFarmerInput = document.getElementById('payModalFarmerInput');
+            var paymentMethodHidden = document.getElementById('paymentMethodHidden');
+            var modalFarmerName = document.getElementById('modalFarmerName');
+            var modalBalance = document.getElementById('modalBalance');
+            var cashBtn = document.getElementById('cashBtn');
+            var upiBtn = document.getElementById('upiBtn');
+            var cashPaymentForm = document.getElementById('cashPaymentForm');
+            var upiPaymentForm = document.getElementById('upiPaymentForm');
+            var paymentAmountInput = document.getElementById('paymentAmount');
+            var paymentNotesInput = document.getElementById('paymentNotes');
+            var upiAmountInput = document.getElementById('upiAmount');
+            var upiNotesInput = document.getElementById('upiNotes');
+            var upiAmountDisplay = document.getElementById('upiAmountDisplay');
+            var upiIdDisplay = document.getElementById('upiIdDisplay');
+            var modalCopyUpiIcon = document.getElementById('modalCopyUpiIcon');
+            var confirmUpiBtn = document.getElementById('confirmUpiBtn');
+
+            var currentPaymentFarmer = '';
+            var currentFarmerDue = 0;
+            var currentPaymentMethod = 'cash';
+            var qrCodeInstance = null;
+
+            function getActivePaymentFarmer() {
+                var target = getActiveWhatsappTarget();
+                if (target && !target.multiError && target.farmer) {
+                    return target.farmer;
+                }
+                return '';
+            }
+
+            function computeFarmerDue(farmer) {
+                var farmerKey = normalizeFarmerKey(farmer);
+                if (!farmerKey) return { unpaidCount: 0, due: 0 };
+                var unpaidCount = 0;
+                var dueSum = 0;
+                rows.forEach(function (tr) {
+                    if (normalizeFarmerKey(tr.dataset.farmer || '') !== farmerKey) return;
+                    if (tr.dataset.paid !== '1') {
+                        var bal = parseFloat(tr.dataset.balance || '0') || 0;
+                        if (bal > 0) {
+                            unpaidCount += 1;
+                            dueSum += bal;
+                        }
+                    }
+                });
+                return { unpaidCount: unpaidCount, due: Math.round(dueSum * 100) / 100 };
+            }
+
+            function generateUPIQRCode() {
+                var container = document.getElementById('qrcode');
+                if (!container) return;
+                container.innerHTML = '';
+
+                var rawVal = upiAmountInput ? parseFloat(upiAmountInput.value || '0') : 0;
+                var amount = rawVal > 0 ? rawVal : (currentFarmerDue || 0);
+                var amountStr = amount.toFixed(2);
+
+                var upiUrl = 'upi://pay?pa=' + encodeURIComponent(upiId) +
+                             '&pn=' + encodeURIComponent(upiPayeeName) +
+                             '&am=' + amountStr +
+                             '&cu=INR' +
+                             '&tn=' + encodeURIComponent(upiNote);
+
+                if (typeof QRCode === 'undefined') {
+                    container.innerHTML = '<span style="color:#dc2626;font-size:11px;display:block;padding:12px;text-align:center;">QR library not loaded</span>';
+                    return;
+                }
+
+                qrCodeInstance = new QRCode(container, {
+                    text: upiUrl,
+                    width: 160,
+                    height: 160,
+                    colorDark: '#1a1a1a',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            }
+
+            function selectPaymentMethod(method) {
+                var mode = method === 'upi' ? 'upi' : 'cash';
+                currentPaymentMethod = mode;
+                if (paymentMethodHidden) paymentMethodHidden.value = mode.toUpperCase();
+                if (cashBtn) cashBtn.classList.toggle('active', mode === 'cash');
+                if (upiBtn) upiBtn.classList.toggle('active', mode === 'upi');
+
+                if (mode === 'cash') {
+                    if (cashPaymentForm) cashPaymentForm.style.display = 'block';
+                    if (upiPaymentForm) upiPaymentForm.style.display = 'none';
+                    if (upiAmountInput) {
+                        upiAmountInput.removeAttribute('name');
+                        upiAmountInput.removeAttribute('required');
+                    }
+                    if (upiNotesInput) upiNotesInput.removeAttribute('name');
+                    if (paymentAmountInput) {
+                        paymentAmountInput.setAttribute('name', 'amount');
+                        paymentAmountInput.setAttribute('required', 'required');
+                    }
+                    if (paymentNotesInput) paymentNotesInput.setAttribute('name', 'notes');
+                } else {
+                    if (cashPaymentForm) cashPaymentForm.style.display = 'none';
+                    if (upiPaymentForm) upiPaymentForm.style.display = 'block';
+                    if (paymentAmountInput) {
+                        paymentAmountInput.removeAttribute('name');
+                        paymentAmountInput.removeAttribute('required');
+                    }
+                    if (paymentNotesInput) paymentNotesInput.removeAttribute('name');
+                    if (upiAmountInput) {
+                        upiAmountInput.setAttribute('name', 'amount');
+                        upiAmountInput.setAttribute('required', 'required');
+                    }
+                    if (upiNotesInput) upiNotesInput.setAttribute('name', 'notes');
+
+                    var amt = upiAmountInput ? (parseFloat(upiAmountInput.value || '0') || 0) : 0;
+                    if (upiAmountDisplay) upiAmountDisplay.textContent = '\u20B9' + amt.toFixed(2);
+                    setTimeout(generateUPIQRCode, 60);
+                }
+            }
+
+            function openPaymentModal(method) {
+                if (!canRecordPayment || !paymentModal) return;
+                var activeFarmer = getActivePaymentFarmer();
+                if (!activeFarmer) {
+                    showFlash('Please select a farmer first.', 'warning');
+                    return;
+                }
+                var summary = computeFarmerDue(activeFarmer);
+                currentPaymentFarmer = activeFarmer;
+                currentFarmerDue = summary.due;
+
+                if (summary.due <= 0) {
+                    showFlash('No unpaid balance for ' + activeFarmer + '.', 'info');
+                    return;
+                }
+
+                if (typeof hideKeypad === 'function' && activeNkInput) {
+                    hideKeypad();
+                }
+
+                if (payModalFarmerInput) payModalFarmerInput.value = activeFarmer;
+                if (modalFarmerName) modalFarmerName.textContent = activeFarmer;
+                if (modalBalance) modalBalance.textContent = summary.due.toFixed(2);
+                if (paymentAmountInput) {
+                    paymentAmountInput.max = summary.due.toFixed(2);
+                    paymentAmountInput.value = summary.due.toFixed(2);
+                }
+                if (upiAmountInput) {
+                    upiAmountInput.max = summary.due.toFixed(2);
+                    upiAmountInput.value = summary.due.toFixed(2);
+                }
+                if (upiAmountDisplay) upiAmountDisplay.textContent = '\u20B9' + summary.due.toFixed(2);
+
+                selectPaymentMethod(method === 'upi' ? 'upi' : 'cash');
+                paymentModal.classList.remove('is-hidden');
+                if (document.body && document.body.classList) {
+                    document.body.classList.add('modal-open-pay');
+                }
+            }
+
+            function closePaymentModal() {
+                if (!paymentModal) return;
+                paymentModal.classList.add('is-hidden');
+                if (document.body && document.body.classList) {
+                    document.body.classList.remove('modal-open-pay');
+                }
+            }
+
+            function copyUPI(iconEl) {
+                var idText = upiIdDisplay ? upiIdDisplay.textContent.trim() : upiId;
+                function onCopied() {
+                    if (iconEl) {
+                        var oldHtml = iconEl.innerHTML;
+                        var oldColor = iconEl.style ? iconEl.style.color : '';
+                        iconEl.innerHTML = '<i class="fas fa-check"></i>';
+                        if (iconEl.style) iconEl.style.color = '#16a34a';
+                        setTimeout(function () {
+                            iconEl.innerHTML = oldHtml;
+                            if (iconEl.style) iconEl.style.color = oldColor;
+                        }, 1800);
+                    }
+                    showFlash('UPI ID copied: ' + idText, 'success');
+                }
+
+                if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(idText).then(onCopied).catch(function () {
+                        fallbackCopyText(idText, onCopied);
+                    });
+                } else {
+                    fallbackCopyText(idText, onCopied);
+                }
+            }
+
+            function fallbackCopyText(text, doneCb) {
+                var ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand('copy'); } catch (err) {}
+                document.body.removeChild(ta);
+                if (typeof doneCb === 'function') doneCb();
+            }
+
+            function syncPaymentPanelForFarmer(selectedFarmer) {
+                var farmer = String(selectedFarmer || '').trim();
+                if (!farmer) {
+                    currentPaymentFarmer = '';
+                    currentFarmerDue = 0;
+                    if (filterCashBtn) filterCashBtn.classList.add('is-hidden');
+                    if (filterUpiBtn) filterUpiBtn.classList.add('is-hidden');
+                    if (upiBannerSection) upiBannerSection.classList.add('is-hidden');
+                    if (payStatusBanner) payStatusBanner.classList.add('is-hidden');
+                    if (payAllPaidBanner) payAllPaidBanner.classList.add('is-hidden');
+                    if (payModalFarmerInput) payModalFarmerInput.value = '';
+                    return;
+                }
+
+                var summary = computeFarmerDue(farmer);
+                currentPaymentFarmer = farmer;
+                currentFarmerDue = summary.due;
+
+                var hasDue = summary.due > 0;
+                if (filterCashBtn) filterCashBtn.classList.toggle('is-hidden', !(canRecordPayment && hasDue));
+                if (filterUpiBtn) filterUpiBtn.classList.toggle('is-hidden', !(canRecordPayment && hasDue));
+
+                if (upiBannerSection) {
+                    upiBannerSection.classList.toggle('is-hidden', !(canRecordPayment && hasDue));
+                    if (bannerFarmerName) bannerFarmerName.textContent = farmer;
+                    if (bannerBalanceAmount) bannerBalanceAmount.textContent = summary.due.toFixed(2);
+                }
+                if (payStatusBanner) {
+                    payStatusBanner.classList.toggle('is-hidden', canRecordPayment || !hasDue);
+                    if (bannerReadonlyDue) bannerReadonlyDue.textContent = summary.due.toFixed(2);
+                }
+                if (payAllPaidBanner) {
+                    payAllPaidBanner.classList.toggle('is-hidden', hasDue);
+                    if (paidBannerFarmerName) paidBannerFarmerName.textContent = farmer;
+                }
+                if (payModalFarmerInput) payModalFarmerInput.value = farmer;
+            }
+
+            function syncPaymentPanelForActiveTarget() {
+                syncPaymentPanelForFarmer(getActivePaymentFarmer());
+            }
+
+            if (filterCashBtn) {
+                filterCashBtn.addEventListener('click', function () { openPaymentModal('cash'); });
+            }
+            if (filterUpiBtn) {
+                filterUpiBtn.addEventListener('click', function () { openPaymentModal('upi'); });
+            }
+            if (bannerPayNowBtn) {
+                bannerPayNowBtn.addEventListener('click', function () { openPaymentModal('upi'); });
+            }
+            if (bannerCopyUpiBtn) {
+                bannerCopyUpiBtn.addEventListener('click', function () { copyUPI(null); });
+            }
+            if (modalCopyUpiIcon) {
+                modalCopyUpiIcon.addEventListener('click', function () { copyUPI(modalCopyUpiIcon); });
+                modalCopyUpiIcon.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        copyUPI(modalCopyUpiIcon);
+                    }
+                });
+            }
+            if (cashBtn) {
+                cashBtn.addEventListener('click', function () { selectPaymentMethod('cash'); });
+            }
+            if (upiBtn) {
+                upiBtn.addEventListener('click', function () { selectPaymentMethod('upi'); });
+            }
+            if (upiAmountInput) {
+                upiAmountInput.addEventListener('input', function () {
+                    var amt = parseFloat(this.value || '0') || 0;
+                    if (upiAmountDisplay) upiAmountDisplay.textContent = '\u20B9' + amt.toFixed(2);
+                    if (currentPaymentMethod === 'upi') {
+                        generateUPIQRCode();
+                    }
+                });
+            }
+            if (confirmUpiBtn) {
+                confirmUpiBtn.addEventListener('click', function () {
+                    selectPaymentMethod('upi');
+                });
+            }
+            if (paymentModalCloseBtn) {
+                paymentModalCloseBtn.addEventListener('click', closePaymentModal);
+            }
+            if (paymentModal) {
+                paymentModal.addEventListener('click', function (e) {
+                    if (e.target === paymentModal) closePaymentModal();
+                });
+            }
+            if (paymentForm) {
+                paymentForm.addEventListener('submit', function (e) {
+                    var activeInput = currentPaymentMethod === 'upi' ? upiAmountInput : paymentAmountInput;
+                    var amt = activeInput ? (parseFloat(activeInput.value || '0') || 0) : 0;
+                    if (amt <= 0) {
+                        e.preventDefault();
+                        showFlash('Payment amount must be greater than zero.', 'error');
+                        if (activeInput) activeInput.focus();
+                        return;
+                    }
+                    if (currentFarmerDue > 0 && amt > currentFarmerDue + 0.01) {
+                        e.preventDefault();
+                        showFlash('Amount cannot exceed total due of \u20B9' + currentFarmerDue.toFixed(2) + '.', 'error');
+                        if (activeInput) activeInput.focus();
+                    }
+                });
+            }
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && paymentModal && !paymentModal.classList.contains('is-hidden')) {
+                    closePaymentModal();
                 }
             });
 
             if (filterSelect) {
                 filterSelect.addEventListener('change', function () {
                     applyFarmerFilter();
+                    syncPaymentPanelForActiveTarget();
                     if (filterSelect.value && inameInput && !inameInput.disabled) {
-                        inameInput.value = filterSelect.value;
-                        if (phoneInput && phoneByLower[filterSelect.value.trim().toLowerCase()]) {
-                            phoneInput.value = phoneByLower[filterSelect.value.trim().toLowerCase()];
+                        var origFarmer = filterSelect.value;
+                        var origKey = normalizeFarmerKey(origFarmer);
+                        if (phoneInput && phoneByLower[origKey]) {
+                            phoneInput.value = phoneByLower[origKey];
                         }
+                        inameInput.value = hasEnglishLetters(origFarmer) ? toHindiPhrase(origFarmer).trim() : origFarmer;
+                        hideHiSuggestions();
                         syncEntryFarmerControls();
                     }
                 });
                 applyFarmerFilter();
             }
+            syncPaymentPanelForActiveTarget();
             syncEntryFarmerControls();
 
             // Contextual numeric keypad for Phone, Advance, and Rate fields
@@ -1013,28 +2361,29 @@
                     resetBtn.addEventListener('click', hideKeypad);
                 }
 
-                var formControls = Array.prototype.slice.call(
-                    dailyForm.querySelectorAll('input:not([type="hidden"]), select')
-                );
-
-                formControls.forEach(function (ctrl) {
-                    if (ctrl.dataset.keypad) {
-                        ctrl.addEventListener('focus', function () {
-                            openKeypadFor(ctrl);
-                        });
-                        ctrl.addEventListener('click', function () {
-                            openKeypadFor(ctrl);
-                        });
-                        ctrl.addEventListener('input', function () {
-                            if (activeNkInput === ctrl && !syncingFromKeypad) {
-                                pendingDot = false;
-                                freshOnFocus = false;
-                                updateNkPreview();
-                            }
-                        });
+                dailyForm.addEventListener('focusin', function (e) {
+                    var target = e.target;
+                    if (!target) return;
+                    if (target.dataset && target.dataset.keypad) {
+                        openKeypadFor(target);
                     } else {
-                        ctrl.addEventListener('focus', hideKeypad);
-                        ctrl.addEventListener('click', hideKeypad);
+                        hideKeypad();
+                    }
+                });
+
+                dailyForm.addEventListener('click', function (e) {
+                    var target = e.target;
+                    if (target && target.dataset && target.dataset.keypad) {
+                        openKeypadFor(target);
+                    }
+                });
+
+                dailyForm.addEventListener('input', function (e) {
+                    var target = e.target;
+                    if (target && activeNkInput === target && !syncingFromKeypad) {
+                        pendingDot = false;
+                        freshOnFocus = false;
+                        updateNkPreview();
                     }
                 });
 
@@ -1057,7 +2406,10 @@
                         }
 
                         if (action === 'next') {
-                            var enabled = formControls.filter(function (c) { return !c.disabled && !c.readOnly; });
+                            var liveControls = Array.prototype.slice.call(
+                                dailyForm.querySelectorAll('input:not([type="hidden"]):not(.agri-date-native):not(.agri-time-native), select')
+                            );
+                            var enabled = liveControls.filter(function (c) { return !c.disabled && !c.readOnly; });
                             var idx = enabled.indexOf(activeNkInput);
                             if (idx >= 0 && idx + 1 < enabled.length) {
                                 enabled[idx + 1].focus();
