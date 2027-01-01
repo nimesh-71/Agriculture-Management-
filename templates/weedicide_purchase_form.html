@@ -262,6 +262,59 @@
             min-height: 16px;
         }
         .ocr-status.error { color: #dc3545; }
+        .ocr-candidates {
+            display: none;
+            margin-top: 6px;
+            padding: 8px;
+            background: #f3f7f1;
+            border: 1px solid #cdddc8;
+            border-radius: 8px;
+        }
+        .ocr-candidates.show { display: block; }
+        .ocr-candidates-label {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #4b5d47;
+            margin-bottom: 6px;
+            display: block;
+        }
+        .ocr-candidates-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .ocr-chip {
+            border: 1px solid #b9ccb4;
+            background: #fff;
+            color: #2c3e50;
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            line-height: 1.25;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            max-width: 100%;
+            overflow-wrap: anywhere;
+            text-align: left;
+        }
+        .ocr-chip:hover {
+            border-color: #4a7c4e;
+            background: #e8f2e5;
+            color: #234926;
+        }
+        .ocr-chip.active {
+            background: #4a7c4e;
+            border-color: #3d6640;
+            color: #fff;
+        }
+        .ocr-chip .chip-tag {
+            font-size: 0.65rem;
+            font-weight: 700;
+            opacity: 0.85;
+            margin-left: 4px;
+            text-transform: uppercase;
+        }
         .ocr-preview {
             display: none;
             margin-top: 8px;
@@ -269,6 +322,32 @@
             border: 1px solid #d9ceb8;
             border-radius: 6px;
             max-height: 100px;
+        }
+        .ocr-lang-toggle {
+            width: 100%;
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 10px;
+            background: #fff;
+            border: 1px solid #d9ceb8;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            color: #3c4d38;
+        }
+        .ocr-lang-toggle.show { display: flex; }
+        .ocr-lang-toggle label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin: 0;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .ocr-lang-tip {
+            font-size: 0.72rem;
+            color: #6b7280;
         }
 
         /* Camera Modal */
@@ -336,6 +415,36 @@
         }
         .camera-stage video.mirrored { transform: scaleX(-1); }
         .camera-stage .hidden { display: none; }
+        .camera-guide {
+            position: absolute;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            padding: 16px;
+        }
+        .camera-guide.show { display: flex; }
+        .camera-guide-box {
+            width: 82%;
+            height: 36%;
+            border: 2px dashed rgba(255, 255, 255, 0.92);
+            border-radius: 10px;
+            box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.34);
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 6px;
+        }
+        .camera-guide-box span {
+            background: rgba(20, 32, 18, 0.82);
+            color: #fff;
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 999px;
+            letter-spacing: 0.01em;
+        }
         .camera-error {
             padding: 24px;
             text-align: center;
@@ -410,6 +519,28 @@
             color: #4b5542;
             font-weight: 600;
             cursor: not-allowed;
+        }
+        @media (max-width: 992px) {
+            .page-header { flex-wrap: wrap; gap: 12px; padding: 16px 18px; }
+            .form-card { padding: 16px 18px; }
+        }
+        @media (max-width: 600px) {
+            body { padding: 12px 0; }
+            .main-container { padding: 0 10px; }
+            .page-header { padding: 14px; }
+            .page-header-left { gap: 10px; }
+            .header-icon { width: 42px; height: 42px; font-size: 1.2rem; flex-shrink: 0; }
+            .page-header h1 { font-size: 1.3rem; }
+            .page-header p { font-size: 0.8rem; }
+            .btn-home { width: 100%; justify-content: center; padding: 9px 14px; }
+            .form-card { padding: 14px; }
+            .weedicide-row { padding: 14px; }
+            .bill-upload-row { flex-direction: column; }
+            .btn-bill-camera { width: 100%; justify-content: center; padding: 10px 14px; }
+            .totals-bar { flex-direction: column; align-items: stretch; padding: 12px 14px; }
+            .total-item { justify-content: space-between; }
+            .cam-btn { min-width: 90px; }
+            .form-control, .form-select { font-size: 16px; }
         }
     </style>
 </head>
@@ -512,6 +643,7 @@
                                        style="display:none;" onchange="processOCR(event, 1)">
                             </div>
                             <div class="ocr-status" id="ocr_status_1"></div>
+                            <div class="ocr-candidates" id="ocr_candidates_1"></div>
                             <img id="ocr_preview_1" class="ocr-preview" alt="Preview">
                         </div>
                         <div class="col-md-2">
@@ -613,10 +745,12 @@
                 </div>
             </div>
 
+            {% if can_access('weedicide_register') %}
             <!-- View All Link -->
             <a href="{{ url_for('weedicide_purchase_list') }}" class="btn-view-all">
                 <i class="bi bi-list-ul"></i> View All Purchases
             </a>
+            {% endif %}
         </form>
     </div>
 
@@ -630,10 +764,22 @@
             <div class="camera-stage">
                 <video id="cameraVideo" autoplay playsinline muted></video>
                 <img id="cameraCapturedImg" class="hidden" alt="Captured photo">
+                <div id="cameraOcrGuide" class="camera-guide" aria-hidden="true">
+                    <div class="camera-guide-box">
+                        <span>Keep weedicide name straight &amp; clear</span>
+                    </div>
+                </div>
                 <div id="cameraError" class="camera-error hidden"></div>
                 <canvas id="cameraCanvas" class="hidden"></canvas>
             </div>
             <div class="camera-controls">
+                <div class="ocr-lang-toggle" id="ocrLangToggleWrap">
+                    <label for="ocrIncludeHindi">
+                        <input type="checkbox" id="ocrIncludeHindi">
+                        Also read Hindi text
+                    </label>
+                    <span class="ocr-lang-tip">Off = sharper English names</span>
+                </div>
                 <button type="button" class="cam-btn" id="btnSwitchCam" onclick="switchCameraFacing()">
                     <i class="bi bi-arrow-repeat"></i> Switch Camera
                 </button>
@@ -669,6 +815,8 @@
         let currentPreviewObjectUrl = null;
         let cameraMode = 'bill';
         let activeOcrRow = null;
+        let ocrWorkerCache = { worker: null, lang: null };
+        let activeOcrStatusEl = null;
 
         function showClientAlert(message, type) {
             const area = document.getElementById('clientAlertArea');
@@ -904,14 +1052,20 @@
             const titleEl = document.getElementById('billCameraTitleText');
             const useTextEl = document.getElementById('btnUsePhotoText');
             const nativeTextEl = document.getElementById('btnNativeCamText');
+            const guideEl = document.getElementById('cameraOcrGuide');
+            const langWrapEl = document.getElementById('ocrLangToggleWrap');
             if (mode === 'ocr') {
                 if (titleEl) titleEl.textContent = 'Scan Weedicide Name (Camera / Photo)';
                 if (useTextEl) useTextEl.textContent = 'Extract Name to Box';
                 if (nativeTextEl) nativeTextEl.textContent = 'Choose / Device Photo';
+                if (guideEl) guideEl.classList.add('show');
+                if (langWrapEl) langWrapEl.classList.add('show');
             } else {
                 if (titleEl) titleEl.textContent = 'Capture Bill Photo';
                 if (useTextEl) useTextEl.textContent = 'Use This Photo';
                 if (nativeTextEl) nativeTextEl.textContent = 'Device Camera';
+                if (guideEl) guideEl.classList.remove('show');
+                if (langWrapEl) langWrapEl.classList.remove('show');
             }
             const modal = document.getElementById('billCameraModal');
             if (!modal) return;
@@ -1029,9 +1183,400 @@
             event.target.value = '';
         }
 
+        function loadImageFromFile(file) {
+            return new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    URL.revokeObjectURL(url);
+                    resolve(img);
+                };
+                img.onerror = (err) => {
+                    URL.revokeObjectURL(url);
+                    reject(err);
+                };
+                img.src = url;
+            });
+        }
+
+        async function preprocessImageForOCR(file) {
+            const img = await loadImageFromFile(file);
+            const srcW = img.naturalWidth || img.width;
+            const srcH = img.naturalHeight || img.height;
+            if (!srcW || !srcH) {
+                throw new Error('Could not read image dimensions.');
+            }
+
+            const maxDim = Math.max(srcW, srcH);
+            let scale = 1;
+            if (maxDim < 1000) {
+                scale = Math.min(2.2, 1200 / maxDim);
+            } else if (maxDim > 1800) {
+                scale = 1800 / maxDim;
+            }
+
+            const w = Math.max(1, Math.round(srcW * scale));
+            const h = Math.max(1, Math.round(srcH * scale));
+
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, 0, 0, w, h);
+
+            const imageData = ctx.getImageData(0, 0, w, h);
+            const data = imageData.data;
+            const totalPixels = w * h;
+            const gray = new Uint8Array(totalPixels);
+            const hist = new Uint32Array(256);
+
+            for (let i = 0, p = 0; i < totalPixels; i++, p += 4) {
+                const lum = Math.round(0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2]);
+                gray[i] = lum;
+                hist[lum]++;
+            }
+
+            // Gentle percentile contrast stretch preserves bold colored logos on tinted packs
+            const lowTarget = Math.floor(totalPixels * 0.02);
+            const highTarget = Math.floor(totalPixels * 0.98);
+            let acc = 0;
+            let low = 0;
+            let high = 255;
+            for (let v = 0; v < 256; v++) {
+                acc += hist[v];
+                if (acc >= lowTarget) {
+                    low = v;
+                    break;
+                }
+            }
+            acc = 0;
+            for (let v = 255; v >= 0; v--) {
+                acc += hist[v];
+                if (totalPixels - acc <= highTarget) {
+                    high = v;
+                    break;
+                }
+            }
+
+            // Check median luminance to handle light text on very dark packaging
+            const midTarget = Math.floor(totalPixels * 0.5);
+            acc = 0;
+            let median = 128;
+            for (let v = 0; v < 256; v++) {
+                acc += hist[v];
+                if (acc >= midTarget) {
+                    median = v;
+                    break;
+                }
+            }
+            const invert = median < 78;
+            const range = Math.max(30, high - low);
+
+            const stretched = new Uint8Array(totalPixels);
+            for (let i = 0; i < totalPixels; i++) {
+                let norm = Math.round(((gray[i] - low) * 255) / range);
+                if (norm < 0) norm = 0;
+                if (norm > 255) norm = 255;
+                if (invert) norm = 255 - norm;
+                stretched[i] = norm;
+            }
+
+            // Mild sharpening pass (center 5, neighbors -1 blended softly)
+            for (let y = 0; y < h; y++) {
+                const rowOff = y * w;
+                for (let x = 0; x < w; x++) {
+                    const idx = rowOff + x;
+                    let val = stretched[idx];
+                    if (x > 0 && x < w - 1 && y > 0 && y < h - 1) {
+                        const edge = stretched[idx] * 5
+                            - stretched[idx - 1]
+                            - stretched[idx + 1]
+                            - stretched[idx - w]
+                            - stretched[idx + w];
+                        val = Math.round(stretched[idx] * 0.72 + edge * 0.28);
+                        if (val < 0) val = 0;
+                        if (val > 255) val = 255;
+                    }
+                    const p = idx * 4;
+                    data[p] = val;
+                    data[p + 1] = val;
+                    data[p + 2] = val;
+                    data[p + 3] = 255;
+                }
+            }
+            ctx.putImageData(imageData, 0, 0);
+            return { canvas, width: w, height: h };
+        }
+
+        async function getOCRWorker(lang) {
+            if (ocrWorkerCache.worker && ocrWorkerCache.lang === lang) {
+                return ocrWorkerCache.worker;
+            }
+            if (ocrWorkerCache.worker) {
+                try { await ocrWorkerCache.worker.terminate(); } catch (_) {}
+                ocrWorkerCache = { worker: null, lang: null };
+            }
+            const worker = await Tesseract.createWorker(lang, 1, {
+                logger: (m) => {
+                    if (activeOcrStatusEl && m.status === 'recognizing text') {
+                        activeOcrStatusEl.textContent = `⏳ Reading weedicide name... ${Math.round((m.progress || 0) * 100)}%`;
+                    } else if (activeOcrStatusEl && (m.status === 'loading tesseract core' || m.status === 'loading language traineddata')) {
+                        activeOcrStatusEl.textContent = '⏳ Loading scanner engine...';
+                    }
+                }
+            });
+            ocrWorkerCache = { worker, lang };
+            return worker;
+        }
+
+        function cleanCandidateText(raw) {
+            if (!raw) return '';
+            let s = String(raw)
+                .replace(/[|~`^_=©®™•·—–]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+            // Strip leading/trailing punctuation such as commas, dots, semicolons, quotes, slashes, ampersands
+            s = s.replace(/^[\s,.;:!?'"()\[\]{}<>\-\/\\+*#@&]+/, '')
+                 .replace(/[\s,.;:!?'"()\[\]{}<>\-\/\\+*#@&]+$/, '')
+                 .trim();
+            // Remove stray single trailing punctuation again after inner trimming
+            s = s.replace(/[,\.;:&]+$/, '').trim();
+            return s.substring(0, 100);
+        }
+
+        const OCR_NOISE_REGEX = /\b(ingredients?|composition|contains|each\s*(ml|gm|g|mg|tab|cap|100\s*ml|100\s*g|kg|l)|w\/w|w\/v|glyphosate|paraquat|atrazine|pendimethalin|pretilachlor|bispyribac|metsulfuron|clodinafop|imazethapyr|tembotrione|topramezone|quizalofop|oxyfluorfen|glufosinate|diuron|metribuzin|ammonium\s*salt|isopropyl|amine\s*salt|dichloride|emulsifiable|concentrate|soluble\s*liquid|wettable\s*powder|active\s*ingredient|chemical|technical|mrp|m\.r\.p|batch|b\.?\s*no|mfg|mfd|mkt|exp|expiry|best\s*before|net\s*(wt|vol|content|qty)|rs\.?|inr|price|incl|taxes|directions?|usage|dosage|caution|warning|danger|poison|toxic|antidote|keep\s*out|reach\s*of\s*children|store\s*in|external\s*use|agricultural\s*use|for\s*use|shake\s*well|manufactured|marketed|customer\s*care|toll\s*free|lic\.?\s*no|reg\.?\s*no|iso|gmp|acid|extract|formula)\b/i;
+        const OCR_GENERIC_SUBTITLE_REGEX = /^(herbicide|weedicide|selective\s*herbicide|non[\-\s]*selective\s*herbicide|systemic\s*herbicide|broad\s*spectrum|contact\s*herbicide|liquid|powder|granules?|solution|spray|suspension|emulsion|concentrate|ec|sc|sl|wp|wdg|sg|df|fs|sp|gr)$/i;
+        const OCR_LEAD_NOISE_REGEX = /^(for|with|from|use|by|apply|contains?|new|improved|helps?|gives?|keeps?|controls?)\s+/i;
+
+        function computeLineHeight(line) {
+            const wordHeights = [];
+            if (Array.isArray(line.words)) {
+                line.words.forEach(w => {
+                    if (!w || !w.bbox) return;
+                    const txt = cleanCandidateText(w.text || '');
+                    if (!txt) return;
+                    const wh = w.bbox.y1 - w.bbox.y0;
+                    const wc = typeof w.confidence === 'number' ? w.confidence : 50;
+                    if (wh > 4 && wc >= 25) wordHeights.push(wh);
+                });
+            }
+            if (wordHeights.length > 0) {
+                wordHeights.sort((a, b) => a - b);
+                return wordHeights[Math.floor(wordHeights.length / 2)];
+            }
+            if (line.bbox) {
+                return Math.max(0, line.bbox.y1 - line.bbox.y0);
+            }
+            return 0;
+        }
+
+        function extractWeedicideCandidates(data, imgWidth, imgHeight) {
+            const rawLines = [];
+            if (data && Array.isArray(data.lines) && data.lines.length > 0) {
+                data.lines.forEach(line => {
+                    const raw = (line.text || '').replace(/\s+/g, ' ').trim();
+                    if (!raw) return;
+                    const bbox = line.bbox || { x0: 0, y0: 0, x1: 0, y1: 0 };
+                    rawLines.push({
+                        raw,
+                        text: cleanCandidateText(raw),
+                        height: computeLineHeight(line),
+                        y0: bbox.y0 || 0,
+                        y1: bbox.y1 || 0,
+                        x0: bbox.x0 || 0,
+                        x1: bbox.x1 || 0,
+                        conf: typeof line.confidence === 'number' ? line.confidence : 55
+                    });
+                });
+            }
+
+            if (rawLines.length === 0 && data && data.text) {
+                String(data.text)
+                    .split(/\r?\n/)
+                    .forEach((l, idx) => {
+                        const raw = l.replace(/\s+/g, ' ').trim();
+                        if (!raw) return;
+                        rawLines.push({
+                            raw,
+                            text: cleanCandidateText(raw),
+                            height: 20,
+                            y0: idx * 24,
+                            y1: idx * 24 + 20,
+                            x0: 0,
+                            x1: imgWidth || 100,
+                            conf: 55
+                        });
+                    });
+            }
+
+            const filtered = rawLines.filter(item => {
+                if (!item.text || item.text.length < 3) return false;
+                const letters = (item.text.match(/[A-Za-z\u0900-\u097F]/g) || []).length;
+                if (letters < 3) return false;
+                const digits = (item.text.match(/\d/g) || []).length;
+                if (digits > letters) return false;
+                if (/^[\d\s.\-\/%,₹RsmlgL]+$/i.test(item.text)) return false;
+                return true;
+            });
+
+            if (filtered.length === 0) return [];
+
+            const maxH = Math.max(...filtered.map(i => i.height || 1), 1);
+            const refW = imgWidth || Math.max(...filtered.map(i => i.x1 || 1), 1);
+            const refH = imgHeight || Math.max(...filtered.map(i => i.y1 || 1), 1);
+
+            const scored = filtered.map(item => {
+                const relH = (item.height || 0) / maxH;
+                const conf = Math.max(0, Math.min(100, item.conf || 0));
+                const words = item.text.split(/\s+/).filter(Boolean);
+                const wordCount = words.length;
+                const cx = ((item.x0 + item.x1) / 2) / refW;
+                const cy = ((item.y0 + item.y1) / 2) / refH;
+
+                let score = 0;
+                // Font height is the strongest indicator of the product/brand name
+                score += Math.pow(Math.max(0, relH), 1.45) * 62;
+                // Recognition confidence reward / garbage penalty
+                score += (conf / 100) * 18;
+                if (conf < 45) score -= 22;
+                else if (conf < 60) score -= 8;
+
+                // Prefer concise product names (1-3 words)
+                if (wordCount >= 1 && wordCount <= 3) score += 14;
+                else if (wordCount === 4) score += 3;
+                else score -= 18;
+
+                // Mild centering bonus on front-of-pack photos
+                if (refW > 10 && item.x1 > item.x0) {
+                    const centerDist = Math.abs(cx - 0.5) * 2;
+                    score += Math.max(0, (1 - centerDist) * 5);
+                }
+                if (refH > 10 && item.y1 > item.y0 && cy >= 0.12 && cy <= 0.78) {
+                    score += 4;
+                }
+
+                // Heavy penalties for ingredient lists, percentages, trailing commas, and packaging metadata
+                if (/[,;]\s*$/.test(item.raw)) score -= 32;
+                if (item.raw.includes(',')) score -= 14;
+                if (item.raw.includes('&') && wordCount >= 2) score -= 12;
+                if (OCR_NOISE_REGEX.test(item.text)) score -= 42;
+                if (OCR_LEAD_NOISE_REGEX.test(item.text)) score -= 15;
+                if (/[₹%]/.test(item.raw)) score -= 20;
+                if (OCR_GENERIC_SUBTITLE_REGEX.test(item.text)) score -= 12;
+
+                // Penalize tiny lines compared to the prominent headline
+                if (relH < 0.45) score -= 16;
+
+                return { ...item, score, relH };
+            });
+
+            scored.sort((a, b) => b.score - a.score);
+
+            // Also offer a clean combined "Brand + Subtitle" chip (e.g., "Roundup Plus" or "Nominee Gold")
+            const best = scored[0];
+            let combinedCandidate = null;
+            if (best && !OCR_NOISE_REGEX.test(best.text) && best.text.split(/\s+/).length <= 2) {
+                const subLine = scored.find(cand => {
+                    if (cand === best) return false;
+                    if (OCR_NOISE_REGEX.test(cand.text)) return false;
+                    if (/[,;]\s*$/.test(cand.raw)) return false;
+                    if (cand.text.split(/\s+/).length > 3) return false;
+                    const vGap = cand.y0 - best.y1;
+                    if (vGap < -best.height * 0.25 || vGap > best.height * 1.9) return false;
+                    const horizOverlap = Math.min(best.x1, cand.x1) - Math.max(best.x0, cand.x0);
+                    const minW = Math.min(best.x1 - best.x0, cand.x1 - cand.x0);
+                    if (minW > 0 && horizOverlap < minW * 0.15) return false;
+                    return cand.height >= best.height * 0.30;
+                });
+                if (subLine) {
+                    const combinedText = cleanCandidateText(`${best.text} ${subLine.text}`);
+                    if (combinedText && combinedText.toLowerCase() !== best.text.toLowerCase()) {
+                        combinedCandidate = {
+                            text: combinedText,
+                            score: best.score - 0.5,
+                            conf: Math.min(best.conf, subLine.conf),
+                            isCombined: true
+                        };
+                    }
+                }
+            }
+
+            const seen = new Set();
+            const unique = [];
+            const pushUnique = (item) => {
+                if (!item || !item.text) return;
+                const key = item.text.toLowerCase();
+                if (seen.has(key)) return;
+                seen.add(key);
+                unique.push(item);
+            };
+
+            pushUnique(scored[0]);
+            if (combinedCandidate) pushUnique(combinedCandidate);
+            for (let i = 1; i < scored.length; i++) {
+                pushUnique(scored[i]);
+                if (unique.length >= 8) break;
+            }
+            return unique;
+        }
+
+        function renderOCRCandidates(rowNum, candidates, selectedText) {
+            const box = document.getElementById(`ocr_candidates_${rowNum}`);
+            const nameInput = document.getElementById(`m_name_${rowNum}`);
+            const statusEl = document.getElementById(`ocr_status_${rowNum}`);
+            if (!box || !nameInput) return;
+
+            box.innerHTML = '';
+            if (!candidates || candidates.length === 0) {
+                box.classList.remove('show');
+                return;
+            }
+
+            const label = document.createElement('span');
+            label.className = 'ocr-candidates-label';
+            label.textContent = candidates.length > 1
+                ? 'Detected text — tap to use exact name:'
+                : 'Detected text:';
+            box.appendChild(label);
+
+            const list = document.createElement('div');
+            list.className = 'ocr-candidates-list';
+
+            candidates.forEach((cand, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'ocr-chip' + (cand.text === selectedText ? ' active' : '');
+                btn.textContent = cand.text;
+                if (idx === 0) {
+                    const tag = document.createElement('span');
+                    tag.className = 'chip-tag';
+                    tag.textContent = 'Best';
+                    btn.appendChild(tag);
+                }
+                btn.addEventListener('click', () => {
+                    nameInput.value = cand.text;
+                    list.querySelectorAll('.ocr-chip').forEach(c => c.classList.remove('active'));
+                    btn.classList.add('active');
+                    if (statusEl) {
+                        statusEl.className = 'ocr-status';
+                        statusEl.textContent = `✓ Selected: "${cand.text}"`;
+                    }
+                });
+                list.appendChild(btn);
+            });
+
+            box.appendChild(list);
+            box.classList.add('show');
+        }
+
         async function runOCRScan(file, rowNum) {
             const statusEl = document.getElementById(`ocr_status_${rowNum}`);
             const previewEl = document.getElementById(`ocr_preview_${rowNum}`);
+            const candBox = document.getElementById(`ocr_candidates_${rowNum}`);
             const nameInput = document.getElementById(`m_name_${rowNum}`);
             const ocrBtn = nameInput?.parentElement?.querySelector('.btn-ocr');
 
@@ -1045,65 +1590,76 @@
             reader.readAsDataURL(file);
 
             if (ocrBtn) ocrBtn.disabled = true;
+            if (candBox) {
+                candBox.innerHTML = '';
+                candBox.classList.remove('show');
+            }
+            activeOcrStatusEl = statusEl;
             statusEl.className = 'ocr-status';
-            statusEl.textContent = '⏳ Scanning image for weedicide name...';
+            statusEl.textContent = '⏳ Enhancing photo for accurate text reading...';
 
             try {
                 if (typeof Tesseract === 'undefined') {
                     throw new Error('OCR engine is still loading. Please try again in a moment.');
                 }
-                const result = await Tesseract.recognize(
-                    file,
-                    'eng+hin',
-                    {
-                        logger: (m) => {
-                            if (m.status === 'recognizing text') {
-                                statusEl.textContent =
-                                    `⏳ Scanning... ${Math.round(m.progress * 100)}%`;
-                            }
-                        }
-                    }
-                );
 
-                const text = (result.data.text || '').trim();
-                const cleaned = cleanOCRText(text);
+                const includeHindi = !!document.getElementById('ocrIncludeHindi')?.checked;
+                const lang = includeHindi ? 'eng+hin' : 'eng';
 
-                if (cleaned) {
-                    nameInput.value = cleaned;
-                    nameInput.focus();
-                    statusEl.textContent = `✓ Detected: "${cleaned}"`;
+                let ocrSource = file;
+                let imgW = 0;
+                let imgH = 0;
+                try {
+                    const prep = await preprocessImageForOCR(file);
+                    ocrSource = prep.canvas;
+                    imgW = prep.width;
+                    imgH = prep.height;
+                } catch (prepErr) {
+                    console.warn('OCR preprocessing skipped:', prepErr);
+                }
+
+                const worker = await getOCRWorker(lang);
+                // SPARSE_TEXT (11) locates isolated bold brand headers on bottles/packs
+                await worker.setParameters({
+                    tessedit_pageseg_mode: (Tesseract.PSM && Tesseract.PSM.SPARSE_TEXT) ? Tesseract.PSM.SPARSE_TEXT : '11',
+                    preserve_interword_spaces: '1'
+                });
+                let result = await worker.recognize(ocrSource);
+                let candidates = extractWeedicideCandidates(result.data, imgW, imgH);
+
+                // Fallback to AUTO layout mode if sparse text found nothing useful
+                if (candidates.length === 0) {
+                    await worker.setParameters({
+                        tessedit_pageseg_mode: (Tesseract.PSM && Tesseract.PSM.AUTO) ? Tesseract.PSM.AUTO : '3'
+                    });
+                    result = await worker.recognize(ocrSource);
+                    candidates = extractWeedicideCandidates(result.data, imgW, imgH);
+                }
+
+                if (candidates.length > 0) {
+                    const best = candidates[0].text;
+                    nameInput.value = best;
+                    statusEl.textContent = `✓ Best match: "${best}" (tap any chip below to change)`;
                     statusEl.className = 'ocr-status';
+                    renderOCRCandidates(rowNum, candidates, best);
                 } else {
-                    statusEl.textContent = '⚠ No readable text detected. Try a closer, clearer photo.';
+                    statusEl.textContent = '⚠ No readable name detected. Hold camera closer and keep text straight.';
                     statusEl.className = 'ocr-status error';
                 }
             } catch (err) {
                 console.error('OCR error:', err);
-                statusEl.textContent = '❌ OCR failed: ' + (err.message || 'Unknown error');
+                ocrWorkerCache = { worker: null, lang: null };
+                statusEl.textContent = '❌ Scan failed: ' + (err.message || 'Unknown error');
                 statusEl.className = 'ocr-status error';
             } finally {
+                activeOcrStatusEl = null;
                 if (ocrBtn) ocrBtn.disabled = false;
             }
         }
 
         function cleanOCRText(raw) {
-            if (!raw) return '';
-            const lines = raw
-                .split(/\r?\n/)
-                .map(l => l.replace(/\s+/g, ' ').trim())
-                .filter(l => l.length >= 2);
-
-            if (lines.length === 0) return '';
-
-            for (const line of lines) {
-                const letterCount = (line.match(/[A-Za-z\u0900-\u097F]/g) || []).length;
-                const isNumeric = /^[\d\s\.\-\/%,₹Rs]+$/i.test(line);
-                if (letterCount >= 3 && !isNumeric) {
-                    return line.substring(0, 100);
-                }
-            }
-
-            return lines[0].substring(0, 100);
+            const cands = extractWeedicideCandidates({ text: raw || '' }, 0, 0);
+            return cands.length > 0 ? cands[0].text : '';
         }
 
         /* =============================================
@@ -1177,6 +1733,7 @@
                                    style="display:none;" onchange="processOCR(event, ${rowCounter})">
                         </div>
                         <div class="ocr-status" id="ocr_status_${rowCounter}"></div>
+                        <div class="ocr-candidates" id="ocr_candidates_${rowCounter}"></div>
                         <img id="ocr_preview_${rowCounter}" class="ocr-preview" alt="Preview">
                     </div>
                     <div class="col-md-2">
@@ -1269,6 +1826,9 @@
                 const ocrStatus = row.querySelector('.ocr-status');
                 if (ocrStatus) ocrStatus.id = `ocr_status_${num}`;
 
+                const ocrCandidates = row.querySelector('.ocr-candidates');
+                if (ocrCandidates) ocrCandidates.id = `ocr_candidates_${num}`;
+
                 const ocrPreview = row.querySelector('.ocr-preview');
                 if (ocrPreview) ocrPreview.id = `ocr_preview_${num}`;
 
@@ -1293,7 +1853,14 @@
             if (firstRow) {
                 firstRow.querySelectorAll('input[type="text"], input[type="number"]').forEach(inp => inp.value = '');
                 firstRow.querySelector('select').value = 'ml';
-                firstRow.querySelectorAll('.ocr-status').forEach(el => el.textContent = '');
+                firstRow.querySelectorAll('.ocr-status').forEach(el => {
+                    el.textContent = '';
+                    el.className = 'ocr-status';
+                });
+                firstRow.querySelectorAll('.ocr-candidates').forEach(el => {
+                    el.innerHTML = '';
+                    el.classList.remove('show');
+                });
                 firstRow.querySelectorAll('.ocr-preview').forEach(el => {
                     el.style.display = 'none';
                     el.src = '';
