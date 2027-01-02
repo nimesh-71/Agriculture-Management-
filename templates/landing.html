@@ -1141,6 +1141,13 @@
             color: #F4BE4A;
         }
         .mw-suggest-empty { padding: 12px; font-size: 13px; color: rgba(255,255,255,0.75); }
+        .mw-areas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 20px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .mw-areas-title { width: 100%; font-size: 12px; color: rgba(255,255,255,0.7); }
+        .mw-area-chip { padding: 5px 12px; border-radius: 99px; border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.08); color: #FFFFFF; font-family: inherit; font-size: 12.5px; cursor: pointer; }
+        .mw-area-chip:hover { background: rgba(255,255,255,0.18); }
+        .mw-area-chip.active { background: #F4BE4A; border-color: #F4BE4A; color: #101412; font-weight: 600; }
+        @media (max-width: 680px) { .mw-areas { padding: 10px 14px; } }
+        .mw-loc { flex-wrap: wrap; }
         .mw-acc { font-size: 11.5px; font-weight: 500; color: #F4BE4A; white-space: nowrap; }
     </style>
 </head>
@@ -1350,6 +1357,7 @@
                         </div>
                     </div>
                     <div class="mw-saved" id="mwSavedBar" hidden></div>
+                    <div class="mw-areas" id="mwAreas" hidden></div>
                     <div class="mw-error" id="mwErrorBox" hidden>
                         <span id="mwErrorText"></span>
                         <button type="button" class="mw-btn" id="mwRetryBtn">{% if lang == 'hi' %}पुनः प्रयास करें{% else %}Retry{% endif %}</button>
@@ -1721,7 +1729,7 @@
                 return [DEFAULT_LOC];
             }
             function persistSaved(list) {
-                saved = list.slice(0, 5);
+                saved = list.slice(0, 5).map(function (x) { return { name: x.name, lat: x.lat, lng: x.lng }; });
                 try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); } catch (e) {}
                 renderSaved();
             }
@@ -2139,11 +2147,16 @@
             var serverWeatherUnavailable = false;
             function fetchAll() {
                 document.getElementById('mwLocationName').textContent = displayLocName(loc.name);
+                renderAreas();
                 var accNote = document.getElementById('mwAccNote');
                 if (accNote) {
-                    if (loc.accKm && loc.accKm > 3) {
+                    if (typeof loc.accKm === 'number' && loc.accKm > 3) {
                         accNote.textContent = (IS_HI ? 'अनुमानित (±' : 'Approximate (±') + Math.round(loc.accKm) + ' km) · ' +
                             (IS_HI ? 'सही गाँव खोजें' : 'search your village');
+                        accNote.hidden = false;
+                    } else if (typeof loc.accKm === 'number') {
+                        var accM = Math.max(5, Math.round(loc.accKm * 1000));
+                        accNote.textContent = 'GPS ±' + (accM >= 1000 ? (accM / 1000).toFixed(1) + ' km' : accM + ' m');
                         accNote.hidden = false;
                     } else {
                         accNote.hidden = true;
@@ -2265,13 +2278,14 @@
                     loc = { name: pin.lat.toFixed(3) + ', ' + pin.lng.toFixed(3), lat: pin.lat, lng: pin.lng };
                     saveLast(loc);
                     fetchAll();
-                    reverseGeocodeClient(pin.lat, pin.lng).then(function (name) {
+                    describePosition(pin.lat, pin.lng).then(function (d) {
                         if (Math.abs(loc.lat - pin.lat) < 0.0001 && Math.abs(loc.lng - pin.lng) < 0.0001) {
-                            loc = { name: name, lat: pin.lat, lng: pin.lng };
+                            loc = { name: d.name, lat: pin.lat, lng: pin.lng, areas: d.areas, city: d.city, area: d.area };
                             saveLast(loc);
-                            document.getElementById('mwLocationName').textContent = displayLocName(name);
+                            document.getElementById('mwLocationName').textContent = displayLocName(d.name);
                             updateSaveIcon();
                             renderSaved();
+                            renderAreas();
                         }
                     });
                     return;
@@ -2537,12 +2551,13 @@
                 return firstTry
                     .then(function (name) {
                         if (name) return name;
-                        return safeFetchJson('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng) + '&zoom=14&accept-language=' + encodeURIComponent(LANG))
+                        return safeFetchJson('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng) + '&zoom=13&accept-language=' + encodeURIComponent(LANG))
                             .then(function (r) {
                                 if (!r.ok) return '';
                                 var a = r.j.address || {};
-                                var place = a.village || a.hamlet || a.town || a.city || a.municipality || a.suburb || a.neighbourhood || a.county || a.state_district || '';
+                                var place = a.village || a.hamlet || a.town || a.city || a.municipality || '';
                                 var district = a.state_district || a.county || '';
+                                if (!place) place = district || a.suburb || a.neighbourhood || '';
                                 if (place) return mwUnique([place, district, a.state]).join(', ');
                                 if (r.j.display_name) return String(r.j.display_name).split(',').slice(0, 2).join(', ');
                                 return '';
@@ -2555,7 +2570,7 @@
                             .then(function (r) {
                                 if (!r.ok || !r.j.features || !r.j.features.length) return '';
                                 var p = (r.j.features[0] && r.j.features[0].properties) || {};
-                                var place = p.city || p.town || p.village || p.district || p.county || p.name || '';
+                                var place = p.village || p.town || p.city || p.county || p.district || p.name || '';
                                 return place ? mwUnique([place, p.county, p.state]).join(', ') : '';
                             })
                             .catch(function () { return ''; });
@@ -2563,6 +2578,139 @@
                     .then(function (name) {
                         return name || (lat.toFixed(2) + ', ' + lng.toFixed(2));
                     });
+            }
+
+            /* ===== Colony / area detection =====
+               1) your server  /api/location/reverse  (Google data, best accuracy for Indian colonies)
+               2) OpenStreetMap places near the GPS point, shown as buttons so the user can pick the right one
+               3) the choice is remembered for that spot */
+            var AREA_PREF_KEY = 'moto_weather_area_pref_v1';
+            var serverLocUnavailable = false;
+
+            function haversineKm(lat1, lng1, lat2, lng2) {
+                var t = Math.PI / 180, dLat = (lat2 - lat1) * t, dLng = (lng2 - lng1) * t;
+                var x = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                        Math.cos(lat1 * t) * Math.cos(lat2 * t) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+                return 2 * 6371 * Math.asin(Math.sqrt(x));
+            }
+            function withTimeout(promise, ms, fallback) {
+                return new Promise(function (resolve) {
+                    var done = false;
+                    var timer = setTimeout(function () { if (!done) { done = true; resolve(fallback); } }, ms);
+                    promise.then(function (v) { if (!done) { done = true; clearTimeout(timer); resolve(v); } },
+                                 function () { if (!done) { done = true; clearTimeout(timer); resolve(fallback); } });
+                });
+            }
+            function fmtDist(km) {
+                return km < 1 ? (Math.max(10, Math.round(km * 100) * 10)) + ' m' : km.toFixed(1) + ' km';
+            }
+            function loadAreaPrefs() {
+                try { var a = JSON.parse(localStorage.getItem(AREA_PREF_KEY)); return Array.isArray(a) ? a : []; }
+                catch (e) { return []; }
+            }
+            function saveAreaPref(lat, lng, area) {
+                var list = loadAreaPrefs().filter(function (p) { return haversineKm(p.lat, p.lng, lat, lng) > 0.4; });
+                list.unshift({ lat: lat, lng: lng, area: area });
+                try { localStorage.setItem(AREA_PREF_KEY, JSON.stringify(list.slice(0, 20))); } catch (e) {}
+            }
+            function findAreaPref(lat, lng) {
+                var list = loadAreaPrefs();
+                for (var i = 0; i < list.length; i++) {
+                    if (haversineKm(list[i].lat, list[i].lng, lat, lng) <= 0.7) return list[i].area;
+                }
+                return '';
+            }
+
+            function serverAreaName(lat, lng) {
+                if (serverLocUnavailable) return Promise.resolve(null);
+                return safeFetchJson('/api/location/reverse?lat=' + encodeURIComponent(lat) + '&lng=' + encodeURIComponent(lng) +
+                                     '&lang=' + encodeURIComponent(LANG))
+                    .then(function (r) {
+                        if (r.ok && r.j && r.j.name) return r.j;
+                        if (r.status === 404 || r.status === 503 || r.status === 502) serverLocUnavailable = true;
+                        return null;
+                    })
+                    .catch(function () { serverLocUnavailable = true; return null; });
+            }
+
+            function fetchNearbyAreas(lat, lng) {
+                var q = '[out:json][timeout:10];nwr(around:1500,' + lat.toFixed(5) + ',' + lng.toFixed(5) +
+                        ')[place~"^(suburb|neighbourhood|quarter|village|hamlet|locality)$"][name];out center 60;';
+                return safeFetchJson('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q))
+                    .then(function (r) {
+                        if (!r.ok || !Array.isArray(r.j.elements)) return [];
+                        var seen = {}, out = [];
+                        r.j.elements.forEach(function (e) {
+                            var t = e.tags || {};
+                            var nm = IS_HI ? (t['name:hi'] || t.name) : (t['name:en'] || t.name);
+                            var la = e.lat !== undefined ? e.lat : (e.center && e.center.lat);
+                            var ln = e.lon !== undefined ? e.lon : (e.center && e.center.lon);
+                            if (!nm || typeof la !== 'number' || typeof ln !== 'number') return;
+                            var k = nm.toLowerCase();
+                            if (seen[k]) return;
+                            seen[k] = true;
+                            out.push({ name: nm, km: haversineKm(lat, lng, la, ln) });
+                        });
+                        out.sort(function (a, b) { return a.km - b.km; });
+                        return out.slice(0, 6);
+                    })
+                    .catch(function () { return []; });
+            }
+
+            /* Everything we know about a GPS point: display name, city part and the choices for the picker */
+            function describePosition(lat, lng) {
+                var pref = findAreaPref(lat, lng);
+                return Promise.all([
+                    reverseGeocodeClient(lat, lng),
+                    serverAreaName(lat, lng),
+                    withTimeout(fetchNearbyAreas(lat, lng), 9000, [])
+                ]).then(function (res) {
+                    var cityFallback = res[0], srv = res[1], areas = res[2] || [];
+                    var area = pref || (srv && srv.area) || '';
+                    if (!area && areas.length && areas[0].km <= 0.35) area = areas[0].name;
+                    var cityPart = (srv && srv.name)
+                        ? mwUnique([srv.city || srv.tehsil, srv.district, srv.state]).join(', ')
+                        : cityFallback;
+                    if (srv && srv.area && !areas.some(function (a) { return a.name.toLowerCase() === srv.area.toLowerCase(); })) {
+                        areas.unshift({ name: srv.area, km: 0 });
+                    }
+                    if (pref && !areas.some(function (a) { return a.name.toLowerCase() === pref.toLowerCase(); })) {
+                        areas.unshift({ name: pref, km: 0 });
+                    }
+                    var name = mwUnique([area].concat(String(cityPart).split(', '))).join(', ');
+                    return { name: name, city: cityPart, area: area, areas: areas.slice(0, 6) };
+                });
+            }
+
+            function renderAreas() {
+                var box = document.getElementById('mwAreas');
+                if (!box) return;
+                box.textContent = '';
+                var list = loc.areas || [];
+                if (!list.length) { box.hidden = true; return; }
+                box.hidden = false;
+                box.appendChild(el('span', 'mw-areas-title', IS_HI ? 'आप किस कॉलोनी / मोहल्ले में हैं?' : 'Which colony are you in?'));
+                list.forEach(function (a) {
+                    var active = a.name === loc.area;
+                    var label = a.km > 0 ? a.name + ' · ' + fmtDist(a.km) : a.name;
+                    var b = el('button', 'mw-area-chip' + (active ? ' active' : ''), label);
+                    b.type = 'button';
+                    b.onclick = function () { chooseArea(a.name); };
+                    box.appendChild(b);
+                });
+            }
+
+            function chooseArea(name) {
+                var cityPart = loc.city || '';
+                loc = {
+                    name: mwUnique([name].concat(String(cityPart).split(', '))).join(', '),
+                    lat: loc.lat, lng: loc.lng, accKm: loc.accKm, areas: loc.areas, city: loc.city, area: name
+                };
+                saveAreaPref(loc.lat, loc.lng, name);
+                document.getElementById('mwLocationName').textContent = displayLocName(loc.name);
+                updateSaveIcon();
+                renderSaved();
+                renderAreas();
             }
 
             var userChangedLoc = false;
@@ -2580,10 +2728,10 @@
                     if (silent && userChangedLoc) return;
                     var lat = pos.coords.latitude, lng = pos.coords.longitude;
                     var accKm = (pos.coords.accuracy || 0) / 1000;
-                    reverseGeocodeClient(lat, lng).then(function (name) {
+                    describePosition(lat, lng).then(function (d) {
                         if (silent && userChangedLoc) return;
                         if (!silent) clearLast();
-                        loc = { name: name, lat: lat, lng: lng, accKm: accKm };
+                        loc = { name: d.name, lat: lat, lng: lng, accKm: accKm, areas: d.areas, city: d.city, area: d.area };
                         fetchAll();
                     });
                 }, function () {
