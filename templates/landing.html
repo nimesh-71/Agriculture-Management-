@@ -1141,6 +1141,7 @@
             color: #F4BE4A;
         }
         .mw-suggest-empty { padding: 12px; font-size: 13px; color: rgba(255,255,255,0.75); }
+        .mw-acc { font-size: 11.5px; font-weight: 500; color: #F4BE4A; white-space: nowrap; }
     </style>
 </head>
 <body>
@@ -1321,6 +1322,7 @@
                         <div class="mw-loc">
                             <i class="fas fa-location-dot" aria-hidden="true"></i>
                             <span id="mwLocationName">{% if lang == 'hi' %}नई दिल्ली, भारत{% else %}New Delhi, India{% endif %}</span>
+                            <span class="mw-acc" id="mwAccNote" hidden></span>
                             <button type="button" class="mw-btn mw-icon-btn" id="mwSaveBtn" title="{% if lang == 'hi' %}लोकेशन सहेजें{% else %}Save location{% endif %}" aria-label="{% if lang == 'hi' %}लोकेशन सहेजें{% else %}Save location{% endif %}">
                                 <i class="far fa-bookmark" id="mwSaveIcon" aria-hidden="true"></i>
                             </button>
@@ -1723,6 +1725,20 @@
                 try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); } catch (e) {}
                 renderSaved();
             }
+            var LAST_KEY = 'moto_weather_last_loc_v1';
+            function loadLast() {
+                try {
+                    var o = JSON.parse(localStorage.getItem(LAST_KEY));
+                    if (o && typeof o.lat === 'number' && typeof o.lng === 'number' && o.name) return o;
+                } catch (e) {}
+                return null;
+            }
+            function saveLast(l) {
+                try { localStorage.setItem(LAST_KEY, JSON.stringify({ name: l.name, lat: l.lat, lng: l.lng })); } catch (e) {}
+            }
+            function clearLast() {
+                try { localStorage.removeItem(LAST_KEY); } catch (e) {}
+            }
             function el(tag, cls, text) {
                 var n = document.createElement(tag);
                 if (cls) n.className = cls;
@@ -1783,7 +1799,7 @@
                     var chip = el('div', 'mw-saved-chip' + (active ? ' active' : ''));
                     var btn = el('button', '', label);
                     btn.type = 'button';
-                    btn.onclick = function () { userChangedLoc = true; loc = s; fetchAll(); };
+                    btn.onclick = function () { userChangedLoc = true; loc = s; saveLast(s); fetchAll(); };
                     var del = el('button', '', '×');
                     del.type = 'button';
                     del.setAttribute('aria-label', (IS_HI ? 'हटाएं ' : 'Remove ') + label);
@@ -2123,6 +2139,16 @@
             var serverWeatherUnavailable = false;
             function fetchAll() {
                 document.getElementById('mwLocationName').textContent = displayLocName(loc.name);
+                var accNote = document.getElementById('mwAccNote');
+                if (accNote) {
+                    if (loc.accKm && loc.accKm > 3) {
+                        accNote.textContent = (IS_HI ? 'अनुमानित (±' : 'Approximate (±') + Math.round(loc.accKm) + ' km) · ' +
+                            (IS_HI ? 'सही गाँव खोजें' : 'search your village');
+                        accNote.hidden = false;
+                    } else {
+                        accNote.hidden = true;
+                    }
+                }
                 updateSaveIcon();
                 renderSaved();
                 showError('');
@@ -2237,10 +2263,12 @@
                 if (it.pin) {
                     var pin = { lat: it.lat, lng: it.lng };
                     loc = { name: pin.lat.toFixed(3) + ', ' + pin.lng.toFixed(3), lat: pin.lat, lng: pin.lng };
+                    saveLast(loc);
                     fetchAll();
                     reverseGeocodeClient(pin.lat, pin.lng).then(function (name) {
                         if (Math.abs(loc.lat - pin.lat) < 0.0001 && Math.abs(loc.lng - pin.lng) < 0.0001) {
                             loc = { name: name, lat: pin.lat, lng: pin.lng };
+                            saveLast(loc);
                             document.getElementById('mwLocationName').textContent = displayLocName(name);
                             updateSaveIcon();
                             renderSaved();
@@ -2249,6 +2277,7 @@
                     return;
                 }
                 loc = { name: it.label, lat: it.lat, lng: it.lng };
+                saveLast(loc);
                 fetchAll();
             }
 
@@ -2486,8 +2515,9 @@
                     return found && found.longText ? found.longText : '';
                 }
                 var city = pick('locality') || pick('sublocality_level_1') || pick('administrative_area_level_3') || pick('administrative_area_level_2');
+                var district = pick('administrative_area_level_2') || pick('administrative_area_level_3');
                 var state = pick('administrative_area_level_1');
-                if (city) return state ? city + ', ' + state : city;
+                if (city) return mwUnique([city, district, state]).join(', ');
                 if (j && j.results && j.results[0] && j.results[0].formattedAddress) {
                     return j.results[0].formattedAddress.split(',').slice(0, 2).join(', ');
                 }
@@ -2511,9 +2541,9 @@
                             .then(function (r) {
                                 if (!r.ok) return '';
                                 var a = r.j.address || {};
-                                var place = a.village || a.town || a.city || a.municipality || a.suburb || a.hamlet || a.county || a.state_district || '';
-                                var state = a.state || '';
-                                if (place) return state ? place + ', ' + state : place;
+                                var place = a.village || a.hamlet || a.town || a.city || a.municipality || a.suburb || a.neighbourhood || a.county || a.state_district || '';
+                                var district = a.state_district || a.county || '';
+                                if (place) return mwUnique([place, district, a.state]).join(', ');
                                 if (r.j.display_name) return String(r.j.display_name).split(',').slice(0, 2).join(', ');
                                 return '';
                             })
@@ -2526,8 +2556,7 @@
                                 if (!r.ok || !r.j.features || !r.j.features.length) return '';
                                 var p = (r.j.features[0] && r.j.features[0].properties) || {};
                                 var place = p.city || p.town || p.village || p.district || p.county || p.name || '';
-                                var state = p.state || '';
-                                return place ? (state ? place + ', ' + state : place) : '';
+                                return place ? mwUnique([place, p.county, p.state]).join(', ') : '';
                             })
                             .catch(function () { return ''; });
                     })
@@ -2550,16 +2579,18 @@
                 navigator.geolocation.getCurrentPosition(function (pos) {
                     if (silent && userChangedLoc) return;
                     var lat = pos.coords.latitude, lng = pos.coords.longitude;
+                    var accKm = (pos.coords.accuracy || 0) / 1000;
                     reverseGeocodeClient(lat, lng).then(function (name) {
                         if (silent && userChangedLoc) return;
-                        loc = { name: name, lat: lat, lng: lng };
+                        if (!silent) clearLast();
+                        loc = { name: name, lat: lat, lng: lng, accKm: accKm };
                         fetchAll();
                     });
                 }, function () {
                     if (!silent) {
                         showError(IS_HI ? 'लोकेशन अनुमति अस्वीकार की गई। कृपया ऊपर किसी शहर या गाँव को खोजें।' : 'Location permission denied. Search any city or village above instead.');
                     }
-                }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+                }, { enableHighAccuracy: !silent, timeout: silent ? 10000 : 20000, maximumAge: silent ? 300000 : 0 });
             }
 
             document.getElementById('mwGpsBtn').onclick = function () {
@@ -2589,8 +2620,13 @@
 
             tickClock();
             setInterval(tickClock, 15000);
+            var remembered = loadLast();
+            if (remembered) {
+                loc = remembered;
+                userChangedLoc = true;
+            }
             fetchAll();
-            autoDetectLocation(true);
+            if (!remembered) autoDetectLocation(true);
             saved.forEach(function (s, i) {
                 if (isCoordLabel(s.name)) {
                     reverseGeocodeClient(s.lat, s.lng).then(function (resolved) {
