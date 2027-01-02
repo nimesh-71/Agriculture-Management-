@@ -34,6 +34,9 @@
             --radius-lg: 16px;
             --radius-md: 12px;
             --radius-sm: 8px;
+            /* aliases: these two were used below but never defined */
+            --bg: var(--canvas);
+            --ink-secondary: var(--ink-body);
         }
 
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -1089,6 +1092,55 @@
             .mw-body { padding: 18px 14px; }
             .mw-topbar { padding: 10px 14px; }
         }
+
+        /* ===== INDIA VILLAGE SEARCH (autocomplete dropdown) ===== */
+        .moto-weather-card { overflow: visible; }
+        .mw-topbar { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+        .mw-suggest {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            z-index: 30;
+            width: min(360px, 86vw);
+            max-height: 340px;
+            overflow-y: auto;
+            margin: 0;
+            padding: 6px;
+            list-style: none;
+            background: #1A211E;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 10px;
+            box-shadow: 0 18px 36px -12px rgba(0,0,0,0.6);
+        }
+        .mw-suggest-item {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            gap: 2px 8px;
+            padding: 9px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            color: #FFFFFF;
+            font-size: 13.5px;
+        }
+        .mw-suggest-item:hover,
+        .mw-suggest-item.active { background: rgba(255,255,255,0.14); }
+        .mw-suggest-name { font-weight: 600; }
+        .mw-suggest-sub {
+            flex-basis: 100%;
+            order: 3;
+            font-size: 12px;
+            color: rgba(255,255,255,0.66);
+        }
+        .mw-suggest-kind {
+            margin-left: auto;
+            font-size: 11px;
+            padding: 1px 8px;
+            border-radius: 99px;
+            background: rgba(244,190,74,0.2);
+            color: #F4BE4A;
+        }
+        .mw-suggest-empty { padding: 12px; font-size: 13px; color: rgba(255,255,255,0.75); }
     </style>
 </head>
 <body>
@@ -1274,9 +1326,13 @@
                             </button>
                         </div>
                         <div class="mw-controls">
-                            <form class="mw-search" id="mwSearchForm">
+                            <form class="mw-search" id="mwSearchForm" autocomplete="off" role="search">
                                 <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
-                                <input type="text" id="mwSearchInput" placeholder="{% if lang == 'hi' %}गाँव या शहर खोजें...{% else %}Search city or village...{% endif %}" aria-label="{% if lang == 'hi' %}गाँव या शहर खोजें{% else %}Search city or village{% endif %}">
+                                <input type="text" id="mwSearchInput"
+                                       role="combobox" aria-expanded="false" aria-controls="mwSuggest" aria-autocomplete="list"
+                                       placeholder="{% if lang == 'hi' %}गाँव खोजें (जैसे: रामपुर, जबलपुर){% else %}Search village (e.g. Rampur, Jabalpur){% endif %}"
+                                       aria-label="{% if lang == 'hi' %}गाँव या शहर खोजें{% else %}Search village or city{% endif %}">
+                                <ul class="mw-suggest" id="mwSuggest" role="listbox" hidden></ul>
                             </form>
                             <button type="button" class="mw-btn" id="mwGpsBtn">
                                 <i class="fas fa-location-arrow" aria-hidden="true"></i>
@@ -2102,49 +2158,322 @@
                 });
             }
 
-            document.getElementById('mwSearchForm').onsubmit = function (e) {
-                e.preventDefault();
-                var q = document.getElementById('mwSearchInput').value.trim();
-                if (!q) return;
+            /* ===== India village search (autocomplete) ===== */
+            var mwInput = document.getElementById('mwSearchInput');
+            var mwList = document.getElementById('mwSuggest');
+            var mwItems = [], mwActive = -1, mwTimer = null, mwSeq = 0;
+
+            /* Old / alternate spellings of districts, so "Narsingpur" also matches "Narsimhapur" etc. */
+            var MW_ALIASES = [
+                ['narsinghpur', 'narsingpur', 'narsimhapur', 'narsimpur'], ['hoshangabad', 'narmadapuram'],
+                ['prayagraj', 'allahabad'], ['ayodhya', 'faizabad'], ['ahilyanagar', 'ahmednagar', 'ahmadnagar'],
+                ['chhatrapati sambhajinagar', 'aurangabad'], ['dharashiv', 'osmanabad'], ['gurugram', 'gurgaon'],
+                ['kolkata', 'calcutta'], ['mumbai', 'bombay'], ['bengaluru', 'bangalore'], ['mysuru', 'mysore'],
+                ['varanasi', 'banaras', 'benares'], ['thiruvananthapuram', 'trivandrum'], ['vadodara', 'baroda'],
+                ['kalaburagi', 'gulbarga'], ['belagavi', 'belgaum']
+            ];
+
+            function mwAliases(h) {
+                var out = [h];
+                MW_ALIASES.forEach(function (g) {
+                    if (g.indexOf(h) >= 0) g.forEach(function (a) { if (out.indexOf(a) < 0) out.push(a); });
+                });
+                return out;
+            }
+
+            function mwClose() {
+                mwList.hidden = true;
+                mwInput.setAttribute('aria-expanded', 'false');
+                mwInput.removeAttribute('aria-activedescendant');
+                mwActive = -1;
+            }
+
+            function mwRender(items, message, note) {
+                mwList.textContent = '';
+                if (note) {
+                    var n = el('li', 'mw-suggest-empty', note);
+                    n.setAttribute('role', 'presentation');
+                    mwList.appendChild(n);
+                }
+                if (!items.length) {
+                    var empty = el('li', 'mw-suggest-empty', message || '');
+                    empty.setAttribute('role', 'presentation');
+                    mwList.appendChild(empty);
+                }
+                items.forEach(function (it, i) {
+                    var li = el('li', 'mw-suggest-item');
+                    li.id = 'mwOpt' + i;
+                    li.setAttribute('role', 'option');
+                    li.setAttribute('aria-selected', 'false');
+                    li.appendChild(el('span', 'mw-suggest-name', it.place));
+                    if (it.kind) li.appendChild(el('span', 'mw-suggest-kind', it.kind));
+                    if (it.sub) li.appendChild(el('span', 'mw-suggest-sub', it.sub));
+                    li.onmousedown = function (e) { e.preventDefault(); mwPick(i); };
+                    mwList.appendChild(li);
+                });
+                mwList.hidden = false;
+                mwInput.setAttribute('aria-expanded', 'true');
+            }
+
+            function mwSetActive(i) {
+                var nodes = mwList.querySelectorAll('.mw-suggest-item');
+                if (!nodes.length) return;
+                mwActive = (i + nodes.length) % nodes.length;
+                nodes.forEach(function (n, k) {
+                    n.classList.toggle('active', k === mwActive);
+                    n.setAttribute('aria-selected', k === mwActive ? 'true' : 'false');
+                });
+                mwInput.setAttribute('aria-activedescendant', nodes[mwActive].id);
+                nodes[mwActive].scrollIntoView({ block: 'nearest' });
+            }
+
+            function mwPick(i) {
+                var it = mwItems[i];
+                if (!it) return;
+                mwInput.value = '';
+                mwClose();
                 showError('');
-                function applySearchResult(results) {
-                    var first = results && results[0];
-                    if (!first || !first.location) { showError(IS_HI ? 'कोई मिलता-जुलता स्थान नहीं मिला।' : 'No matching location found.'); return; }
-                    var pa = first.postalAddress || {};
-                    var name = pa.locality ? (pa.administrativeArea ? pa.locality + ', ' + pa.administrativeArea : pa.locality) : (first.formattedAddress || q).split(',').slice(0, 2).join(', ');
-                    loc = { name: name, lat: first.location.latitude, lng: first.location.longitude };
-                    userChangedLoc = true;
-                    document.getElementById('mwSearchInput').value = '';
+                userChangedLoc = true;
+                if (it.pin) {
+                    var pin = { lat: it.lat, lng: it.lng };
+                    loc = { name: pin.lat.toFixed(3) + ', ' + pin.lng.toFixed(3), lat: pin.lat, lng: pin.lng };
                     fetchAll();
-                }
-                function searchOpenMeteo() {
-                    return safeFetchJson('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=1&language=' + encodeURIComponent(LANG) + '&format=json')
-                        .then(function (r) {
-                            if (!r.ok) { showError(IS_HI ? 'अभी वह स्थान खोजा नहीं जा सका।' : 'Unable to search that location right now.'); return; }
-                            var items = (r.j.results || []).map(function (it) {
-                                return {
-                                    location: { latitude: it.latitude, longitude: it.longitude },
-                                    formattedAddress: [it.name, it.admin1, it.country].filter(Boolean).join(', '),
-                                    postalAddress: { locality: it.name, administrativeArea: it.admin1, regionCode: it.country_code }
-                                };
-                            });
-                            applySearchResult(items);
-                        });
-                }
-                if (serverWeatherUnavailable) {
-                    searchOpenMeteo().catch(function () { showError(IS_HI ? 'स्थान खोज से संपर्क नहीं हो सका।' : 'Could not reach location search.'); });
+                    reverseGeocodeClient(pin.lat, pin.lng).then(function (name) {
+                        if (Math.abs(loc.lat - pin.lat) < 0.0001 && Math.abs(loc.lng - pin.lng) < 0.0001) {
+                            loc = { name: name, lat: pin.lat, lng: pin.lng };
+                            document.getElementById('mwLocationName').textContent = displayLocName(name);
+                            updateSaveIcon();
+                            renderSaved();
+                        }
+                    });
                     return;
                 }
-                safeFetchJson('/api/weather/geocode?q=' + encodeURIComponent(q) + '&lang=' + encodeURIComponent(LANG))
-                    .then(function (res) {
-                        if (res.ok && res.j.results) { applySearchResult(res.j.results); return; }
-                        serverWeatherUnavailable = true;
-                        return searchOpenMeteo();
-                    })
-                    .catch(function () {
-                        serverWeatherUnavailable = true;
-                        return searchOpenMeteo().catch(function () { showError(IS_HI ? 'स्थान खोज से संपर्क नहीं हो सका।' : 'Could not reach location search.'); });
+                loc = { name: it.label, lat: it.lat, lng: it.lng };
+                fetchAll();
+            }
+
+            function mwUnique(list) {
+                var seen = {};
+                return list.filter(function (s) {
+                    var k = String(s || '').toLowerCase();
+                    if (!s || seen[k]) return false;
+                    seen[k] = true;
+                    return true;
+                });
+            }
+
+            /* Coordinates or a long Google Maps link -> exact point (India only) */
+            function mwParseCoords(q) {
+                var m = q.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) ||
+                        q.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) ||
+                        q.match(/[?&](?:q|ll|query)=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)/) ||
+                        q.match(/^\s*(-?\d{1,2}\.\d+)\s*[,\s]\s*(-?\d{2,3}\.\d+)\s*$/);
+                if (!m) return null;
+                var lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+                if (lat < 6 || lat > 38 || lng < 68 || lng > 98) return null;
+                return { lat: lat, lng: lng };
+            }
+
+            /* Spelling variants: chirriya -> chiriya, chiria, ... */
+            function mwVariants(name) {
+                var n = name.toLowerCase().replace(/\s+/g, ' ').trim();
+                var single = n.replace(/([a-z])\1+/g, '$1');
+                var set = [n];
+                function add(s) { if (s && set.indexOf(s) < 0) set.push(s); }
+                add(single);
+                [single, n].forEach(function (s) {
+                    add(s.replace(/iya$/, 'ia'));
+                    add(s.replace(/ia$/, 'iya'));
+                    add(s.replace(/ee/g, 'i'));
+                    add(s.replace(/oo/g, 'u'));
+                    add(s.replace(/aa/g, 'a'));
+                    add(s.replace(/v/g, 'w'));
+                    add(s.replace(/w/g, 'v'));
+                    add(s.replace(/([kgdbp])h/g, '$1'));
+                });
+                return set.slice(0, 6);
+            }
+
+            function mwFromOpenMeteo(it) {
+                if (typeof it.latitude !== 'number' || typeof it.longitude !== 'number') return null;
+                var area = mwUnique([it.admin3, it.admin2, it.admin1]);
+                var isTown = /^PPLA/.test(it.feature_code || '');
+                return {
+                    place: it.name,
+                    sub: area.join(', '),
+                    kind: isTown ? (IS_HI ? 'शहर' : 'Town / City') : '',
+                    label: mwUnique([it.name, it.admin2 || it.admin3, it.admin1]).join(', '),
+                    lat: it.latitude,
+                    lng: it.longitude,
+                    hay: (it.name + ' ' + area.join(' ')).toLowerCase()
+                };
+            }
+
+            function mwFromNominatim(r) {
+                var a = r.address || {};
+                var place = a.village || a.hamlet || a.town || a.city || a.suburb || a.locality || r.name;
+                if (!place || !r.lat || !r.lon) return null;
+                var district = a.state_district || a.county || a.district || '';
+                var area = mwUnique([a.county, a.state_district, a.state]);
+                var kinds = {
+                    village: IS_HI ? 'गाँव' : 'Village',
+                    hamlet: IS_HI ? 'बस्ती' : 'Hamlet',
+                    town: IS_HI ? 'कस्बा' : 'Town',
+                    city: IS_HI ? 'शहर' : 'City'
+                };
+                return {
+                    place: place,
+                    sub: area.join(', '),
+                    kind: kinds[r.addresstype] || '',
+                    label: mwUnique([place, district, a.state]).join(', '),
+                    lat: parseFloat(r.lat),
+                    lng: parseFloat(r.lon),
+                    hay: (place + ' ' + area.join(' ')).toLowerCase()
+                };
+            }
+
+            function mwMerge(all, prefixes, hints) {
+                var seen = {}, out = [];
+                all.forEach(function (it) {
+                    if (!it) return;
+                    var key = it.place.toLowerCase() + '|' + it.lat.toFixed(2) + '|' + it.lng.toFixed(2);
+                    if (seen[key]) return;
+                    seen[key] = true;
+                    out.push(it);
+                });
+                if (hints.length) {
+                    var narrowed = out.filter(function (it) {
+                        return hints.every(function (h) {
+                            return mwAliases(h).some(function (a) { return it.hay.indexOf(a) >= 0; });
+                        });
                     });
+                    if (narrowed.length) out = narrowed;
+                }
+                function rank(it) {
+                    var p = it.place.toLowerCase();
+                    for (var i = 0; i < prefixes.length; i++) if (p.indexOf(prefixes[i]) === 0) return i;
+                    return 99;
+                }
+                out.sort(function (a, b) { return rank(a) - rank(b); });
+                return out.slice(0, 15);
+            }
+
+            function mwOpenMeteo(name) {
+                var url = 'https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(name) +
+                    '&count=20&countryCode=IN&format=json&language=' + encodeURIComponent(LANG);
+                return safeFetchJson(url)
+                    .then(function (r) { return r.ok ? (r.j.results || []).map(mwFromOpenMeteo) : []; })
+                    .catch(function () { return []; });
+            }
+
+            /* OpenStreetMap: try the queries one after another (polite to the free service), stop once we have hits */
+            function mwNominatim(queries) {
+                var out = [];
+                return queries.reduce(function (p, qq) {
+                    return p.then(function () {
+                        if (out.filter(Boolean).length >= 3) return;
+                        var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=12&countrycodes=in' +
+                            '&accept-language=' + encodeURIComponent(LANG) + '&q=' + encodeURIComponent(qq);
+                        return safeFetchJson(url)
+                            .then(function (r) { if (r.ok && Array.isArray(r.j)) out = out.concat(r.j.map(mwFromNominatim)); })
+                            .catch(function () {});
+                    });
+                }, Promise.resolve()).then(function () { return out; });
+            }
+
+            function mwSearch(q) {
+                var seq = ++mwSeq;
+
+                var pt = mwParseCoords(q);
+                if (pt) {
+                    mwItems = [{
+                        pin: true,
+                        place: IS_HI ? 'यही सटीक स्थान चुनें' : 'Use this exact point',
+                        sub: pt.lat.toFixed(4) + ', ' + pt.lng.toFixed(4),
+                        kind: IS_HI ? 'पिन' : 'Pin',
+                        lat: pt.lat,
+                        lng: pt.lng
+                    }];
+                    mwRender(mwItems);
+                    mwSetActive(0);
+                    return Promise.resolve();
+                }
+
+                var parts = q.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+                var name = parts[0] || q;
+                var hints = parts.slice(1).map(function (s) { return s.toLowerCase(); });
+                var variants = mwVariants(name);
+                mwItems = [];
+                mwRender([], IS_HI ? 'खोज रहे हैं…' : 'Searching…');
+
+                return Promise.all(variants.map(mwOpenMeteo))
+                    .then(function (lists) {
+                        if (seq !== mwSeq) return null;
+                        var first = [].concat.apply([], lists);
+                        if (first.length >= 6 && !hints.length) return first;
+                        var qs = [q];
+                        if (variants[1]) qs.push([variants[1]].concat(parts.slice(1)).join(', '));
+                        if (variants[1] && parts[1]) qs.push(variants[1] + ', ' + parts[1]);
+                        return mwNominatim(mwUnique(qs)).then(function (more) { return first.concat(more); });
+                    })
+                    .then(function (all) {
+                        if (all === null || seq !== mwSeq) return null;
+                        mwItems = mwMerge(all, variants, hints);
+                        if (mwItems.length) {
+                            mwRender(mwItems);
+                            mwSetActive(0);
+                            return null;
+                        }
+                        if (hints.length) {
+                            /* village not in the map data: offer the tehsil / town / district instead */
+                            var near = parts[1];
+                            return Promise.all([mwOpenMeteo(near), mwNominatim([near])]).then(function (res) {
+                                if (seq !== mwSeq) return null;
+                                var list = mwMerge(res[0].concat(res[1]), [near.toLowerCase()], []);
+                                list.forEach(function (it) { it.kind = IS_HI ? 'नज़दीकी' : 'Nearby'; });
+                                mwItems = list;
+                                if (list.length) {
+                                    mwRender(list, '', IS_HI
+                                        ? '"' + name + '" नक्शे में नहीं मिला। नज़दीकी स्थान चुनें:'
+                                        : '"' + name + '" is not in the map data. Pick a nearby place:');
+                                    mwSetActive(0);
+                                } else {
+                                    mwRender([], mwNotFoundText());
+                                }
+                                return null;
+                            });
+                        }
+                        mwRender([], mwNotFoundText());
+                        return null;
+                    });
+            }
+
+            function mwNotFoundText() {
+                return IS_HI
+                    ? 'गाँव नहीं मिला। "गाँव, तहसील" लिखें (जैसे: चिरिया, गाडरवारा), या नक्शे से निर्देशांक चिपकाएँ, या "मेरी लोकेशन" दबाएँ।'
+                    : 'Village not found. Try "village, tehsil" (e.g. Chiriya, Gadarwara), paste coordinates from a map, or tap My Location.';
+            }
+
+            mwInput.addEventListener('input', function () {
+                clearTimeout(mwTimer);
+                var q = mwInput.value.trim();
+                if (q.length < 2) { mwSeq++; mwClose(); return; }
+                mwTimer = setTimeout(function () { mwSearch(q); }, 400);
+            });
+
+            mwInput.addEventListener('keydown', function (e) {
+                if (e.key === 'ArrowDown') { e.preventDefault(); if (!mwList.hidden) mwSetActive(mwActive + 1); }
+                else if (e.key === 'ArrowUp') { e.preventDefault(); if (!mwList.hidden) mwSetActive(mwActive - 1); }
+                else if (e.key === 'Escape') { mwClose(); }
+            });
+
+            mwInput.addEventListener('blur', function () { setTimeout(mwClose, 150); });
+
+            document.getElementById('mwSearchForm').onsubmit = function (e) {
+                e.preventDefault();
+                if (mwItems.length) { mwPick(mwActive >= 0 ? mwActive : 0); return; }
+                var q = mwInput.value.trim();
+                if (q.length >= 2) { clearTimeout(mwTimer); mwSearch(q); }
             };
 
             function isCoordLabel(name) {
