@@ -136,7 +136,37 @@
             transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
-        .nav-links a:hover::after { transform: scaleX(1); }
+        .nav-links a:hover::after,
+        .nav-links a.active-tab::after { transform: scaleX(1); }
+        .nav-links a.active-tab { color: var(--forest); font-weight: 600; }
+        .mobile-tabs {
+            display: none;
+            align-items: center;
+            gap: 20px;
+            padding: 8px 16px;
+            border-top: 1px solid #E6ECE8;
+            background: var(--bg);
+        }
+        .mobile-tabs a {
+            position: relative;
+            font-size: 13.5px;
+            font-weight: 500;
+            color: var(--ink-secondary);
+            text-decoration: none;
+            padding: 4px 0;
+            white-space: nowrap;
+        }
+        .mobile-tabs a.active-tab { color: var(--forest); font-weight: 600; }
+        .mobile-tabs a.active-tab::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 2px;
+            background: var(--accent);
+        }
+        [hidden] { display: none !important; }
 
         .btn-login-nav {
             display: inline-flex;
@@ -716,8 +746,10 @@
 
         @media (max-width: 680px) {
             .container { padding: 0 16px; }
-            .top-bar { height: 56px; }
+            .top-bar { height: auto; }
+            .top-bar-inner { height: 56px; }
             .nav-links { display: none; }
+            .mobile-tabs { display: flex; }
             .brand-link { font-size: 19px; }
             .top-actions { gap: 10px; }
             .top-lang { gap: 10px; font-size: 12.5px; }
@@ -1065,13 +1097,15 @@
     <!-- TOP BAR (3 Zones: Brand · Nav Links · Login CTA) -->
     <header class="top-bar">
         <div class="container top-bar-inner">
-            <a href="{{ url_for('home') }}" class="brand-link">{{ t('brand_name', 'AgriLedger') }}</a>
+            <a href="#overview" class="brand-link" data-page-tab="overview">{{ t('brand_name', 'AgriLedger') }}</a>
 
             <nav class="nav-links" aria-label="Primary navigation">
-                <a href="#overview">{{ t('overview', 'Overview') }}</a>
-                <a href="#weather">{% if lang == 'hi' %}मौसम{% else %}Weather{% endif %}</a>
-                <a href="#capabilities">{{ t('modules', 'Modules') }}</a>
-                <a href="#workflow">{{ t('mobile_ready', 'Field & Mobile') }}</a>
+                <a href="#overview" class="active-tab" data-page-tab="overview">{{ t('overview', 'Overview') }}</a>
+                <a href="#weather" data-page-tab="weather">{% if lang == 'hi' %}लाइव मौसम{% else %}Live Weather{% endif %}</a>
+                <a href="https://evikas.mpkrishi.mp.gov.in/" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:5px;">
+                    <span>{% if lang == 'hi' %}उर्वरक{% else %}Fertilizer{% endif %}</span>
+                    <i class="fas fa-arrow-up-right-from-square" style="font-size:11px;opacity:0.7;" aria-hidden="true"></i>
+                </a>
             </nav>
 
             <div class="top-actions">
@@ -1086,6 +1120,14 @@
                 </a>
             </div>
         </div>
+        <nav class="mobile-tabs" aria-label="Mobile navigation">
+            <a href="#overview" class="active-tab" data-page-tab="overview">{{ t('overview', 'Overview') }}</a>
+            <a href="#weather" data-page-tab="weather">{% if lang == 'hi' %}लाइव मौसम{% else %}Live Weather{% endif %}</a>
+            <a href="https://evikas.mpkrishi.mp.gov.in/" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:4px;">
+                <span>{% if lang == 'hi' %}उर्वरक{% else %}Fertilizer{% endif %}</span>
+                <i class="fas fa-arrow-up-right-from-square" style="font-size:10px;opacity:0.7;" aria-hidden="true"></i>
+            </a>
+        </nav>
     </header>
 
     <main>
@@ -1102,6 +1144,7 @@
             {% endif %}
         {% endwith %}
 
+        <div id="viewOverview">
         <!-- HERO -->
         <section class="hero" id="overview">
             <div class="container">
@@ -1130,17 +1173,22 @@
                         </p>
 
                         <div class="hero-actions">
-                            <a href="{{ url_for('login') }}" class="btn-primary">
-                                <span>{{ t('sign_in_btn', 'Login to Workspace') }}</span>
-                                <i class="fas fa-arrow-right" aria-hidden="true"></i>
-                            </a>
-                            <a href="#weather" class="text-cta">
+                            <a href="#weather" class="text-cta" data-page-tab="weather">
                                 <i class="fas fa-cloud-sun" aria-hidden="true" style="color:var(--accent);"></i>
                                 <span>{% if lang == 'hi' %}मौसम देखें{% else %}Live weather{% endif %}</span>
                             </a>
                             <a href="#capabilities" class="text-cta">
                                 <span>{% if lang == 'hi' %}मॉड्यूल देखें{% else %}Explore modules{% endif %}</span>
                                 <i class="fas fa-arrow-down" aria-hidden="true"></i>
+                            </a>
+                        </div>
+
+                        <div style="margin-top:16px;">
+                            <a href="https://evikas.mpkrishi.mp.gov.in/" target="_blank" rel="noopener noreferrer"
+                               style="display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border-radius:10px;border:1px solid #B7E0CC;background:#EAF6F0;color:#0B5240;font-size:14px;font-weight:600;text-decoration:none;transition:background 0.16s ease,border-color 0.16s ease;">
+                                <i class="fas fa-seedling" aria-hidden="true"></i>
+                                <span>वितरण एवं कृषि उर्वरक आपूर्ति समाधान</span>
+                                <i class="fas fa-arrow-up-right-from-square" style="font-size:12px;opacity:0.8;" aria-hidden="true"></i>
                             </a>
                         </div>
 
@@ -1197,8 +1245,10 @@
             </div>
         </section>
 
-        <!-- SECTION 01: LIVE FARM WEATHER (MOTO G 5G STYLE) -->
-        <section class="section" id="weather" style="padding-top:16px;">
+        <!-- SECTION 01: LIVE FARM WEATHER (MOTO G 5G STYLE) — SEPARATE TAB -->
+        </div>
+        <div id="viewWeather" hidden>
+        <section class="section" id="weather" style="padding-top:32px;">
             <div class="container">
                 <div class="section-header">
                     <div>
@@ -1324,7 +1374,9 @@
                 </div>
             </div>
         </section>
+        </div>
 
+        <div id="viewOverviewRest">
         <!-- SECTION 02: CORE CAPABILITIES (Asymmetric Bento) -->
         <section class="section" id="capabilities">
             <div class="container">
@@ -1474,6 +1526,7 @@
                 </div>
             </div>
         </section>
+        </div>
     </main>
 
     <!-- QUIET FOOTER -->
@@ -2223,6 +2276,43 @@
                     });
                 }
             });
+        })();
+
+        (function () {
+            var vOverview = document.getElementById('viewOverview');
+            var vOverviewRest = document.getElementById('viewOverviewRest');
+            var vWeather = document.getElementById('viewWeather');
+            var tabLinks = document.querySelectorAll('[data-page-tab]');
+
+            function showPageTab(tab, updateHash) {
+                var isWeather = tab === 'weather';
+                if (vOverview) vOverview.hidden = isWeather;
+                if (vOverviewRest) vOverviewRest.hidden = isWeather;
+                if (vWeather) vWeather.hidden = !isWeather;
+                tabLinks.forEach(function (a) {
+                    var target = a.getAttribute('data-page-tab');
+                    if (a.closest('.nav-links') || a.closest('.mobile-tabs')) {
+                        a.classList.toggle('active-tab', target === (isWeather ? 'weather' : 'overview'));
+                    }
+                });
+                if (updateHash) {
+                    try { history.replaceState(null, '', isWeather ? '#weather' : '#overview'); } catch (e) {}
+                }
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+
+            tabLinks.forEach(function (a) {
+                a.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    showPageTab(a.getAttribute('data-page-tab'), true);
+                });
+            });
+
+            if (window.location.hash === '#weather') {
+                showPageTab('weather', false);
+            } else {
+                showPageTab('overview', false);
+            }
         })();
 
         if ('serviceWorker' in navigator) {
