@@ -1440,10 +1440,9 @@
                 white-space: nowrap;
             }
 
-            /* Hide desktop-only hero copy, photo, 5-cell ribbon & duplicate filter bar */
+            /* Hide desktop-only hero section on mobile (no empty gap above KPI cards) */
             .split-hero {
-                display: block;
-                margin-bottom: 10px;
+                display: none;
             }
             .hero-left {
                 padding: 0;
@@ -2405,44 +2404,6 @@
                 </div>
                 <h1 class="hero-title">{{ t('hero_title', 'Farm Operations & Financial Ledger') }}</h1>
                 <p class="hero-sub">{{ t('hero_sub', 'Every harvest, purchase, tractor log, and settlement organized in one workspace.') }}</p>
-
-                <div class="hero-search">
-                    <i class="fas fa-magnifying-glass"></i>
-                    <input type="search" id="moduleSearchInput" placeholder="{{ t('search_modules_ph', 'Find report, entry form, or register...') }}" aria-label="{{ t('search_modules_ph', 'Search modules') }}">
-                    <span class="search-kbd" aria-hidden="true">/</span>
-                </div>
-
-                <div class="quick-launch-row">
-                    {% if can_access('daily_tractor') %}
-                    <a href="{{ url_for('tractor_daily_form') }}" class="launch-btn solid">
-                        <i class="fas fa-tractor"></i>
-                        <span>{{ t('mod_daily_tractor_t', 'Daily Tractor') }}</span>
-                    </a>
-                    {% elif can_access('profit_loss') %}
-                    <a href="{{ url_for('profit_loss') }}" class="launch-btn solid">
-                        <i class="fas fa-scale-balanced"></i>
-                        <span>{{ t('mod_profit_loss_t', 'Profit & Loss') }}</span>
-                    </a>
-                    {% endif %}
-                    {% if can_access('sugarcane_transport') %}
-                    <a href="{{ url_for('sugarcane_transport_form') }}" class="launch-btn soft">
-                        <i class="fas fa-truck"></i>
-                        <span>{{ t('mod_sugarcane_transport_t', 'Sugarcane Transport') }}</span>
-                    </a>
-                    {% endif %}
-                    {% if can_access('profit_loss') and can_access('daily_tractor') %}
-                    <a href="{{ url_for('profit_loss') }}" class="launch-btn soft">
-                        <i class="fas fa-scale-balanced"></i>
-                        <span>{{ t('mod_profit_loss_t', 'Profit & Loss') }}</span>
-                    </a>
-                    {% endif %}
-                    {% if can_access('farmer_dues') %}
-                    <a href="{{ url_for('farmer_dues') }}" class="launch-btn soft">
-                        <i class="fas fa-hand-holding-dollar"></i>
-                        <span>{{ t('mod_farmer_dues_t', 'Farmer Dues') }}</span>
-                    </a>
-                    {% endif %}
-                </div>
             </div>
 
             <div class="hero-photo-card">

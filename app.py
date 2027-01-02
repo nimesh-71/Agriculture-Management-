@@ -2274,7 +2274,7 @@ def _user_has_permission(required_perm):
         return any(str(p).lower() in expanded for p in required_perm)
     return str(required_perm).lower() in expanded
 
-PUBLIC_ENDPOINTS = {'login', 'signup', 'forgot_password', 'reset_password', 'set_language', 'health_check', 'pwa_manifest', 'pwa_sw', 'pwa_icon'}
+PUBLIC_ENDPOINTS = {'landing', 'api_weather', 'api_weather_geocode', 'api_weather_reverse', 'login', 'signup', 'forgot_password', 'reset_password', 'set_language', 'health_check', 'pwa_manifest', 'pwa_sw', 'pwa_icon'}
 ADMIN_ENDPOINTS = {'admin_create_user', 'admin_update_user', 'admin_reset_user_password', 'admin_delete_user', 'admin_fy_settings'}
 DEMO_ALLOWED_POST_ENDPOINTS = {'logout', 'sugarcane_report', 'crop_report', 'tractor_entries_pdf'}
 
@@ -2400,11 +2400,13 @@ def _sync_session_permissions():
 
 @app.before_request
 def require_authentication():
-    if request.endpoint in PUBLIC_ENDPOINTS:
+    if request.endpoint in PUBLIC_ENDPOINTS or request.path.startswith('/api/weather'):
         return None
     if request.endpoint == 'static' and not request.path.startswith('/static/uploads/'):
         return None
     if not session.get('user_id'):
+        if request.endpoint == 'home' and request.method == 'GET':
+            return None
         if request.path.startswith('/get_') or request.accept_mimetypes.best == 'application/json':
             return jsonify({'error': 'Authentication required'}), 401
         next_target = request.full_path.rstrip('?') if request.query_string else request.path
@@ -3880,7 +3882,427 @@ def logout():
         return redirect(url_for('home'))
     session.clear()
     flash("You have been signed out.", "success")
-    return redirect(url_for('login'))
+    return redirect("/")
+
+# ================================================
+# PUBLIC WEATHER PROXY (Google Maps Platform)
+# ================================================
+_GMP_SOLUTION_ID = "gmp_mcp_codeassist_v1_aistudio"
+
+
+def _get_gmp_api_key():
+    return (os.getenv("VITE_GOOGLE_MAPS_API_KEY") or os.getenv("GOOGLE_MAPS_API_KEY") or "").strip()
+
+
+def _gmp_fetch_json(url, method="GET", payload=None, extra_headers=None, timeout=10):
+    headers = {"X-Goog-Maps-Solution-ID": _GMP_SOLUTION_ID}
+    if extra_headers:
+        headers.update(extra_headers)
+    data = None
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8", errors="ignore")
+        try:
+            body = json.loads(raw) if raw else {}
+        except Exception:
+            body = {"error": {"message": f"HTTP {e.code}"}}
+        return e.code, body
+    except Exception:
+        return 502, {"error": {"message": "Unable to reach weather service."}}
+
+
+def _parse_lat_lng(args):
+    try:
+        lat = float(args.get("lat", ""))
+        lng = float(args.get("lng", ""))
+    except (TypeError, ValueError):
+        return None, None
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0):
+        return None, None
+    return lat, lng
+
+
+_WMO_MAP = {
+    0: ("CLEAR", "Clear sky", "साफ़ आसमान"),
+    1: ("MOSTLY_CLEAR", "Mainly clear", "मुख्यतः साफ़"),
+    2: ("PARTLY_CLOUDY", "Partly cloudy", "आंशिक बादल"),
+    3: ("CLOUDY", "Overcast", "घने बादल"),
+    45: ("FOG", "Fog", "कोहरा"),
+    48: ("FOG", "Rime fog", "घना कोहरा"),
+    51: ("LIGHT_RAIN", "Light drizzle", "हल्की बूंदाबांदी"),
+    53: ("DRIZZLE", "Moderate drizzle", "मध्यम बूंदाबांदी"),
+    55: ("DRIZZLE", "Dense drizzle", "तेज़ बूंदाबांदी"),
+    61: ("LIGHT_RAIN", "Light rain", "हल्की बारिश"),
+    63: ("RAIN", "Moderate rain", "मध्यम बारिश"),
+    65: ("HEAVY_RAIN", "Heavy rain", "भारी बारिश"),
+    71: ("SNOW", "Light snow", "हल्की बर्फ़बारी"),
+    73: ("SNOW", "Moderate snow", "मध्यम बर्फ़बारी"),
+    75: ("SNOW", "Heavy snow", "भारी बर्फ़बारी"),
+    80: ("RAIN_SHOWERS", "Light showers", "हल्की बौछारें"),
+    81: ("RAIN_SHOWERS", "Rain showers", "बारिश की बौछारें"),
+    82: ("HEAVY_RAIN", "Heavy showers", "तेज़ बौछारें"),
+    95: ("THUNDERSTORM", "Thunderstorm", "गरज के साथ आंधी"),
+    96: ("THUNDERSTORM", "Thunderstorm with hail", "ओलावृष्टि के साथ आंधी"),
+    99: ("THUNDERSTORM", "Severe thunderstorm", "भीषण आंधी-तूफ़ान"),
+}
+
+
+def _deg_to_cardinal(deg):
+    if deg is None:
+        return ""
+    dirs = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
+    return dirs[int((float(deg) + 11.25) / 22.5) % 16]
+
+
+def _wmo_condition(code, lang="en"):
+    ctype, desc_en, desc_hi = _WMO_MAP.get(int(code or 0), ("PARTLY_CLOUDY", "Partly cloudy", "आंशिक बादल"))
+    return {"type": ctype, "description": {"text": desc_hi if lang == "hi" else desc_en}}
+
+
+def _fetch_open_meteo_payload(lat, lng, units, lang="en"):
+    is_imp = (units == "IMPERIAL")
+    is_hi = (lang == "hi")
+    temp_unit = "fahrenheit" if is_imp else "celsius"
+    wind_unit = "mph" if is_imp else "kmh"
+    precip_unit = "inch" if is_imp else "mm"
+
+    qs = urllib.parse.urlencode({
+        "latitude": lat,
+        "longitude": lng,
+        "current": "temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m",
+        "hourly": "temperature_2m,precipitation_probability,weather_code,is_day,visibility",
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,relative_humidity_2m_mean,wind_speed_10m_max",
+        "forecast_days": 7,
+        "timezone": "auto",
+        "temperature_unit": temp_unit,
+        "wind_speed_unit": wind_unit,
+        "precipitation_unit": precip_unit,
+    })
+    st, d = _gmp_fetch_json(f"https://api.open-meteo.com/v1/forecast?{qs}", timeout=10)
+    if st != 200 or not d.get("current"):
+        return st, {"error": "लाइव मौसम डेटा लोड नहीं हो सका।" if is_hi else "Unable to load live weather data."}
+
+    cur = d["current"]
+    h_raw = d.get("hourly") or {}
+    h_times = h_raw.get("time") or []
+    cur_hour_prefix = str(cur.get("time") or "")[:13]
+    start_idx = 0
+    for i, t in enumerate(h_times):
+        if str(t)[:13] >= cur_hour_prefix:
+            start_idx = i
+            break
+
+    hourly = []
+    for i in range(start_idx, min(len(h_times), start_idx + 24)):
+        t_str = str(h_times[i])
+        try:
+            hr = int(t_str[11:13])
+        except Exception:
+            hr = 0
+        hourly.append({
+            "interval": {"startTime": t_str},
+            "displayDateTime": {"hours": hr},
+            "isDaytime": bool((h_raw.get("is_day") or [1])[i] if i < len(h_raw.get("is_day") or []) else 1),
+            "weatherCondition": _wmo_condition((h_raw.get("weather_code") or [0])[i] if i < len(h_raw.get("weather_code") or []) else 0, lang),
+            "temperature": {"degrees": (h_raw.get("temperature_2m") or [None])[i] if i < len(h_raw.get("temperature_2m") or []) else None},
+            "precipitation": {"probability": {"percent": (h_raw.get("precipitation_probability") or [0])[i] if i < len(h_raw.get("precipitation_probability") or []) else 0}},
+        })
+
+    vis_m = None
+    h_vis = h_raw.get("visibility") or []
+    if start_idx < len(h_vis) and h_vis[start_idx] is not None:
+        vis_m = float(h_vis[start_idx])
+    vis_dist = round((vis_m / 1609.34) if is_imp else (vis_m / 1000.0), 1) if vis_m is not None else None
+
+    d_raw = d.get("daily") or {}
+    d_times = d_raw.get("time") or []
+    daily = []
+    for i, t_str in enumerate(d_times[:7]):
+        parts = str(t_str).split("-")
+        disp = {"year": int(parts[0]), "month": int(parts[1]), "day": int(parts[2])} if len(parts) == 3 else {}
+        d_cond = _wmo_condition((d_raw.get("weather_code") or [0])[i] if i < len(d_raw.get("weather_code") or []) else 0, lang)
+        d_rain = (d_raw.get("precipitation_probability_max") or [0])[i] if i < len(d_raw.get("precipitation_probability_max") or []) else 0
+        d_hum = (d_raw.get("relative_humidity_2m_mean") or [None])[i] if i < len(d_raw.get("relative_humidity_2m_mean") or []) else None
+        d_uv = (d_raw.get("uv_index_max") or [None])[i] if i < len(d_raw.get("uv_index_max") or []) else None
+        d_wind = (d_raw.get("wind_speed_10m_max") or [0])[i] if i < len(d_raw.get("wind_speed_10m_max") or []) else 0
+        daily.append({
+            "displayDate": disp,
+            "maxTemperature": {"degrees": (d_raw.get("temperature_2m_max") or [None])[i] if i < len(d_raw.get("temperature_2m_max") or []) else None},
+            "minTemperature": {"degrees": (d_raw.get("temperature_2m_min") or [None])[i] if i < len(d_raw.get("temperature_2m_min") or []) else None},
+            "daytimeForecast": {
+                "weatherCondition": d_cond,
+                "relativeHumidity": d_hum,
+                "uvIndex": round(d_uv) if isinstance(d_uv, (int, float)) else None,
+                "precipitation": {"probability": {"percent": d_rain or 0}},
+            },
+            "nighttimeForecast": {
+                "weatherCondition": d_cond,
+                "precipitation": {"probability": {"percent": d_rain or 0}},
+                "wind": {"speed": {"value": d_wind or 0}},
+            },
+            "sunEvents": {
+                "sunriseTime": (d_raw.get("sunrise") or [None])[i] if i < len(d_raw.get("sunrise") or []) else None,
+                "sunsetTime": (d_raw.get("sunset") or [None])[i] if i < len(d_raw.get("sunset") or []) else None,
+            },
+        })
+
+    aq_qs = urllib.parse.urlencode({"latitude": lat, "longitude": lng, "current": "us_aqi,pm2_5"})
+    aq_st, aq_raw = _gmp_fetch_json(f"https://air-quality-api.open-meteo.com/v1/air-quality?{aq_qs}", timeout=8)
+    air_quality = None
+    if aq_st == 200 and aq_raw.get("current"):
+        aq_c = aq_raw["current"]
+        aqi_val = aq_c.get("us_aqi")
+        pm25_val = aq_c.get("pm_2_5")
+        if aqi_val is not None:
+            if is_hi:
+                cat = "अच्छा" if aqi_val <= 50 else ("मध्यम" if aqi_val <= 100 else ("संवेदनशील" if aqi_val <= 150 else ("अस्वस्थ" if aqi_val <= 200 else "बहुत अस्वस्थ")))
+                advice = "हवा की गुणवत्ता सामान्य खेती के काम के लिए बिल्कुल उपयुक्त है।" if aqi_val <= 50 else ("हवा की गुणवत्ता ठीक है; संवेदनशील लोग लंबे समय तक भारी श्रम कम करें।" if aqi_val <= 100 else "धूल या धुएं का स्तर बढ़ा हुआ है; लंबे समय तक खेत में काम करते समय मास्क का उपयोग करें।")
+            else:
+                cat = "Good" if aqi_val <= 50 else ("Moderate" if aqi_val <= 100 else ("Sensitive" if aqi_val <= 150 else ("Unhealthy" if aqi_val <= 200 else "Very Unhealthy")))
+                advice = "Air quality is satisfactory for normal outdoor farm work." if aqi_val <= 50 else ("Air quality is acceptable; sensitive individuals should limit prolonged heavy exertion." if aqi_val <= 100 else "Elevated dust or smoke levels; consider wearing a mask during long outdoor fieldwork.")
+            air_quality = {
+                "indexes": [{"displayName": "US AQI", "aqi": aqi_val, "aqiDisplay": str(aqi_val), "category": cat}],
+                "healthRecommendations": {"generalPopulation": advice},
+                "pollutants": ([{"code": "pm25", "concentration": {"value": float(pm25_val), "units": "µg/m³"}}] if pm25_val is not None else []),
+            }
+
+    cur_uv = (d_raw.get("uv_index_max") or [None])[0] if d_raw.get("uv_index_max") else None
+    rain_prob = (d_raw.get("precipitation_probability_max") or [0])[0] if d_raw.get("precipitation_probability_max") else 0
+    return 200, {
+        "provider": "open-meteo",
+        "current": {
+            "timeZone": {"id": d.get("timezone") or "UTC"},
+            "isDaytime": bool(cur.get("is_day", 1)),
+            "weatherCondition": _wmo_condition(cur.get("weather_code"), lang),
+            "temperature": {"degrees": cur.get("temperature_2m")},
+            "feelsLikeTemperature": {"degrees": cur.get("apparent_temperature")},
+            "dewPoint": {"degrees": cur.get("dew_point_2m")},
+            "relativeHumidity": cur.get("relative_humidity_2m"),
+            "uvIndex": round(cur_uv) if isinstance(cur_uv, (int, float)) else None,
+            "cloudCover": cur.get("cloud_cover"),
+            "airPressure": {"meanSeaLevelMillibars": cur.get("pressure_msl")},
+            "visibility": {"distance": vis_dist},
+            "wind": {
+                "speed": {"value": cur.get("wind_speed_10m")},
+                "direction": {"cardinal": _deg_to_cardinal(cur.get("wind_direction_10m"))},
+            },
+            "precipitation": {
+                "probability": {"percent": rain_prob or 0},
+                "qpf": {"quantity": cur.get("precipitation") or 0},
+            },
+        },
+        "hourly": hourly,
+        "daily": daily,
+        "airQuality": air_quality,
+        "quota_exceeded": False,
+    }
+
+
+@app.route("/api/weather")
+def api_weather():
+    lat, lng = _parse_lat_lng(request.args)
+    if lat is None or lng is None:
+        return jsonify({"error": "Valid lat and lng query parameters are required."}), 400
+
+    units = (request.args.get("units") or "METRIC").strip().upper()
+    if units not in ("METRIC", "IMPERIAL"):
+        units = "METRIC"
+    lang = "hi" if (request.args.get("lang") or "").strip().lower() == "hi" else "en"
+
+    api_key = _get_gmp_api_key()
+    if api_key:
+        base_q = urllib.parse.urlencode({
+            "key": api_key,
+            "location.latitude": lat,
+            "location.longitude": lng,
+            "unitsSystem": units,
+            "languageCode": lang,
+        })
+        cur_status, cur_json = _gmp_fetch_json(f"https://weather.googleapis.com/v1/currentConditions:lookup?{base_q}")
+        if cur_status == 429 or (cur_json.get("error") or {}).get("status") == "RESOURCE_EXHAUSTED":
+            return jsonify({"error": "Daily weather quota reached. Please try again later.", "quota_exceeded": True}), 429
+        if cur_status == 200:
+            hour_q = urllib.parse.urlencode({
+                "key": api_key,
+                "location.latitude": lat,
+                "location.longitude": lng,
+                "hours": 24,
+                "pageSize": 24,
+                "unitsSystem": units,
+                "languageCode": lang,
+            })
+            day_q = urllib.parse.urlencode({
+                "key": api_key,
+                "location.latitude": lat,
+                "location.longitude": lng,
+                "days": 7,
+                "pageSize": 7,
+                "unitsSystem": units,
+                "languageCode": lang,
+            })
+            hour_status, hour_json = _gmp_fetch_json(f"https://weather.googleapis.com/v1/forecast/hours:lookup?{hour_q}")
+            day_status, day_json = _gmp_fetch_json(f"https://weather.googleapis.com/v1/forecast/days:lookup?{day_q}")
+            aq_url = f"https://airquality.googleapis.com/v1/currentConditions:lookup?{urllib.parse.urlencode({'key': api_key})}"
+            aq_status, aq_json = _gmp_fetch_json(
+                aq_url,
+                method="POST",
+                payload={
+                    "universalAqi": True,
+                    "location": {"latitude": lat, "longitude": lng},
+                    "extraComputations": ["HEALTH_RECOMMENDATIONS", "POLLUTANT_CONCENTRATION"],
+                    "languageCode": lang,
+                },
+            )
+            return jsonify({
+                "provider": "google",
+                "current": cur_json,
+                "hourly": hour_json.get("forecastHours", []) if hour_status == 200 else [],
+                "daily": (day_json.get("forecastDays", [])[:7]) if day_status == 200 else [],
+                "airQuality": aq_json if aq_status == 200 else None,
+                "quota_exceeded": (hour_status == 429 or day_status == 429 or aq_status == 429),
+            })
+
+    st, payload = _fetch_open_meteo_payload(lat, lng, units, lang)
+    return jsonify(payload), st
+
+
+@app.route("/api/weather/geocode")
+def api_weather_geocode():
+    q = (request.args.get("q") or "").strip()
+    if not q or len(q) > 120:
+        return jsonify({"error": "Please enter a valid city or village name."}), 400
+    lang = "hi" if (request.args.get("lang") or "").strip().lower() == "hi" else "en"
+
+    api_key = _get_gmp_api_key()
+    if api_key:
+        encoded = urllib.parse.quote(q, safe="")
+        url = f"https://geocode.googleapis.com/v4/geocode/address/{encoded}?languageCode={lang}"
+        status, body = _gmp_fetch_json(
+            url,
+            extra_headers={
+                "X-Goog-Api-Key": api_key,
+                "X-Goog-FieldMask": "results.location,results.formattedAddress,results.postalAddress",
+            },
+        )
+        if status == 429 or (body.get("error") or {}).get("status") == "RESOURCE_EXHAUSTED":
+            return jsonify({"error": "Location search quota reached.", "quota_exceeded": True}), 429
+        if status == 200:
+            return jsonify(body)
+
+    qs = urllib.parse.urlencode({"name": q, "count": 1, "language": lang, "format": "json"})
+    st, om = _gmp_fetch_json(f"https://geocoding-api.open-meteo.com/v1/search?{qs}", timeout=8)
+    if st != 200:
+        return jsonify({"error": "Unable to search that location."}), st
+    items = om.get("results") or []
+    mapped = []
+    for it in items:
+        mapped.append({
+            "location": {"latitude": it.get("latitude"), "longitude": it.get("longitude")},
+            "formattedAddress": ", ".join([p for p in [it.get("name"), it.get("admin1"), it.get("country")] if p]),
+            "postalAddress": {"locality": it.get("name"), "administrativeArea": it.get("admin1"), "regionCode": it.get("country_code")},
+        })
+    return jsonify({"results": mapped})
+
+
+@app.route("/api/weather/reverse")
+def api_weather_reverse():
+    lat, lng = _parse_lat_lng(request.args)
+    if lat is None or lng is None:
+        return jsonify({"error": "Valid lat and lng query parameters are required."}), 400
+    lang = "hi" if (request.args.get("lang") or "").strip().lower() == "hi" else "en"
+
+    api_key = _get_gmp_api_key()
+    if api_key:
+        qs = urllib.parse.urlencode({
+            "location.latitude": lat,
+            "location.longitude": lng,
+            "languageCode": lang,
+        })
+        url = f"https://geocode.googleapis.com/v4/geocode/location?{qs}"
+        status, body = _gmp_fetch_json(
+            url,
+            extra_headers={
+                "X-Goog-Api-Key": api_key,
+                "X-Goog-FieldMask": "results.formattedAddress,results.addressComponents",
+            },
+        )
+        if status == 429 or (body.get("error") or {}).get("status") == "RESOURCE_EXHAUSTED":
+            return jsonify({"error": "Location lookup quota reached.", "quota_exceeded": True}), 429
+        if status == 200 and body.get("results"):
+            return jsonify(body)
+
+    # Fallback 1: OpenStreetMap Nominatim (supports Hindi & English village/city names)
+    nom_qs = urllib.parse.urlencode({
+        "format": "jsonv2",
+        "lat": lat,
+        "lon": lng,
+        "zoom": 14,
+        "accept-language": lang,
+    })
+    nom_st, nom = _gmp_fetch_json(
+        f"https://nominatim.openstreetmap.org/reverse?{nom_qs}",
+        extra_headers={"User-Agent": "AgriLedgerWeather/1.0"},
+        timeout=8,
+    )
+    if nom_st == 200 and isinstance(nom, dict) and (nom.get("address") or nom.get("display_name")):
+        addr = nom.get("address") or {}
+        place = (
+            addr.get("village")
+            or addr.get("town")
+            or addr.get("city")
+            or addr.get("municipality")
+            or addr.get("suburb")
+            or addr.get("hamlet")
+            or addr.get("county")
+            or addr.get("state_district")
+            or ""
+        )
+        state = addr.get("state") or ""
+        comps = []
+        if place:
+            comps.append({"longText": place, "types": ["locality"]})
+        if state:
+            comps.append({"longText": state, "types": ["administrative_area_level_1"]})
+        formatted = ", ".join([p for p in [place, state] if p]) or nom.get("display_name") or ""
+        if formatted:
+            return jsonify({
+                "provider": "nominatim",
+                "results": [{"formattedAddress": formatted, "addressComponents": comps}],
+            })
+
+    # Fallback 2: Photon reverse geocoding
+    ph_qs = urllib.parse.urlencode({"lat": lat, "lon": lng, "lang": "en"})
+    ph_st, ph = _gmp_fetch_json(f"https://photon.komoot.io/reverse?{ph_qs}", timeout=8)
+    if ph_st == 200 and isinstance(ph, dict) and ph.get("features"):
+        props = (ph["features"][0] or {}).get("properties") or {}
+        place = props.get("city") or props.get("town") or props.get("village") or props.get("district") or props.get("county") or props.get("name") or ""
+        state = props.get("state") or ""
+        comps = []
+        if place:
+            comps.append({"longText": place, "types": ["locality"]})
+        if state:
+            comps.append({"longText": state, "types": ["administrative_area_level_1"]})
+        formatted = ", ".join([p for p in [place, state] if p])
+        if formatted:
+            return jsonify({
+                "provider": "photon",
+                "results": [{"formattedAddress": formatted, "addressComponents": comps}],
+            })
+
+    return jsonify({"results": []})
+
+
+@app.route("/landing")
+def landing():
+    if session.get('user_id'):
+        return redirect(url_for('home'))
+    return render_template("landing.html")
 
 # ================================================
 # HOME + STOCK
@@ -3888,6 +4310,8 @@ def logout():
 @app.route("/")
 @app.route("/index")
 def home():
+    if not session.get('user_id'):
+        return render_template("landing.html")
     farmers = get_farmers_from_database()
     stock = get_fertilizer_stock()
     users_list = []

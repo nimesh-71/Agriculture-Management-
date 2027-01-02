@@ -1,0 +1,2235 @@
+<!DOCTYPE html>
+<html lang="{{ lang|default('en') }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0E241C">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="AgriLedger">
+    <meta name="description" content="{{ t('hero_sub', 'Every harvest, purchase, tractor log, and settlement organized in one workspace.') }}">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/pwa-icon/180.png">
+    <link rel="icon" type="image/png" href="/pwa-icon/192.png">
+    <title>{{ t('brand_name', 'AgriLedger') }} &mdash; {{ t('agri_mgmt', 'Agriculture Management') }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --canvas: #F7F9F8;
+            --surface: #FFFFFF;
+            --surface-soft: #EFF4F1;
+            --forest: #0E241C;
+            --forest-mid: #153429;
+            --ink: #12201C;
+            --ink-body: #465750;
+            --ink-muted: #667871;
+            --border: #DCE4DF;
+            --accent: #0F6A52;
+            --accent-hover: #0B5240;
+            --gold: #D99B26;
+            --max-w: 1200px;
+            --radius-lg: 16px;
+            --radius-md: 12px;
+            --radius-sm: 8px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html {
+            scroll-behavior: smooth;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            html { scroll-behavior: auto; }
+            *, *::before, *::after {
+                animation-duration: 0.001ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.001ms !important;
+            }
+        }
+
+        body {
+            font-family: 'DM Sans', 'Noto Sans Devanagari', sans-serif;
+            background: var(--canvas);
+            color: var(--ink);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        .container {
+            width: 100%;
+            max-width: var(--max-w);
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        .tabular {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* ===== TOP BAR (Strict 3-Zone Contract) ===== */
+        .top-bar {
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            height: 64px;
+            background: rgba(247, 249, 248, 0.92);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .top-bar-inner {
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 32px;
+        }
+
+        .brand-link {
+            font-family: 'Fraunces', 'Noto Sans Devanagari', serif;
+            font-size: 21px;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            color: var(--forest);
+            text-decoration: none;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 28px;
+        }
+
+        .nav-links a {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--ink-body);
+            text-decoration: none;
+            white-space: nowrap;
+            flex-shrink: 0;
+            position: relative;
+            padding: 4px 0;
+            transition: color 0.16s ease;
+        }
+
+        .nav-links a:hover { color: var(--forest); }
+
+        .nav-links a::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 1.5px;
+            background: var(--accent);
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .nav-links a:hover::after { transform: scaleX(1); }
+
+        .btn-login-nav {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            height: 40px;
+            padding: 0 20px;
+            border-radius: var(--radius-sm);
+            background: var(--accent);
+            color: #FFFFFF;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+            white-space: nowrap;
+            flex-shrink: 0;
+            transition: background 0.16s ease, transform 0.16s ease;
+        }
+
+        .btn-login-nav:hover {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+
+        .top-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 18px;
+            flex-shrink: 0;
+        }
+
+        .top-lang {
+            display: inline-flex;
+            align-items: center;
+            gap: 14px;
+            font-size: 13.5px;
+            color: var(--ink-muted);
+        }
+
+        .top-lang a {
+            color: var(--ink-secondary);
+            text-decoration: none;
+            white-space: nowrap;
+            padding: 4px 0;
+            transition: color 0.16s ease;
+        }
+
+        .top-lang a:hover {
+            color: var(--accent);
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        .top-lang a.active-lang {
+            color: var(--forest);
+            font-weight: 700;
+        }
+
+        .btn-login-nav:focus-visible,
+        .btn-primary:focus-visible,
+        .text-cta:focus-visible,
+        .nav-links a:focus-visible,
+        .top-lang a:focus-visible,
+        .brand-link:focus-visible,
+        .footer-links a:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 3px;
+        }
+
+        /* ===== HERO ===== */
+        .hero {
+            padding: 56px 0 40px;
+        }
+
+        .hero-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+            gap: 48px;
+            align-items: stretch;
+        }
+
+        .hero-content {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 12px 0;
+        }
+
+        .hero-kicker {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--ink-muted);
+            margin-bottom: 16px;
+        }
+
+        .hero-kicker .sep {
+            margin: 0 8px;
+            color: #AEBCB5;
+        }
+
+        .hero-title {
+            font-family: 'Fraunces', 'Noto Sans Devanagari', serif;
+            font-size: clamp(2.25rem, 4.1vw, 3.65rem);
+            font-weight: 600;
+            line-height: 1.08;
+            letter-spacing: -0.025em;
+            color: var(--forest);
+            text-wrap: balance;
+            max-width: 15ch;
+            margin-bottom: 20px;
+        }
+
+        .hero-sub {
+            font-size: 16.5px;
+            line-height: 1.65;
+            color: var(--ink-body);
+            max-width: 48ch;
+            margin-bottom: 30px;
+        }
+
+        .hero-actions {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .btn-primary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            height: 48px;
+            padding: 0 28px;
+            border-radius: var(--radius-sm);
+            background: var(--accent);
+            color: #FFFFFF;
+            font-size: 15px;
+            font-weight: 600;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: background 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        .btn-primary:hover {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 12px 24px -10px rgba(15, 106, 82, 0.45);
+        }
+
+        .text-cta {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            height: 48px;
+            padding: 0 4px;
+            color: var(--forest);
+            font-size: 14.5px;
+            font-weight: 600;
+            text-decoration: none;
+            white-space: nowrap;
+            border-bottom: 1.5px solid var(--border);
+            transition: border-color 0.16s ease, color 0.16s ease;
+        }
+
+        .text-cta:hover {
+            color: var(--accent);
+            border-color: var(--accent);
+        }
+
+        .hero-meta-line {
+            margin-top: 32px;
+            padding-top: 18px;
+            border-top: 1px solid var(--border);
+            font-size: 13px;
+            color: var(--ink-muted);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .hero-meta-line .sep { color: #B4C2BC; }
+
+        .hero-media {
+            position: relative;
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            min-height: 420px;
+            background: linear-gradient(145deg, #163C2E 0%, #0E241C 100%);
+            border: 1px solid var(--border);
+        }
+
+        .hero-media img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .hero-media-scrim {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to top, rgba(10, 26, 20, 0.78) 0%, rgba(10, 26, 20, 0.2) 45%, transparent 72%);
+            pointer-events: none;
+        }
+
+        .hero-media-caption {
+            position: absolute;
+            left: 24px;
+            right: 24px;
+            bottom: 22px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 16px;
+            color: #FFFFFF;
+        }
+
+        .cap-label {
+            font-size: 12px;
+            color: rgba(235, 244, 240, 0.85);
+            margin-bottom: 3px;
+        }
+
+        .cap-value {
+            font-family: 'Fraunces', serif;
+            font-size: 22px;
+            font-weight: 600;
+            line-height: 1.15;
+            letter-spacing: -0.01em;
+        }
+
+        .cap-right {
+            text-align: right;
+            font-size: 12.5px;
+            color: rgba(235, 244, 240, 0.9);
+            white-space: nowrap;
+        }
+
+        /* ===== 4-COLUMN SUMMARY STRIP ===== */
+        .summary-strip {
+            padding: 16px 0 64px;
+        }
+
+        .strip-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+        }
+
+        .strip-cell {
+            padding: 22px 24px;
+            border-right: 1px solid var(--border);
+        }
+
+        .strip-cell:last-child { border-right: none; }
+
+        .strip-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--forest);
+            line-height: 1.1;
+            margin-bottom: 4px;
+        }
+
+        .strip-lbl {
+            font-size: 13.5px;
+            color: var(--ink-muted);
+        }
+
+        /* ===== SECTIONS ===== */
+        .section {
+            padding: 56px 0;
+        }
+
+        .section-header {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 24px;
+            margin-bottom: 28px;
+            padding-bottom: 18px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .section-kicker {
+            font-size: 12.5px;
+            font-weight: 500;
+            color: var(--accent);
+            margin-bottom: 6px;
+        }
+
+        .section-title {
+            font-family: 'Fraunces', 'Noto Sans Devanagari', serif;
+            font-size: clamp(1.65rem, 2.7vw, 2.25rem);
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            color: var(--forest);
+            line-height: 1.18;
+            text-wrap: balance;
+        }
+
+        .section-desc {
+            font-size: 14.5px;
+            color: var(--ink-body);
+            max-width: 38ch;
+        }
+
+        /* ===== ASYMMETRIC BENTO CAPABILITIES ===== */
+        .bento-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 20px;
+        }
+
+        .bento-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s ease;
+        }
+
+        .bento-card:hover {
+            border-color: #B9CCC2;
+            transform: translateY(-2px);
+        }
+
+        .bento-card.span-2 { grid-column: span 2; }
+
+        .bento-media {
+            position: relative;
+            height: 220px;
+            background: linear-gradient(135deg, #173F31 0%, #0E241C 100%);
+            overflow: hidden;
+        }
+
+        .bento-media img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .bento-body {
+            padding: 26px 26px 28px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            flex: 1;
+        }
+
+        .bento-num {
+            font-size: 12.5px;
+            font-weight: 500;
+            color: var(--ink-muted);
+        }
+
+        .bento-title {
+            font-family: 'Fraunces', 'Noto Sans Devanagari', serif;
+            font-size: 21px;
+            font-weight: 600;
+            line-height: 1.25;
+            color: var(--forest);
+        }
+
+        .bento-text {
+            font-size: 14.5px;
+            color: var(--ink-body);
+            line-height: 1.6;
+        }
+
+        .bento-items {
+            margin-top: auto;
+            padding-top: 14px;
+            border-top: 1px solid #EEF2F0;
+            font-size: 13px;
+            color: var(--ink-muted);
+        }
+
+        /* ===== SPLIT WORKFLOW SECTION ===== */
+        .workflow-split {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+            gap: 48px;
+            align-items: center;
+        }
+
+        .workflow-photo {
+            position: relative;
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            aspect-ratio: 4 / 3;
+            background: linear-gradient(145deg, #1B4233 0%, #0E241C 100%);
+            border: 1px solid var(--border);
+        }
+
+        .workflow-photo img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .workflow-list {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .workflow-row {
+            padding: 22px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .workflow-row:first-child { padding-top: 0; }
+        .workflow-row:last-child { border-bottom: none; padding-bottom: 0; }
+
+        .workflow-row-num {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--accent);
+            margin-bottom: 5px;
+        }
+
+        .workflow-row h3 {
+            font-family: 'Fraunces', 'Noto Sans Devanagari', serif;
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--forest);
+            margin-bottom: 6px;
+        }
+
+        .workflow-row p {
+            font-size: 14.5px;
+            color: var(--ink-body);
+            line-height: 1.6;
+            max-width: 52ch;
+        }
+
+        /* ===== CLOSING CTA BAND ===== */
+        .cta-section {
+            padding: 40px 0 64px;
+        }
+
+        .cta-band {
+            background: var(--forest);
+            color: #F2F7F4;
+            border-radius: var(--radius-lg);
+            padding: 48px 52px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 32px;
+        }
+
+        .cta-copy h2 {
+            font-family: 'Fraunces', 'Noto Sans Devanagari', serif;
+            font-size: clamp(1.75rem, 3vw, 2.45rem);
+            font-weight: 600;
+            line-height: 1.15;
+            letter-spacing: -0.02em;
+            color: #FFFFFF;
+            margin-bottom: 10px;
+            text-wrap: balance;
+        }
+
+        .cta-copy p {
+            font-size: 15px;
+            color: #B8C9C0;
+            max-width: 50ch;
+        }
+
+        .cta-actions {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            flex-shrink: 0;
+            flex-wrap: wrap;
+        }
+
+        .btn-login-light {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            height: 48px;
+            padding: 0 28px;
+            border-radius: var(--radius-sm);
+            background: #FFFFFF;
+            color: var(--forest);
+            font-size: 15px;
+            font-weight: 700;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: transform 0.16s ease, background 0.16s ease;
+        }
+
+        .btn-login-light:hover {
+            background: #E8F3EE;
+            transform: translateY(-1px);
+        }
+
+        .cta-secondary-link {
+            color: #DCE7E1;
+            font-size: 14px;
+            font-weight: 500;
+            text-decoration: underline;
+            text-underline-offset: 4px;
+            white-space: nowrap;
+        }
+
+        .cta-secondary-link:hover { color: #FFFFFF; }
+
+        /* ===== QUIET FOOTER ===== */
+        .site-footer {
+            border-top: 1px solid var(--border);
+            padding: 28px 0 36px;
+        }
+
+        .footer-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .footer-brand {
+            font-family: 'Fraunces', 'Noto Sans Devanagari', serif;
+            font-size: 17px;
+            font-weight: 700;
+            color: var(--forest);
+            text-decoration: none;
+        }
+
+        .footer-links {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            font-size: 13px;
+            color: var(--ink-muted);
+        }
+
+        .footer-links a {
+            color: var(--ink-body);
+            text-decoration: none;
+            white-space: nowrap;
+        }
+
+        .footer-links a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+        .footer-links a.active-lang { color: var(--forest); font-weight: 700; }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 980px) {
+            .hero-grid { grid-template-columns: 1fr; gap: 32px; }
+            .hero-media { min-height: 320px; }
+            .hero-title { max-width: none; }
+            .strip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .strip-cell:nth-child(2) { border-right: none; }
+            .strip-cell:nth-child(-n+2) { border-bottom: 1px solid var(--border); }
+            .bento-grid { grid-template-columns: 1fr; }
+            .bento-card.span-2 { grid-column: span 1; }
+            .workflow-split { grid-template-columns: 1fr; gap: 28px; }
+            .section-header { flex-direction: column; align-items: flex-start; gap: 10px; }
+            .cta-band { flex-direction: column; align-items: flex-start; padding: 36px 32px; }
+        }
+
+        @media (max-width: 680px) {
+            .container { padding: 0 16px; }
+            .top-bar { height: 56px; }
+            .nav-links { display: none; }
+            .brand-link { font-size: 19px; }
+            .top-actions { gap: 10px; }
+            .top-lang { gap: 10px; font-size: 12.5px; }
+            .btn-login-nav { height: 38px; padding: 0 14px; font-size: 13px; }
+            .hero { padding: 28px 0 24px; }
+            .hero-sub { font-size: 15px; margin-bottom: 24px; }
+            .hero-actions { gap: 14px; }
+            .btn-primary { width: 100%; height: 48px; }
+            .text-cta { height: 44px; }
+            .hero-media { min-height: 250px; }
+            .hero-media-caption { left: 16px; right: 16px; bottom: 16px; }
+            .cap-value { font-size: 18px; }
+            .summary-strip { padding: 8px 0 40px; }
+            .strip-cell { padding: 16px 16px; }
+            .strip-num { font-size: 24px; }
+            .section { padding: 36px 0; }
+            .bento-body { padding: 20px; }
+            .cta-section { padding: 20px 0 44px; }
+            .cta-band { padding: 28px 22px; }
+            .cta-actions { width: 100%; }
+            .btn-login-light { width: 100%; }
+        }
+
+        /* ===== FLASH BANNER (e.g. sign-out confirmation) ===== */
+        .flash-wrap {
+            padding: 18px 0 0;
+        }
+        .flash-banner {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 16px;
+            border-radius: var(--radius-sm);
+            border: 1px solid #B7E0CC;
+            background: #EAF6F0;
+            color: #0B5240;
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 8px;
+        }
+        .flash-banner.error, .flash-banner.danger {
+            border-color: #F2C4C4;
+            background: #FEF2F2;
+            color: #B91C1C;
+        }
+        .flash-banner.warning {
+            border-color: #F3D9A4;
+            background: #FFFBEB;
+            color: #B45309;
+        }
+
+        /* ===== MOTO G 5G LIVE WEATHER CARD ===== */
+        .moto-weather-card {
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            color: #FFFFFF;
+            background: linear-gradient(180deg, #101412 0%, #171D1A 52%, #0C100E 100%);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 20px 44px -24px rgba(0, 0, 0, 0.65);
+            transition: background 0.3s ease;
+        }
+        .moto-weather-card.sky-night { background: linear-gradient(180deg, #090B0A 0%, #121614 55%, #070908 100%); }
+        .moto-weather-card.sky-storm { background: linear-gradient(180deg, #141414 0%, #202020 55%, #0D0D0D 100%); }
+        .moto-weather-card.sky-rain  { background: linear-gradient(180deg, #121716 0%, #1B2321 55%, #0C100F 100%); }
+        .moto-weather-card.sky-cloud { background: linear-gradient(180deg, #171918 0%, #232725 55%, #111312 100%); }
+        .moto-weather-card [hidden] { display: none !important; }
+
+        .mw-topbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.14);
+            background: rgba(0,0,0,0.16);
+        }
+        .mw-loc {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            font-size: 15px;
+            font-weight: 600;
+        }
+        .mw-loc i { color: #F4BE4A; }
+        .mw-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+        .mw-search {
+            display: flex;
+            align-items: center;
+            position: relative;
+        }
+        .mw-search i {
+            position: absolute;
+            left: 11px;
+            font-size: 12px;
+            color: rgba(255,255,255,0.62);
+            pointer-events: none;
+        }
+        .mw-search input {
+            height: 36px;
+            width: 210px;
+            padding: 0 12px 0 32px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.1);
+            color: #FFFFFF;
+            font-size: 13px;
+            font-family: inherit;
+            outline: none;
+        }
+        .mw-search input::placeholder { color: rgba(255,255,255,0.58); }
+        .mw-search input:focus { border-color: rgba(244,190,74,0.8); background: rgba(255,255,255,0.16); }
+        .mw-btn {
+            height: 36px;
+            padding: 0 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.1);
+            color: #FFFFFF;
+            font-size: 12px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+        .mw-btn:hover { background: rgba(255,255,255,0.2); }
+        .mw-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .mw-icon-btn { width: 36px; padding: 0; justify-content: center; }
+        .mw-units {
+            display: inline-flex;
+            height: 36px;
+            padding: 2px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.1);
+        }
+        .mw-units button {
+            height: 100%;
+            padding: 0 10px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: rgba(255,255,255,0.78);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .mw-units button.active { background: #FFFFFF; color: #101412; }
+        .mw-saved {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding: 8px 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .mw-saved-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.16);
+            background: rgba(255,255,255,0.08);
+            color: rgba(255,255,255,0.85);
+            font-size: 12px;
+            white-space: nowrap;
+        }
+        .mw-saved-chip.active { background: rgba(255,255,255,0.22); border-color: rgba(255,255,255,0.45); color: #FFF; }
+        .mw-saved-chip button { background: none; border: none; color: inherit; cursor: pointer; font-size: 12px; padding: 0; font-family: inherit; }
+        .mw-error {
+            margin: 14px 20px 0;
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 1px solid rgba(252,211,77,0.45);
+            background: rgba(245,158,11,0.2);
+            color: #FEF3C7;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .mw-body { padding: 24px 20px; display: flex; flex-direction: column; gap: 18px; }
+        .mw-loading { text-align: center; padding: 56px 20px; color: rgba(255,255,255,0.82); font-size: 14px; }
+        .mw-hero {
+            display: grid;
+            grid-template-columns: 248px minmax(0, 1fr);
+            gap: 24px;
+            align-items: center;
+        }
+        .mw-ring-wrap {
+            position: relative;
+            width: 232px;
+            height: 232px;
+            margin: 0 auto;
+            border-radius: 50%;
+            background: rgba(0,0,0,0.22);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 18px 36px -18px rgba(0,0,0,0.55);
+        }
+        .mw-ring-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+        .mw-ring-center { position: relative; text-align: center; }
+        .mw-date { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255,255,255,0.7); font-weight: 600; }
+        .mw-clock { font-size: 44px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; margin-top: 2px; }
+        .mw-ring-temp {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255,255,255,0.16);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 22px;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+        .mw-ring-temp img { width: 26px; height: 26px; object-fit: contain; }
+        .mw-hum-lbl { font-size: 11px; color: rgba(255,255,255,0.72); margin-top: 2px; }
+        .mw-headline-kicker { font-size: 12px; color: rgba(255,255,255,0.72); font-weight: 500; }
+        .mw-temp-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
+        .mw-temp-big { font-size: clamp(3rem, 5.5vw, 4.4rem); font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+        .mw-cond { font-size: 18px; color: rgba(255,255,255,0.9); font-weight: 500; }
+        .mw-meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; font-size: 13.5px; color: rgba(255,255,255,0.82); font-variant-numeric: tabular-nums; }
+        .mw-tip {
+            margin-top: 16px;
+            max-width: 520px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.16);
+            background: rgba(255,255,255,0.1);
+            font-size: 13px;
+        }
+        .mw-tip strong { display: block; color: #F4BE4A; margin-bottom: 2px; }
+        .mw-panel {
+            border-radius: 14px;
+            border: 1px solid rgba(255,255,255,0.14);
+            background: rgba(0,0,0,0.18);
+            padding: 14px 16px;
+        }
+        .mw-panel-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: rgba(255,255,255,0.7);
+            margin-bottom: 10px;
+        }
+        .mw-hourly-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.22) transparent; }
+        .mw-hourly-strip::-webkit-scrollbar { height: 6px; }
+        .mw-hourly-strip::-webkit-scrollbar-track { background: transparent; }
+        .mw-hourly-strip::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 999px; }
+        .mw-hour-item {
+            min-width: 66px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            padding: 10px 8px;
+            border-radius: 12px;
+            background: rgba(255,255,255,0.07);
+            font-size: 12px;
+            font-variant-numeric: tabular-nums;
+        }
+        .mw-hour-item.now { background: rgba(255,255,255,0.18); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.28); }
+        .mw-hour-item img { width: 24px; height: 24px; object-fit: contain; }
+        .mw-hour-rain { font-size: 10.5px; color: #BAE6FD; }
+        .mw-split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; }
+        .mw-day-row {
+            width: 100%;
+            background: none;
+            border: none;
+            color: #FFFFFF;
+            padding: 9px 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 13px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            text-align: left;
+        }
+        .mw-day-row:first-of-type { border-top: none; }
+        .mw-day-name { width: 46px; font-weight: 600; flex-shrink: 0; }
+        .mw-day-icon { width: 22px; height: 22px; object-fit: contain; flex-shrink: 0; }
+        .mw-day-rain { width: 40px; font-size: 11.5px; color: #BAE6FD; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+        .mw-day-temp { width: 32px; font-variant-numeric: tabular-nums; text-align: right; flex-shrink: 0; }
+        .mw-day-lo { color: rgba(255,255,255,0.65); }
+        .mw-bar { position: relative; flex: 1; height: 6px; border-radius: 99px; background: rgba(255,255,255,0.16); overflow: hidden; }
+        .mw-bar-fill { position: absolute; top: 0; bottom: 0; border-radius: 99px; background: linear-gradient(90deg, #7DD3FC, #FCD34D, #FB923C); }
+        .mw-day-detail {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 8px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: rgba(255,255,255,0.08);
+            font-size: 12px;
+            color: rgba(255,255,255,0.85);
+        }
+        .mw-day-sun { grid-column: span 2; display: flex; gap: 16px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.12); font-size: 11.5px; color: rgba(255,255,255,0.78); }
+        .mw-right { display: flex; flex-direction: column; gap: 14px; }
+        .mw-aqi-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+        .mw-aqi-num { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .mw-aqi-bar { margin-top: 10px; height: 6px; border-radius: 99px; background: rgba(255,255,255,0.16); overflow: hidden; }
+        .mw-aqi-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #34D399, #FCD34D, #FB7185); }
+        .mw-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .mw-metric { padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.08); }
+        .mw-metric-lbl { font-size: 11px; color: rgba(255,255,255,0.68); display: flex; align-items: center; gap: 5px; }
+        .mw-metric-val { font-size: 17px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+        .mw-metric-sub { font-size: 11px; color: rgba(255,255,255,0.65); margin-top: 2px; font-variant-numeric: tabular-nums; }
+        .mw-attrib { text-align: center; font-size: 11px; color: rgba(255,255,255,0.58); padding-top: 4px; }
+
+        @media (max-width: 900px) {
+            .mw-hero { grid-template-columns: 1fr; text-align: center; }
+            .mw-temp-row, .mw-meta { justify-content: center; }
+            .mw-tip { margin-left: auto; margin-right: auto; text-align: left; }
+            .mw-split { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 680px) {
+            .mw-search input { width: 155px; }
+            .mw-body { padding: 18px 14px; }
+            .mw-topbar { padding: 10px 14px; }
+        }
+    </style>
+</head>
+<body>
+    {% set cur_next = request.full_path.rstrip('?') if request.query_string else request.path %}
+
+    <!-- TOP BAR (3 Zones: Brand · Nav Links · Login CTA) -->
+    <header class="top-bar">
+        <div class="container top-bar-inner">
+            <a href="{{ url_for('home') }}" class="brand-link">{{ t('brand_name', 'AgriLedger') }}</a>
+
+            <nav class="nav-links" aria-label="Primary navigation">
+                <a href="#overview">{{ t('overview', 'Overview') }}</a>
+                <a href="#weather">{% if lang == 'hi' %}मौसम{% else %}Weather{% endif %}</a>
+                <a href="#capabilities">{{ t('modules', 'Modules') }}</a>
+                <a href="#workflow">{{ t('mobile_ready', 'Field & Mobile') }}</a>
+            </nav>
+
+            <div class="top-actions">
+                <div class="top-lang" role="group" aria-label="{% if lang == 'hi' %}भाषा चुनें{% else %}Select language{% endif %}">
+                    <a href="{{ url_for('set_language', lang_code='en', next=cur_next) }}" class="{% if lang != 'hi' %}active-lang{% endif %}">English</a>
+                    <a href="{{ url_for('set_language', lang_code='hi', next=cur_next) }}" class="{% if lang == 'hi' %}active-lang{% endif %}">हिन्दी</a>
+                </div>
+
+                <a href="{{ url_for('login') }}" class="btn-login-nav">
+                    <i class="fas fa-right-to-bracket" aria-hidden="true"></i>
+                    <span>{{ t('sign_in', 'Login') }}</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="container flash-wrap" role="status">
+                    {% for category, message in messages %}
+                        <div class="flash-banner {{ category }}">
+                            <i class="fas {% if category == 'success' %}fa-circle-check{% elif category == 'warning' %}fa-triangle-exclamation{% else %}fa-circle-exclamation{% endif %}" aria-hidden="true"></i>
+                            <span>{{ message }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- HERO -->
+        <section class="hero" id="overview">
+            <div class="container">
+                <div class="hero-grid">
+                    <div class="hero-content">
+                        <div class="hero-kicker">
+                            <span>{{ t('agri_mgmt', 'Agriculture Management') }}</span>
+                            <span class="sep" aria-hidden="true">&middot;</span>
+                            <span>EN &amp; हिन्दी</span>
+                        </div>
+
+                        <h1 class="hero-title">
+                            {% if lang == 'hi' %}
+                                हर फसल, ट्रैक्टर लॉग और भुगतान का एक ही खाता।
+                            {% else %}
+                                Every harvest, tractor log, and settlement in one ledger.
+                            {% endif %}
+                        </h1>
+
+                        <p class="hero-sub">
+                            {% if lang == 'hi' %}
+                                गन्ना रसीद, खाद-दवा खरीद, डीजल बिल, मजदूर भुगतान और लाभ-हानि की पूरी गणना एक शांत और सुरक्षित कार्यक्षेत्र में।
+                            {% else %}
+                                Track sugarcane receipts, fertilizer and medicine purchases, diesel logs, tractor hours, labour pay, and seasonal profit &amp; loss without paper registers.
+                            {% endif %}
+                        </p>
+
+                        <div class="hero-actions">
+                            <a href="{{ url_for('login') }}" class="btn-primary">
+                                <span>{{ t('sign_in_btn', 'Login to Workspace') }}</span>
+                                <i class="fas fa-arrow-right" aria-hidden="true"></i>
+                            </a>
+                            <a href="#weather" class="text-cta">
+                                <i class="fas fa-cloud-sun" aria-hidden="true" style="color:var(--accent);"></i>
+                                <span>{% if lang == 'hi' %}मौसम देखें{% else %}Live weather{% endif %}</span>
+                            </a>
+                            <a href="#capabilities" class="text-cta">
+                                <span>{% if lang == 'hi' %}मॉड्यूल देखें{% else %}Explore modules{% endif %}</span>
+                                <i class="fas fa-arrow-down" aria-hidden="true"></i>
+                            </a>
+                        </div>
+
+                        <div class="hero-meta-line">
+                            <span>{% if lang == 'hi' %}भूमिका-आधारित लॉगिन{% else %}Role-based access{% endif %}</span>
+                            <span class="sep" aria-hidden="true">&middot;</span>
+                            <span>{% if lang == 'hi' %}प्रिंट योग्य PDF रिपोर्ट{% else %}Printable PDF reports{% endif %}</span>
+                            <span class="sep" aria-hidden="true">&middot;</span>
+                            <span>{% if lang == 'hi' %}मोबाइल और कंप्यूटर पर तैयार{% else %}Works on phone &amp; PC{% endif %}</span>
+                        </div>
+                    </div>
+
+                    <div class="hero-media">
+                        <img src="{{ url_for('static', filename='images/front_hero_farmland.jpg') }}"
+                             alt="Sunlit Indian wheat and sugarcane farmland in the morning"
+                             referrerpolicy="no-referrer"
+                             onerror="this.style.display='none'">
+                        <div class="hero-media-scrim" aria-hidden="true"></div>
+                        <div class="hero-media-caption">
+                            <div>
+                                <div class="cap-label">{{ t('agri_fy_kpi', 'Agriculture Financial Year') }}</div>
+                                <div class="cap-value tabular">{{ current_agri_fy.label if current_agri_fy else 'FY 2026-27' }}</div>
+                            </div>
+                            <div class="cap-right">
+                                <div>{{ current_agri_fy.range_label if current_agri_fy else '1 Jun 2026 to 31 May 2027' }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4-COLUMN REAL WORKSPACE SUMMARY STRIP -->
+        <section class="summary-strip" id="reports" aria-label="Workspace overview numbers">
+            <div class="container">
+                <div class="strip-grid">
+                    <div class="strip-cell">
+                        <div class="strip-num">31</div>
+                        <div class="strip-lbl">{% if lang == 'hi' %}कृषि मॉड्यूल{% else %}Integrated ledger modules{% endif %}</div>
+                    </div>
+                    <div class="strip-cell">
+                        <div class="strip-num">8</div>
+                        <div class="strip-lbl">{% if lang == 'hi' %}विश्लेषण एवं P&amp;L रिपोर्ट{% else %}Analytics &amp; P&amp;L reports{% endif %}</div>
+                    </div>
+                    <div class="strip-cell">
+                        <div class="strip-num">17</div>
+                        <div class="strip-lbl">{% if lang == 'hi' %}दैनिक व खरीद प्रविष्टि फॉर्म{% else %}Field &amp; purchase entry forms{% endif %}</div>
+                    </div>
+                    <div class="strip-cell">
+                        <div class="strip-num">6</div>
+                        <div class="strip-lbl">{% if lang == 'hi' %}रजिस्टर एवं किसान बकाया खाते{% else %}Stock registers &amp; farmer dues{% endif %}</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 01: LIVE FARM WEATHER (MOTO G 5G STYLE) -->
+        <section class="section" id="weather" style="padding-top:16px;">
+            <div class="container">
+                <div class="section-header">
+                    <div>
+                        <div class="section-kicker">{% if lang == 'hi' %}मोटो G 5G स्टाइल · लाइव मौसम{% else %}Moto G 5G Style &middot; Live weather{% endif %}</div>
+                        <h2 class="section-title">01. {% if lang == 'hi' %}खेत का लाइव मौसम पूर्वानुमान{% else %}Live farm weather &amp; spray window{% endif %}</h2>
+                    </div>
+                    <p class="section-desc">
+                        {% if lang == 'hi' %}
+                            अपने गाँव या शहर का तापमान, अगले 24 घंटे की बारिश संभावना, हवा की रफ़्तार, हवा की गुणवत्ता और अगले 7 दिनों का मौसम सीधे फ्रंट पेज पर देखें।
+                        {% else %}
+                            Check live temperature, 24-hour rain risk, wind speed, air quality, and a 7-day forecast right from the front page before heading to the field.
+                        {% endif %}
+                    </p>
+                </div>
+
+                <div class="moto-weather-card" id="motoWeatherCard">
+                    <div class="mw-topbar">
+                        <div class="mw-loc">
+                            <i class="fas fa-location-dot" aria-hidden="true"></i>
+                            <span id="mwLocationName">{% if lang == 'hi' %}नई दिल्ली, भारत{% else %}New Delhi, India{% endif %}</span>
+                            <button type="button" class="mw-btn mw-icon-btn" id="mwSaveBtn" title="{% if lang == 'hi' %}लोकेशन सहेजें{% else %}Save location{% endif %}" aria-label="{% if lang == 'hi' %}लोकेशन सहेजें{% else %}Save location{% endif %}">
+                                <i class="far fa-bookmark" id="mwSaveIcon" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <div class="mw-controls">
+                            <form class="mw-search" id="mwSearchForm">
+                                <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+                                <input type="text" id="mwSearchInput" placeholder="{% if lang == 'hi' %}गाँव या शहर खोजें...{% else %}Search city or village...{% endif %}" aria-label="{% if lang == 'hi' %}गाँव या शहर खोजें{% else %}Search city or village{% endif %}">
+                            </form>
+                            <button type="button" class="mw-btn" id="mwGpsBtn">
+                                <i class="fas fa-location-arrow" aria-hidden="true"></i>
+                                <span>{% if lang == 'hi' %}मेरी लोकेशन{% else %}My Location{% endif %}</span>
+                            </button>
+                            <div class="mw-units" role="group" aria-label="{% if lang == 'hi' %}तापमान इकाई{% else %}Temperature units{% endif %}">
+                                <button type="button" id="mwUnitC" class="active">&deg;C</button>
+                                <button type="button" id="mwUnitF">&deg;F</button>
+                            </div>
+                            <button type="button" class="mw-btn mw-icon-btn" id="mwRefreshBtn" title="{% if lang == 'hi' %}ताज़ा करें{% else %}Refresh forecast{% endif %}" aria-label="{% if lang == 'hi' %}ताज़ा करें{% else %}Refresh forecast{% endif %}">
+                                <i class="fas fa-rotate-right" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mw-saved" id="mwSavedBar" hidden></div>
+                    <div class="mw-error" id="mwErrorBox" hidden>
+                        <span id="mwErrorText"></span>
+                        <button type="button" class="mw-btn" id="mwRetryBtn">{% if lang == 'hi' %}पुनः प्रयास करें{% else %}Retry{% endif %}</button>
+                    </div>
+                    <div class="mw-loading" id="mwLoadingBox">{% if lang == 'hi' %}लाइव मौसम पूर्वानुमान लोड हो रहा है…{% else %}Loading live Moto G 5G weather forecast&hellip;{% endif %}</div>
+                    <div class="mw-body" id="mwContentBox" hidden>
+                        <div class="mw-hero">
+                            <div class="mw-ring-wrap">
+                                <svg viewBox="0 0 240 240" aria-hidden="true">
+                                    <circle cx="120" cy="120" r="108" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="6"></circle>
+                                    <circle id="mwHumidityArc" cx="120" cy="120" r="108" fill="none" stroke="#F4BE4A" stroke-width="6" stroke-linecap="round" stroke-dasharray="678.58" stroke-dashoffset="678.58"></circle>
+                                </svg>
+                                <div class="mw-ring-center">
+                                    <div class="mw-date" id="mwDateText">--</div>
+                                    <div class="mw-clock" id="mwClockText">--:--</div>
+                                    <div class="mw-ring-temp">
+                                        <img id="mwRingIcon" src="" alt="" referrerpolicy="no-referrer" hidden>
+                                        <i id="mwRingGlyph" class="fas fa-sun" style="color:#F4BE4A;" aria-hidden="true"></i>
+                                        <span id="mwRingTemp">--&deg;</span>
+                                    </div>
+                                    <div class="mw-hum-lbl" id="mwRingHumidity">{% if lang == 'hi' %}नमी --%{% else %}Humidity --%{% endif %}</div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="mw-headline-kicker">{% if lang == 'hi' %}मोटो G 5G मौसम · लाइव पूर्वानुमान{% else %}Moto G 5G Weather &middot; Live Forecast{% endif %}</div>
+                                <div class="mw-temp-row">
+                                    <span class="mw-temp-big" id="mwTempBig">--&deg;C</span>
+                                    <span class="mw-cond" id="mwCondText">--</span>
+                                </div>
+                                <div class="mw-meta" id="mwMetaRow"></div>
+                                <div class="mw-tip" id="mwTipBox" hidden>
+                                    <strong id="mwTipTitle"></strong>
+                                    <span id="mwTipText"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mw-panel" id="mwHourlyPanel" hidden>
+                            <div class="mw-panel-head">
+                                <span>{% if lang == 'hi' %}प्रति घंटा पूर्वानुमान{% else %}Hourly Forecast{% endif %}</span>
+                                <span>{% if lang == 'hi' %}अगले 24 घंटे{% else %}Next 24 Hours{% endif %}</span>
+                            </div>
+                            <div class="mw-hourly-strip" id="mwHourlyStrip"></div>
+                        </div>
+
+                        <div class="mw-split">
+                            <div class="mw-panel">
+                                <div class="mw-panel-head">
+                                    <span>{% if lang == 'hi' %}7 दिन का पूर्वानुमान{% else %}7-Day Forecast{% endif %}</span>
+                                    <span>{% if lang == 'hi' %}दिन / रात{% else %}Day / Night{% endif %}</span>
+                                </div>
+                                <div id="mwDailyList"></div>
+                            </div>
+                            <div class="mw-right">
+                                <div class="mw-panel" id="mwAqiPanel" hidden>
+                                    <div class="mw-panel-head">
+                                        <span>{% if lang == 'hi' %}वायु गुणवत्ता{% else %}Air Quality{% endif %}</span>
+                                        <span id="mwAqiName">{% if lang == 'hi' %}यूनिवर्सल AQI{% else %}Universal AQI{% endif %}</span>
+                                    </div>
+                                    <div class="mw-aqi-row">
+                                        <div>
+                                            <span class="mw-aqi-num" id="mwAqiNum">--</span>
+                                            <span id="mwAqiCat" style="margin-left:8px;font-size:14px;"></span>
+                                        </div>
+                                        <div id="mwPm25" style="font-size:12px;color:rgba(255,255,255,0.72);"></div>
+                                    </div>
+                                    <div class="mw-aqi-bar"><div class="mw-aqi-fill" id="mwAqiFill" style="width:50%;"></div></div>
+                                    <p id="mwAqiAdvice" style="margin-top:10px;font-size:12px;line-height:1.5;color:rgba(255,255,255,0.8);"></p>
+                                </div>
+
+                                <div class="mw-panel">
+                                    <div class="mw-panel-head"><span>{% if lang == 'hi' %}वर्तमान स्थिति{% else %}Current Conditions{% endif %}</span></div>
+                                    <div class="mw-metrics" id="mwMetricsGrid"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mw-attrib" id="mwAttrib">{% if lang == 'hi' %}Google Maps Platform द्वारा संचालित लाइव मौसम, वायु गुणवत्ता और स्थान खोज{% else %}Live weather, air quality &amp; geocoding powered by Google Maps Platform{% endif %}</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 02: CORE CAPABILITIES (Asymmetric Bento) -->
+        <section class="section" id="capabilities">
+            <div class="container">
+                <div class="section-header">
+                    <div>
+                        <div class="section-kicker">{% if lang == 'hi' %}मुख्य सुविधाएँ{% else %}Platform capabilities{% endif %}</div>
+                        <h2 class="section-title">02. {% if lang == 'hi' %}संपूर्ण खेत और हिसाब प्रबंधन{% else %}Built around real farm workflows{% endif %}</h2>
+                    </div>
+                    <p class="section-desc">
+                        {% if lang == 'hi' %}
+                            बुवाई से लेकर मंडी बिक्री और किसान निपटान तक हर जानकारी एक ही खाते में जुड़ती है।
+                        {% else %}
+                            Every tractor hour, purchase bill, and harvest slip connects straight to your seasonal statements.
+                        {% endif %}
+                    </p>
+                </div>
+
+                <div class="bento-grid">
+                    <article class="bento-card span-2">
+                        <div class="bento-media">
+                            <img src="{{ url_for('static', filename='images/front_tractor_field.jpg') }}"
+                                 alt="Tractor working across plowed agricultural rows at sunrise"
+                                 referrerpolicy="no-referrer"
+                                 onerror="this.style.display='none'">
+                        </div>
+                        <div class="bento-body">
+                            <div class="bento-num">01</div>
+                            <h3 class="bento-title">{% if lang == 'hi' %}ट्रैक्टर और मशीनरी लॉग{% else %}Field &amp; Machinery Logs{% endif %}</h3>
+                            <p class="bento-text">
+                                {% if lang == 'hi' %}
+                                    दैनिक ट्रैक्टर उपयोग, थ्रेशर कार्य, घंटे और अग्रिम भुगतान को किसान अनुसार दर्ज करें और तुरंत व्हाट्सएप रसीद भेजें।
+                                {% else %}
+                                    Log daily tractor usage, thresher jobs, running hours, and advances per farmer with instant WhatsApp receipts and printable summaries.
+                                {% endif %}
+                            </p>
+                            <div class="bento-items">
+                                Daily Tractor &middot; Tractor Entry &middot; Thresher Entry &middot; Running Hours Report
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="bento-card">
+                        <div class="bento-body">
+                            <div class="bento-num">02</div>
+                            <h3 class="bento-title">{% if lang == 'hi' %}खाद, दवा और डीजल रजिस्टर{% else %}Input &amp; Stock Registers{% endif %}</h3>
+                            <p class="bento-text">
+                                {% if lang == 'hi' %}
+                                    खाद, दवा, खरपतवारनाशक और डीजल खरीद का बिल फोटो और कैमरा नाम स्कैन के साथ सुरक्षित रखें।
+                                {% else %}
+                                    Record fertilizer, medicine, weedicide, and diesel purchases with receipt photos and on-device camera label scanning.
+                                {% endif %}
+                            </p>
+                            <div class="bento-items">
+                                Fertilizer &middot; Medicine OCR &middot; Weedicide OCR &middot; Diesel Bills
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="bento-card">
+                        <div class="bento-body">
+                            <div class="bento-num">03</div>
+                            <h3 class="bento-title">{% if lang == 'hi' %}गन्ना और फसल खाते{% else %}Sugarcane &amp; Crop Accounts{% endif %}</h3>
+                            <p class="bento-text">
+                                {% if lang == 'hi' %}
+                                    गन्ना तौल पर्ची, पार्टनर हिस्सा गणना, ट्रांसपोर्ट किराया और फसल बिक्री को एक साथ ट्रैक करें।
+                                {% else %}
+                                    Manage sugarcane harvest slips, partner share math, transport billing, seed distribution, and crop sales accurately.
+                                {% endif %}
+                            </p>
+                            <div class="bento-items">
+                                Sugarcane Report &middot; Transport Logs &middot; Crop Production &amp; Sales
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="bento-card span-2">
+                        <div class="bento-body">
+                            <div class="bento-num">04</div>
+                            <h3 class="bento-title">{% if lang == 'hi' %}लाभ-हानि, मजदूरी और किसान बकाया{% else %}Profit, Loss &amp; Farmer Settlements{% endif %}</h3>
+                            <p class="bento-text">
+                                {% if lang == 'hi' %}
+                                    सभी खर्चों और आय का सीधा मिलान करके मौसमवार लाभ-हानि रिपोर्ट, मजदूर भुगतान और आंशिक या पूर्ण किसान निपटान करें।
+                                {% else %}
+                                    Roll every expense, purchase, transport fee, and crop sale into one live seasonal profit &amp; loss statement alongside farmer dues tracking and partial payment histories.
+                                {% endif %}
+                            </p>
+                            <div class="bento-items">
+                                Profit &amp; Loss Statement &middot; Farmer Dues &middot; Labour Payments &middot; Expenses Report
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 02: FIELD & OFFICE WORKFLOW -->
+        <section class="section" id="workflow">
+            <div class="container">
+                <div class="workflow-split">
+                    <div class="workflow-photo">
+                        <img src="{{ url_for('static', filename='images/front_sugarcane_harvest.jpg') }}"
+                             alt="Freshly harvested green sugarcane stacked beside a sunlit irrigation channel"
+                             referrerpolicy="no-referrer"
+                             onerror="this.style.display='none'">
+                    </div>
+
+                    <div>
+                        <div class="section-kicker">{% if lang == 'hi' %}खेत से कार्यालय तक{% else %}Designed for daily use{% endif %}</div>
+                        <h2 class="section-title" style="margin-bottom:24px;">03. {% if lang == 'hi' %}फ़ोन पर तेज़, कंप्यूटर पर पूरा नियंत्रण{% else %}Clear on a phone, complete on a desk{% endif %}</h2>
+
+                        <div class="workflow-list">
+                            <div class="workflow-row">
+                                <div class="workflow-row-num">English &amp; हिन्दी</div>
+                                <h3>{% if lang == 'hi' %}द्विभाषी प्रविष्टि और रिपोर्ट{% else %}Bilingual interface &amp; Hindi entry{% endif %}</h3>
+                                <p>
+                                    {% if lang == 'hi' %}
+                                        पूरे पोर्टल को एक क्लिक में अंग्रेज़ी या हिन्दी में बदलें। किसान नाम और विवरण सीधे अपनी भाषा में दर्ज करें।
+                                    {% else %}
+                                        Switch the entire workspace between English and हिन्दी anytime, with built-in support for Devanagari farmer names and receipts.
+                                    {% endif %}
+                                </p>
+                            </div>
+                            <div class="workflow-row">
+                                <div class="workflow-row-num">{% if lang == 'hi' %}मोबाइल ऐप दृश्य{% else %}Clean White Bento mobile view{% endif %}</div>
+                                <h3>{% if lang == 'hi' %}खेत से सीधे एंट्री के लिए आसान लेआउट{% else %}Thumb-friendly mobile home screen{% endif %}</h3>
+                                <p>
+                                    {% if lang == 'hi' %}
+                                        फ़ोन पर तेज़ शॉर्टकट, बड़े बटन और नीचे टैब बार मिलता है ताकि खेत में खड़े-खड़े तुरंत प्रविष्टि हो सके।
+                                    {% else %}
+                                        Opens in a clean, compact mobile layout with 4-icon quick shortcuts, large search, and bottom navigation — while PCs keep the full ledger dashboard.
+                                    {% endif %}
+                                </p>
+                            </div>
+                            <div class="workflow-row">
+                                <div class="workflow-row-num">{% if lang == 'hi' %}सुरक्षित पहुँच{% else %}Admin-controlled accounts{% endif %}</div>
+                                <h3>{% if lang == 'hi' %}हर उपयोगकर्ता के लिए अलग अनुमति{% else %}Granular role &amp; module permissions{% endif %}</h3>
+                                <p>
+                                    {% if lang == 'hi' %}
+                                        एडमिन तय कर सकते हैं कि कौन सा सदस्य केवल रिपोर्ट देखे, एंट्री करे या पूरे खाते का प्रबंधन करे।
+                                    {% else %}
+                                        Administrators create accounts, configure financial years, and choose exact module permissions for every operator or view-only guest.
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- QUIET FOOTER -->
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <a href="{{ url_for('home') }}" class="footer-brand">{{ t('brand_name', 'AgriLedger') }}</a>
+
+            <div class="footer-links">
+                <a href="{{ url_for('login') }}">{{ t('sign_in', 'Login') }}</a>
+                <span>&copy; {{ now().year if now is defined else '2026' }} {{ t('agri_ops', 'Agriculture Management Operations') }}</span>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        (function () {
+            var LANG = "{{ 'hi' if lang == 'hi' else 'en' }}";
+            var IS_HI = LANG === 'hi';
+            var LOCALE = IS_HI ? 'hi-IN' : 'en-US';
+            var STORAGE_KEY = 'moto_weather_saved_locations_v1';
+            var DEFAULT_LOC = { name: IS_HI ? 'नई दिल्ली, भारत' : 'New Delhi, India', lat: 28.6139, lng: 77.209 };
+            var CIRC = 2 * Math.PI * 108;
+            var units = 'METRIC';
+            var loc = DEFAULT_LOC;
+            var tzId = null;
+            var expandedDay = 0;
+            var saved = loadSaved();
+            var lastData = null;
+
+            var CARDINAL_HI = {
+                N: 'उत्तर', NNE: 'उ-उ-पू', NE: 'उ-पू', ENE: 'पू-उ-पू', E: 'पूर्व', ESE: 'पू-द-पू',
+                SE: 'द-पू', SSE: 'द-द-पू', S: 'दक्षिण', SSW: 'द-द-प', SW: 'द-प', WSW: 'प-द-प',
+                W: 'पश्चिम', WNW: 'प-उ-प', NW: 'उ-प', NNW: 'उ-उ-प',
+                NORTH: 'उत्तर', NORTH_NORTHEAST: 'उ-उ-पू', NORTHEAST: 'उ-पू', EAST_NORTHEAST: 'पू-उ-पू',
+                EAST: 'पूर्व', EAST_SOUTHEAST: 'पू-द-पू', SOUTHEAST: 'द-पू', SOUTH_SOUTHEAST: 'द-द-पू',
+                SOUTH: 'दक्षिण', SOUTH_SOUTHWEST: 'द-द-प', SOUTHWEST: 'द-प', WEST_SOUTHWEST: 'प-द-प',
+                WEST: 'पश्चिम', WEST_NORTHWEST: 'प-उ-प', NORTHWEST: 'उ-प', NORTH_NORTHWEST: 'उ-उ-प'
+            };
+            var COND_TYPE_HI = {
+                CLEAR: 'साफ़ आकाश', MOSTLY_CLEAR: 'मुख्यतः साफ़', PARTLY_CLOUDY: 'आंशिक बादल',
+                MOSTLY_CLOUDY: 'अधिकतर बादल', CLOUDY: 'घने बादल', OVERCAST: 'घने बादल',
+                FOG: 'कोहरा', HAZE: 'धुंध', WINDY: 'तेज़ हवा',
+                LIGHT_RAIN: 'हल्की बारिश', DRIZZLE: 'बूंदाबांदी', RAIN: 'बारिश',
+                HEAVY_RAIN: 'तेज़ बारिश', RAIN_SHOWERS: 'बौछारें', LIGHT_RAIN_SHOWERS: 'हल्की बौछारें',
+                HEAVY_RAIN_SHOWERS: 'तेज़ बौछारें', SNOW: 'बर्फबारी', LIGHT_SNOW: 'हल्की बर्फबारी',
+                HEAVY_SNOW: 'भारी बर्फबारी', THUNDERSTORM: 'आंधी-तूफ़ान', THUNDERSHOWER: 'गरज के साथ बौछारें'
+            };
+            var COND_TEXT_HI = {
+                'clear sky': 'साफ़ आकाश', 'clear': 'साफ़ आकाश', 'sunny': 'धूप',
+                'mainly clear': 'मुख्यतः साफ़', 'mostly clear': 'मुख्यतः साफ़', 'mostly sunny': 'मुख्यतः धूप',
+                'partly cloudy': 'आंशिक बादल', 'mostly cloudy': 'अधिकतर बादल',
+                'cloudy': 'घने बादल', 'overcast': 'घने बादल',
+                'fog': 'कोहरा', 'rime fog': 'जमने वाला कोहरा', 'haze': 'धुंध',
+                'light drizzle': 'हल्की बूंदाबांदी', 'moderate drizzle': 'मध्यम बूंदाबांदी', 'dense drizzle': 'तेज़ बूंदाबांदी', 'drizzle': 'बूंदाबांदी',
+                'light rain': 'हल्की बारिश', 'moderate rain': 'मध्यम बारिश', 'heavy rain': 'तेज़ बारिश', 'rain': 'बारिश',
+                'light showers': 'हल्की बौछारें', 'rain showers': 'बारिश की बौछारें', 'heavy showers': 'तेज़ बौछारें',
+                'light snow': 'हल्की बर्फबारी', 'moderate snow': 'मध्यम बर्फबारी', 'heavy snow': 'भारी बर्फबारी',
+                'thunderstorm': 'आंधी-तूफ़ान', 'thunderstorm with hail': 'ओलों के साथ आंधी-तूफ़ान', 'severe thunderstorm': 'भीषण आंधी-तूफ़ान',
+                'current conditions': 'वर्तमान मौसम'
+            };
+            function localizeCond(cond) {
+                var raw = (cond && cond.description && cond.description.text) ? String(cond.description.text) : '';
+                if (!IS_HI) return raw || 'Current conditions';
+                if (/[\u0900-\u097F]/.test(raw)) return raw;
+                var key = raw.trim().toLowerCase();
+                if (COND_TEXT_HI[key]) return COND_TEXT_HI[key];
+                var t = (cond && cond.type ? String(cond.type) : '').toUpperCase();
+                if (COND_TYPE_HI[t]) return COND_TYPE_HI[t];
+                if (t.indexOf('THUNDER') >= 0 || t.indexOf('STORM') >= 0) return 'आंधी-तूफ़ान';
+                if (t.indexOf('RAIN') >= 0 || t.indexOf('SHOWER') >= 0) return 'बारिश';
+                if (t.indexOf('DRIZZLE') >= 0) return 'बूंदाबांदी';
+                if (t.indexOf('FOG') >= 0) return 'कोहरा';
+                if (t.indexOf('CLOUD') >= 0) return 'बादल छाए';
+                if (t.indexOf('CLEAR') >= 0 || t.indexOf('SUN') >= 0) return 'साफ़ आकाश';
+                return raw || 'वर्तमान मौसम';
+            }
+            function localizeWindDir(dir) {
+                if (!dir) return '—';
+                var norm = String(dir).trim().toUpperCase().replace(/\s+/g, '_');
+                if (IS_HI) return CARDINAL_HI[norm] || CARDINAL_HI[norm.replace(/_/g, '')] || String(dir).replace(/_/g, ' ');
+                return String(dir).replace(/_/g, ' ');
+            }
+            function localizeAqiCat(cat, val) {
+                if (!IS_HI) return cat || '';
+                if (cat && /[\u0900-\u097F]/.test(cat)) return cat;
+                var c = String(cat || '').toLowerCase();
+                if (c.indexOf('excellent') >= 0) return 'उत्कृष्ट';
+                if (c.indexOf('good') >= 0) return 'अच्छा';
+                if (c.indexOf('moderate') >= 0) return 'मध्यम';
+                if (c.indexOf('sensitive') >= 0) return 'संवेदनशील';
+                if (c.indexOf('very') >= 0) return 'बहुत खराब';
+                if (c.indexOf('unhealthy') >= 0 || c.indexOf('poor') >= 0) return 'खराब';
+                if (typeof val === 'number') {
+                    if (val <= 50) return 'अच्छा';
+                    if (val <= 100) return 'मध्यम';
+                    if (val <= 150) return 'संवेदनशील';
+                    if (val <= 200) return 'खराब';
+                    return 'बहुत खराब';
+                }
+                return cat || '';
+            }
+            function localizeAqiAdvice(adv, val) {
+                if (!IS_HI) return adv || '';
+                if (adv && /[\u0900-\u097F]/.test(adv)) return adv;
+                if (typeof val === 'number') {
+                    if (val <= 50) return 'सामान्य बाहरी खेती के काम के लिए हवा की गुणवत्ता संतोषजनक है।';
+                    if (val <= 100) return 'हवा की गुणवत्ता सामान्य है; संवेदनशील लोग लंबे समय तक भारी श्रम कम रखें।';
+                    return 'धूल या धुएं का स्तर अधिक है; खेत में लंबी देर काम करते समय मास्क पहनें।';
+                }
+                return adv || '';
+            }
+            function formatHourLbl(hr, idx) {
+                if (idx === 0) return IS_HI ? 'अभी' : 'Now';
+                if (typeof hr !== 'number') return '—';
+                if (IS_HI) {
+                    var h12 = hr % 12 || 12;
+                    var part = hr < 5 ? 'रात' : (hr < 12 ? 'सुबह' : (hr < 16 ? 'दोपहर' : (hr < 20 ? 'शाम' : 'रात')));
+                    return part + ' ' + h12 + ' बजे';
+                }
+                return (hr % 12 || 12) + ' ' + (hr >= 12 ? 'PM' : 'AM');
+            }
+            function displayLocName(name) {
+                if (IS_HI && name === 'New Delhi, India') return 'नई दिल्ली, भारत';
+                if (!IS_HI && name === 'नई दिल्ली, भारत') return 'New Delhi, India';
+                return name;
+            }
+
+            function loadSaved() {
+                try {
+                    var raw = localStorage.getItem(STORAGE_KEY);
+                    var parsed = raw ? JSON.parse(raw) : [];
+                    if (Array.isArray(parsed) && parsed.length) return parsed.slice(0, 5);
+                } catch (e) {}
+                return [DEFAULT_LOC];
+            }
+            function persistSaved(list) {
+                saved = list.slice(0, 5);
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); } catch (e) {}
+                renderSaved();
+            }
+            function el(tag, cls, text) {
+                var n = document.createElement(tag);
+                if (cls) n.className = cls;
+                if (text !== undefined && text !== null) n.textContent = String(text);
+                return n;
+            }
+            function makeIcon(iconBaseUri, condType, isDay, cls) {
+                if (iconBaseUri) {
+                    var img = el('img', cls || '');
+                    img.src = iconBaseUri + '.svg';
+                    img.alt = '';
+                    img.referrerPolicy = 'no-referrer';
+                    img.onerror = function () {
+                        img.replaceWith(el('i', 'fas fa-cloud-sun', ''));
+                    };
+                    return img;
+                }
+                var t = (condType || '').toUpperCase();
+                var fa = 'fa-sun';
+                if (t.indexOf('THUNDER') >= 0 || t.indexOf('STORM') >= 0) fa = 'fa-cloud-bolt';
+                else if (t.indexOf('RAIN') >= 0 || t.indexOf('DRIZZLE') >= 0 || t.indexOf('SHOWER') >= 0) fa = 'fa-cloud-rain';
+                else if (t.indexOf('CLOUD') >= 0 || t.indexOf('FOG') >= 0 || t.indexOf('HAZE') >= 0) fa = 'fa-cloud';
+                else if (!isDay) fa = 'fa-moon';
+                return el('i', 'fas ' + fa + ' ' + (cls || ''));
+            }
+            function showError(msg) {
+                var box = document.getElementById('mwErrorBox');
+                document.getElementById('mwErrorText').textContent = msg;
+                box.hidden = !msg;
+            }
+            function tickClock() {
+                var now = new Date();
+                var optsT = { hour: '2-digit', minute: '2-digit', hour12: false };
+                var optsD = { weekday: 'short', day: 'numeric', month: 'short' };
+                if (tzId) { optsT.timeZone = tzId; optsD.timeZone = tzId; }
+                try {
+                    document.getElementById('mwClockText').textContent = now.toLocaleTimeString('en-US', optsT);
+                    document.getElementById('mwDateText').textContent = now.toLocaleDateString(LOCALE, optsD);
+                } catch (e) {
+                    document.getElementById('mwClockText').textContent = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+                    document.getElementById('mwDateText').textContent = now.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' });
+                }
+            }
+            function updateSaveIcon() {
+                var exists = saved.some(function (s) { return Math.abs(s.lat - loc.lat) < 0.01 && Math.abs(s.lng - loc.lng) < 0.01; });
+                var icon = document.getElementById('mwSaveIcon');
+                icon.className = exists ? 'fas fa-bookmark' : 'far fa-bookmark';
+                icon.style.color = exists ? '#F4BE4A' : '';
+            }
+            function renderSaved() {
+                var bar = document.getElementById('mwSavedBar');
+                bar.textContent = '';
+                bar.hidden = saved.length <= 1;
+                if (saved.length <= 1) return;
+                saved.forEach(function (s) {
+                    var label = displayLocName(s.name);
+                    var active = Math.abs(s.lat - loc.lat) < 0.01 && Math.abs(s.lng - loc.lng) < 0.01;
+                    var chip = el('div', 'mw-saved-chip' + (active ? ' active' : ''));
+                    var btn = el('button', '', label);
+                    btn.type = 'button';
+                    btn.onclick = function () { userChangedLoc = true; loc = s; fetchAll(); };
+                    var del = el('button', '', '×');
+                    del.type = 'button';
+                    del.setAttribute('aria-label', (IS_HI ? 'हटाएं ' : 'Remove ') + label);
+                    del.onclick = function () {
+                        persistSaved(saved.filter(function (item) { return item.name !== s.name; }));
+                    };
+                    chip.appendChild(btn);
+                    chip.appendChild(del);
+                    bar.appendChild(chip);
+                });
+            }
+            function renderDaily(daily) {
+                var list = document.getElementById('mwDailyList');
+                list.textContent = '';
+                var sevenDays = daily.slice(0, 7);
+                var mins = sevenDays.map(function (d) { return d.minTemperature && d.minTemperature.degrees; }).filter(function (v) { return typeof v === 'number'; });
+                var maxs = sevenDays.map(function (d) { return d.maxTemperature && d.maxTemperature.degrees; }).filter(function (v) { return typeof v === 'number'; });
+                var gMin = mins.length ? Math.min.apply(null, mins) : 0;
+                var gMax = maxs.length ? Math.max.apply(null, maxs) : 40;
+                var span = Math.max(1, gMax - gMin);
+                var windUnit = IS_HI ? (units === 'METRIC' ? 'किमी/घं' : 'मील/घं') : (units === 'METRIC' ? 'km/h' : 'mph');
+
+                sevenDays.forEach(function (d, idx) {
+                    var lo = d.minTemperature && d.minTemperature.degrees;
+                    var hi = d.maxTemperature && d.maxTemperature.degrees;
+                    var name = '—';
+                    if (idx === 0) name = IS_HI ? 'आज' : 'Today';
+                    else if (d.displayDate && d.displayDate.year) {
+                        var dt = new Date(d.displayDate.year, d.displayDate.month - 1, d.displayDate.day);
+                        name = dt.toLocaleDateString(LOCALE, { weekday: 'short' });
+                    }
+                    var dayRain = (d.daytimeForecast && d.daytimeForecast.precipitation && d.daytimeForecast.precipitation.probability && d.daytimeForecast.precipitation.probability.percent) || 0;
+                    var row = el('button', 'mw-day-row');
+                    row.type = 'button';
+                    row.onclick = function () { expandedDay = expandedDay === idx ? -1 : idx; renderDaily(sevenDays); };
+                    row.appendChild(el('span', 'mw-day-name', name));
+                    var dc = d.daytimeForecast && d.daytimeForecast.weatherCondition;
+                    row.appendChild(makeIcon(dc && dc.iconBaseUri, dc && dc.type, true, 'mw-day-icon'));
+                    row.appendChild(el('span', 'mw-day-rain', dayRain + '%'));
+                    row.appendChild(el('span', 'mw-day-temp mw-day-lo', typeof lo === 'number' ? Math.round(lo) + '°' : '—'));
+                    var bar = el('div', 'mw-bar');
+                    var fill = el('div', 'mw-bar-fill');
+                    fill.style.left = (typeof lo === 'number' ? ((lo - gMin) / span) * 100 : 0) + '%';
+                    fill.style.width = (typeof lo === 'number' && typeof hi === 'number' ? Math.max(12, ((hi - lo) / span) * 100) : 50) + '%';
+                    bar.appendChild(fill);
+                    row.appendChild(bar);
+                    row.appendChild(el('span', 'mw-day-temp', typeof hi === 'number' ? Math.round(hi) + '°' : '—'));
+                    list.appendChild(row);
+
+                    if (expandedDay === idx) {
+                        var det = el('div', 'mw-day-detail');
+                        var dBox = el('div');
+                        dBox.appendChild(el('strong', '', IS_HI ? 'दिन में' : 'Daytime'));
+                        dBox.appendChild(el('div', '', localizeCond(dc)));
+                        dBox.appendChild(el('div', '', (IS_HI ? 'नमी ' : 'Humidity ') + ((d.daytimeForecast && d.daytimeForecast.relativeHumidity) || '—') + '% · UV ' + ((d.daytimeForecast && d.daytimeForecast.uvIndex) || '—')));
+                        var nc = d.nighttimeForecast && d.nighttimeForecast.weatherCondition;
+                        var nRain = (d.nighttimeForecast && d.nighttimeForecast.precipitation && d.nighttimeForecast.precipitation.probability && d.nighttimeForecast.precipitation.probability.percent) || 0;
+                        var nWind = Math.round((d.nighttimeForecast && d.nighttimeForecast.wind && d.nighttimeForecast.wind.speed && d.nighttimeForecast.wind.speed.value) || 0);
+                        var nBox = el('div');
+                        nBox.appendChild(el('strong', '', IS_HI ? 'रात में' : 'Nighttime'));
+                        nBox.appendChild(el('div', '', localizeCond(nc)));
+                        nBox.appendChild(el('div', '', (IS_HI ? 'बारिश ' : 'Rain ') + nRain + '% · ' + (IS_HI ? 'हवा ' : 'Wind ') + nWind + ' ' + windUnit));
+                        det.appendChild(dBox);
+                        det.appendChild(nBox);
+                        if (d.sunEvents && (d.sunEvents.sunriseTime || d.sunEvents.sunsetTime)) {
+                            var sun = el('div', 'mw-day-sun');
+                            var sr = formatSunClock(d.sunEvents.sunriseTime);
+                            var ss = formatSunClock(d.sunEvents.sunsetTime);
+                            sun.appendChild(el('span', '', (IS_HI ? 'सूर्योदय ' : 'Sunrise ') + sr));
+                            sun.appendChild(el('span', '', (IS_HI ? 'सूर्यास्त ' : 'Sunset ') + ss));
+                            det.appendChild(sun);
+                        }
+                        list.appendChild(det);
+                    }
+                });
+            }
+            function renderAll(data) {
+                lastData = data;
+                var cur = data.current;
+                if (!cur) return;
+                tzId = cur.timeZone && cur.timeZone.id ? cur.timeZone.id : null;
+                tickClock();
+
+                var card = document.getElementById('motoWeatherCard');
+                card.className = 'moto-weather-card';
+                var cType = ((cur.weatherCondition && cur.weatherCondition.type) || '').toUpperCase();
+                if (cur.isDaytime === false) card.classList.add('sky-night');
+                else if (cType.indexOf('THUNDER') >= 0 || cType.indexOf('STORM') >= 0) card.classList.add('sky-storm');
+                else if (cType.indexOf('RAIN') >= 0 || cType.indexOf('DRIZZLE') >= 0 || cType.indexOf('SHOWER') >= 0) card.classList.add('sky-rain');
+                else if (cType.indexOf('CLOUD') >= 0 || cType.indexOf('FOG') >= 0 || cType.indexOf('HAZE') >= 0) card.classList.add('sky-cloud');
+
+                var tSym = units === 'METRIC' ? '°C' : '°F';
+                var windU = IS_HI ? (units === 'METRIC' ? 'किमी/घं' : 'मील/घं') : (units === 'METRIC' ? 'km/h' : 'mph');
+                var visU = IS_HI ? (units === 'METRIC' ? 'किमी' : 'मील') : (units === 'METRIC' ? 'km' : 'mi');
+                var rainU = IS_HI ? (units === 'METRIC' ? 'मिमी' : 'इंच') : (units === 'METRIC' ? 'mm' : 'in');
+
+                var temp = cur.temperature && typeof cur.temperature.degrees === 'number' ? Math.round(cur.temperature.degrees) : null;
+                document.getElementById('mwRingTemp').textContent = temp !== null ? temp + '°' : '—';
+                document.getElementById('mwTempBig').textContent = temp !== null ? temp + tSym : '—';
+                document.getElementById('mwCondText').textContent = localizeCond(cur.weatherCondition);
+
+                var hum = typeof cur.relativeHumidity === 'number' ? cur.relativeHumidity : 0;
+                document.getElementById('mwRingHumidity').textContent = (IS_HI ? 'नमी ' : 'Humidity ') + hum + '%';
+                document.getElementById('mwHumidityArc').setAttribute('stroke-dashoffset', String(CIRC * (1 - Math.max(0, Math.min(100, hum)) / 100)));
+
+                var rImg = document.getElementById('mwRingIcon');
+                var rGlyph = document.getElementById('mwRingGlyph');
+                if (cur.weatherCondition && cur.weatherCondition.iconBaseUri) {
+                    rImg.src = cur.weatherCondition.iconBaseUri + '.svg';
+                    rImg.hidden = false;
+                    rGlyph.hidden = true;
+                    rImg.onerror = function () { rImg.hidden = true; rGlyph.hidden = false; };
+                } else {
+                    rImg.hidden = true;
+                    rGlyph.hidden = false;
+                }
+
+                var d0 = (data.daily && data.daily[0]) || {};
+                var hi = d0.maxTemperature && typeof d0.maxTemperature.degrees === 'number' ? Math.round(d0.maxTemperature.degrees) + '°' : '—';
+                var lo = d0.minTemperature && typeof d0.minTemperature.degrees === 'number' ? Math.round(d0.minTemperature.degrees) + '°' : '—';
+                var fl = cur.feelsLikeTemperature && typeof cur.feelsLikeTemperature.degrees === 'number' ? Math.round(cur.feelsLikeTemperature.degrees) + tSym : '—';
+                var rainPct = (cur.precipitation && cur.precipitation.probability && cur.precipitation.probability.percent) || 0;
+                document.getElementById('mwMetaRow').textContent = IS_HI
+                    ? ('महसूस ' + fl + '  ·  अधिकतम ' + hi + '  न्यूनतम ' + lo + '  ·  बारिश संभावना ' + rainPct + '%')
+                    : ('Feels like ' + fl + '  ·  H: ' + hi + '  L: ' + lo + '  ·  Rain chance ' + rainPct + '%');
+
+                var wSpd = (cur.wind && cur.wind.speed && cur.wind.speed.value) || 0;
+                var wTh = units === 'METRIC' ? 18 : 11;
+                var tipTitle = IS_HI ? 'खेत के काम के लिए साफ़ मौसम' : 'Clear field window';
+                var tipText = IS_HI ? 'हवा सामान्य और बारिश की संभावना कम है — छिड़काव और खेत कार्य के लिए उपयुक्त समय।' : 'Steady wind and low rain chance make this a suitable time for field work.';
+                if (rainPct >= 50) {
+                    tipTitle = IS_HI ? 'बारिश की संभावना' : 'Rain likely';
+                    tipText = IS_HI ? 'कीटनाशक छिड़काव रोकें और कटी हुई फसल को ढक दें।' : 'Hold off on pesticide spraying and cover harvested produce.';
+                } else if (wSpd >= wTh) {
+                    tipTitle = IS_HI ? 'तेज़ हवा की स्थिति' : 'Windy conditions';
+                    tipText = IS_HI ? 'तेज़ हवा से दवा उड़ सकती है — शांत होने तक छिड़काव टालें।' : 'High wind drift risk — delay foliar spray operations until calm.';
+                } else if (hum >= 85) {
+                    tipTitle = IS_HI ? 'अधिक नमी' : 'High humidity';
+                    tipText = IS_HI ? 'पत्तों पर फफूंद या रतुआ रोग की निगरानी रखें।' : 'Monitor crops closely for moisture stress or leaf rust.';
+                }
+                document.getElementById('mwTipTitle').textContent = tipTitle;
+                document.getElementById('mwTipText').textContent = tipText;
+                document.getElementById('mwTipBox').hidden = false;
+
+                var hourly = Array.isArray(data.hourly) ? data.hourly : [];
+                var hStrip = document.getElementById('mwHourlyStrip');
+                hStrip.textContent = '';
+                document.getElementById('mwHourlyPanel').hidden = hourly.length === 0;
+                hourly.slice(0, 24).forEach(function (h, idx) {
+                    var box = el('div', 'mw-hour-item' + (idx === 0 ? ' now' : ''));
+                    var hr = h.displayDateTime && h.displayDateTime.hours;
+                    box.appendChild(el('span', '', formatHourLbl(hr, idx)));
+                    box.appendChild(makeIcon(h.weatherCondition && h.weatherCondition.iconBaseUri, h.weatherCondition && h.weatherCondition.type, h.isDaytime));
+                    box.appendChild(el('strong', '', h.temperature && typeof h.temperature.degrees === 'number' ? Math.round(h.temperature.degrees) + '°' : '—'));
+                    box.appendChild(el('span', 'mw-hour-rain', ((h.precipitation && h.precipitation.probability && h.precipitation.probability.percent) || 0) + '%'));
+                    hStrip.appendChild(box);
+                });
+
+                renderDaily(Array.isArray(data.daily) ? data.daily.slice(0, 7) : []);
+
+                var aq = data.airQuality;
+                var uaqi = aq && aq.indexes && aq.indexes[0];
+                document.getElementById('mwAqiPanel').hidden = !uaqi;
+                if (uaqi) {
+                    document.getElementById('mwAqiName').textContent = uaqi.displayName || (IS_HI ? 'यूनिवर्सल AQI' : 'Universal AQI');
+                    document.getElementById('mwAqiNum').textContent = uaqi.aqiDisplay || uaqi.aqi || '—';
+                    document.getElementById('mwAqiCat').textContent = localizeAqiCat(uaqi.category, uaqi.aqi);
+                    document.getElementById('mwAqiFill').style.width = Math.max(8, Math.min(100, uaqi.aqi || 50)) + '%';
+                    var pm25 = (aq.pollutants || []).find(function (p) { return p.code === 'pm25'; });
+                    document.getElementById('mwPm25').textContent = pm25 && pm25.concentration && pm25.concentration.value !== undefined ? 'PM2.5 ' + pm25.concentration.value.toFixed(1) + ' µg/m³' : '';
+                    document.getElementById('mwAqiAdvice').textContent = localizeAqiAdvice(aq.healthRecommendations && aq.healthRecommendations.generalPopulation, uaqi.aqi);
+                }
+
+                var grid = document.getElementById('mwMetricsGrid');
+                grid.textContent = '';
+                var metrics = [
+                    { l: IS_HI ? 'हवा' : 'Wind', v: Math.round(wSpd) + ' ' + windU, s: localizeWindDir(cur.wind && cur.wind.direction && cur.wind.direction.cardinal) },
+                    { l: IS_HI ? 'नमी' : 'Humidity', v: hum + '%', s: (IS_HI ? 'ओस बिंदु ' : 'Dew pt ') + (cur.dewPoint && typeof cur.dewPoint.degrees === 'number' ? Math.round(cur.dewPoint.degrees) + tSym : '—') },
+                    { l: IS_HI ? 'UV सूचकांक' : 'UV Index', v: typeof cur.uvIndex === 'number' ? String(cur.uvIndex) : '—', s: (IS_HI ? 'बादल ' : 'Cloud ') + (cur.cloudCover !== undefined ? cur.cloudCover + '%' : '—') },
+                    { l: IS_HI ? 'दृश्यता' : 'Visibility', v: cur.visibility && typeof cur.visibility.distance === 'number' ? cur.visibility.distance + ' ' + visU : '—', s: (IS_HI ? 'बारिश ' : 'Rain ') + ((cur.precipitation && cur.precipitation.qpf && cur.precipitation.qpf.quantity) || 0) + ' ' + rainU },
+                    { l: IS_HI ? 'वायु दाब' : 'Pressure', v: cur.airPressure && typeof cur.airPressure.meanSeaLevelMillibars === 'number' ? Math.round(cur.airPressure.meanSeaLevelMillibars) + ' hPa' : '—', s: '' },
+                    { l: IS_HI ? 'महसूस तापमान' : 'Feels Like', v: fl, s: '' }
+                ];
+                metrics.forEach(function (m) {
+                    var c = el('div', 'mw-metric');
+                    c.appendChild(el('div', 'mw-metric-lbl', m.l));
+                    c.appendChild(el('div', 'mw-metric-val', m.v));
+                    if (m.s) c.appendChild(el('div', 'mw-metric-sub', m.s));
+                    grid.appendChild(c);
+                });
+
+                var attribEl = document.getElementById('mwAttrib');
+                if (attribEl) {
+                    if (data.provider === 'open-meteo') {
+                        attribEl.textContent = IS_HI
+                            ? 'Open-Meteo द्वारा संचालित लाइव मौसम, वायु गुणवत्ता और स्थान खोज'
+                            : 'Live weather, air quality & geocoding powered by Open-Meteo';
+                    } else {
+                        attribEl.textContent = IS_HI
+                            ? 'Google Maps Platform द्वारा संचालित लाइव मौसम, वायु गुणवत्ता और स्थान खोज'
+                            : 'Live weather, air quality & geocoding powered by Google Maps Platform';
+                    }
+                }
+
+                document.getElementById('mwLoadingBox').hidden = true;
+                document.getElementById('mwContentBox').hidden = false;
+            }
+            function formatSunClock(raw) {
+                if (!raw) return '—';
+                var m = String(raw).match(/^\d{4}-\d{2}-\d{2}T(\d{2}):(\d{2})$/);
+                if (m) {
+                    var hh = parseInt(m[1], 10);
+                    var mm = m[2];
+                    return ((hh % 12) || 12) + ':' + mm + ' ' + (hh >= 12 ? 'PM' : 'AM');
+                }
+                try {
+                    return new Date(raw).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tzId || undefined });
+                } catch (e) {
+                    return '—';
+                }
+            }
+            var WMO_MAP = {
+                0: ['CLEAR', 'Clear sky', 'साफ़ आकाश'], 1: ['MOSTLY_CLEAR', 'Mainly clear', 'मुख्यतः साफ़'], 2: ['PARTLY_CLOUDY', 'Partly cloudy', 'आंशिक बादल'],
+                3: ['CLOUDY', 'Overcast', 'घने बादल'], 45: ['FOG', 'Fog', 'कोहरा'], 48: ['FOG', 'Rime fog', 'जमने वाला कोहरा'],
+                51: ['LIGHT_RAIN', 'Light drizzle', 'हल्की बूंदाबांदी'], 53: ['DRIZZLE', 'Moderate drizzle', 'मध्यम बूंदाबांदी'], 55: ['DRIZZLE', 'Dense drizzle', 'तेज़ बूंदाबांदी'],
+                61: ['LIGHT_RAIN', 'Light rain', 'हल्की बारिश'], 63: ['RAIN', 'Moderate rain', 'मध्यम बारिश'], 65: ['HEAVY_RAIN', 'Heavy rain', 'तेज़ बारिश'],
+                71: ['SNOW', 'Light snow', 'हल्की बर्फबारी'], 73: ['SNOW', 'Moderate snow', 'मध्यम बर्फबारी'], 75: ['SNOW', 'Heavy snow', 'भारी बर्फबारी'],
+                80: ['RAIN_SHOWERS', 'Light showers', 'हल्की बौछारें'], 81: ['RAIN_SHOWERS', 'Rain showers', 'बारिश की बौछारें'], 82: ['HEAVY_RAIN', 'Heavy showers', 'तेज़ बौछारें'],
+                95: ['THUNDERSTORM', 'Thunderstorm', 'आंधी-तूफ़ान'], 96: ['THUNDERSTORM', 'Thunderstorm with hail', 'ओलों के साथ आंधी-तूफ़ान'], 99: ['THUNDERSTORM', 'Severe thunderstorm', 'भीषण आंधी-तूफ़ान']
+            };
+            function wmoCond(code) {
+                var pair = WMO_MAP[code] || ['PARTLY_CLOUDY', 'Partly cloudy', 'आंशिक बादल'];
+                return { type: pair[0], description: { text: IS_HI ? pair[2] : pair[1] } };
+            }
+            function degToDir(deg) {
+                if (typeof deg !== 'number') return '';
+                var dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+                return dirs[Math.floor((deg + 11.25) / 22.5) % 16];
+            }
+            function safeFetchJson(url) {
+                return fetch(url).then(function (r) {
+                    return r.text().then(function (txt) {
+                        var j = null;
+                        try { j = txt ? JSON.parse(txt) : null; } catch (e) { j = null; }
+                        return { ok: r.ok && j !== null, status: r.status, j: j || {} };
+                    });
+                });
+            }
+            function fetchOpenMeteoClient() {
+                var isImp = units === 'IMPERIAL';
+                var fUrl = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(loc.lat) +
+                    '&longitude=' + encodeURIComponent(loc.lng) +
+                    '&current=temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m' +
+                    '&hourly=temperature_2m,precipitation_probability,weather_code,is_day,visibility' +
+                    '&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,relative_humidity_2m_mean,wind_speed_10m_max' +
+                    '&forecast_days=7&timezone=auto&temperature_unit=' + (isImp ? 'fahrenheit' : 'celsius') +
+                    '&wind_speed_unit=' + (isImp ? 'mph' : 'kmh') + '&precipitation_unit=' + (isImp ? 'inch' : 'mm');
+                var aUrl = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + encodeURIComponent(loc.lat) +
+                    '&longitude=' + encodeURIComponent(loc.lng) + '&current=us_aqi,pm2_5';
+                return Promise.all([
+                    safeFetchJson(fUrl),
+                    safeFetchJson(aUrl).catch(function () { return { ok: false, j: {} }; })
+                ]).then(function (pair) {
+                    var res = pair[0], aqRes = pair[1];
+                    if (!res.ok || !res.j.current) throw new Error('Open-Meteo unavailable');
+                    var d = res.j, cur = d.current, hRaw = d.hourly || {}, hTimes = hRaw.time || [];
+                    var curPrefix = String(cur.time || '').slice(0, 13), sIdx = 0;
+                    for (var i = 0; i < hTimes.length; i++) {
+                        if (String(hTimes[i]).slice(0, 13) >= curPrefix) { sIdx = i; break; }
+                    }
+                    var hourly = [];
+                    for (var j = sIdx; j < Math.min(hTimes.length, sIdx + 24); j++) {
+                        var hr = parseInt(String(hTimes[j]).slice(11, 13), 10);
+                        hourly.push({
+                            interval: { startTime: hTimes[j] },
+                            displayDateTime: { hours: isNaN(hr) ? 0 : hr },
+                            isDaytime: hRaw.is_day ? Boolean(hRaw.is_day[j]) : true,
+                            weatherCondition: wmoCond(hRaw.weather_code ? hRaw.weather_code[j] : 0),
+                            temperature: { degrees: hRaw.temperature_2m ? hRaw.temperature_2m[j] : null },
+                            precipitation: { probability: { percent: hRaw.precipitation_probability ? (hRaw.precipitation_probability[j] || 0) : 0 } }
+                        });
+                    }
+                    var visM = hRaw.visibility && typeof hRaw.visibility[sIdx] === 'number' ? hRaw.visibility[sIdx] : null;
+                    var visDist = visM !== null ? Math.round((isImp ? visM / 1609.34 : visM / 1000) * 10) / 10 : null;
+                    var dRaw = d.daily || {}, dTimes = (dRaw.time || []).slice(0, 7), daily = [];
+                    for (var k = 0; k < dTimes.length; k++) {
+                        var ps = String(dTimes[k]).split('-');
+                        var dc = wmoCond(dRaw.weather_code ? dRaw.weather_code[k] : 0);
+                        var dr = dRaw.precipitation_probability_max ? (dRaw.precipitation_probability_max[k] || 0) : 0;
+                        daily.push({
+                            displayDate: ps.length === 3 ? { year: parseInt(ps[0], 10), month: parseInt(ps[1], 10), day: parseInt(ps[2], 10) } : {},
+                            maxTemperature: { degrees: dRaw.temperature_2m_max ? dRaw.temperature_2m_max[k] : null },
+                            minTemperature: { degrees: dRaw.temperature_2m_min ? dRaw.temperature_2m_min[k] : null },
+                            daytimeForecast: { weatherCondition: dc, relativeHumidity: dRaw.relative_humidity_2m_mean ? dRaw.relative_humidity_2m_mean[k] : null, uvIndex: dRaw.uv_index_max && typeof dRaw.uv_index_max[k] === 'number' ? Math.round(dRaw.uv_index_max[k]) : null, precipitation: { probability: { percent: dr } } },
+                            nighttimeForecast: { weatherCondition: dc, precipitation: { probability: { percent: dr } }, wind: { speed: { value: dRaw.wind_speed_10m_max ? (dRaw.wind_speed_10m_max[k] || 0) : 0 } } },
+                            sunEvents: { sunriseTime: dRaw.sunrise ? dRaw.sunrise[k] : null, sunsetTime: dRaw.sunset ? dRaw.sunset[k] : null }
+                        });
+                    }
+                    var airQuality = null;
+                    if (aqRes.ok && aqRes.j.current && typeof aqRes.j.current.us_aqi === 'number') {
+                        var aqVal = aqRes.j.current.us_aqi, pm = aqRes.j.current.pm2_5;
+                        var cat = aqVal <= 50 ? (IS_HI ? 'अच्छा' : 'Good') : (aqVal <= 100 ? (IS_HI ? 'मध्यम' : 'Moderate') : (aqVal <= 150 ? (IS_HI ? 'संवेदनशील' : 'Sensitive') : (aqVal <= 200 ? (IS_HI ? 'खराब' : 'Unhealthy') : (IS_HI ? 'बहुत खराब' : 'Very Unhealthy'))));
+                        var adv = aqVal <= 50
+                            ? (IS_HI ? 'सामान्य बाहरी खेती के काम के लिए हवा की गुणवत्ता संतोषजनक है।' : 'Air quality is satisfactory for normal outdoor farm work.')
+                            : (aqVal <= 100
+                                ? (IS_HI ? 'हवा की गुणवत्ता सामान्य है; संवेदनशील लोग लंबे समय तक भारी श्रम कम रखें।' : 'Air quality is acceptable; sensitive individuals should limit prolonged heavy exertion.')
+                                : (IS_HI ? 'धूल या धुएं का स्तर अधिक है; खेत में लंबी देर काम करते समय मास्क पहनें।' : 'Elevated dust or smoke levels; consider wearing a mask during long outdoor fieldwork.'));
+                        airQuality = {
+                            indexes: [{ displayName: 'US AQI', aqi: aqVal, aqiDisplay: String(aqVal), category: cat }],
+                            healthRecommendations: { generalPopulation: adv },
+                            pollutants: typeof pm === 'number' ? [{ code: 'pm25', concentration: { value: pm, units: 'µg/m³' } }] : []
+                        };
+                    }
+                    return {
+                        provider: 'open-meteo',
+                        current: {
+                            timeZone: { id: d.timezone || 'UTC' },
+                            isDaytime: Boolean(cur.is_day),
+                            weatherCondition: wmoCond(cur.weather_code),
+                            temperature: { degrees: cur.temperature_2m },
+                            feelsLikeTemperature: { degrees: cur.apparent_temperature },
+                            dewPoint: { degrees: cur.dew_point_2m },
+                            relativeHumidity: cur.relative_humidity_2m,
+                            uvIndex: dRaw.uv_index_max && typeof dRaw.uv_index_max[0] === 'number' ? Math.round(dRaw.uv_index_max[0]) : null,
+                            cloudCover: cur.cloud_cover,
+                            airPressure: { meanSeaLevelMillibars: cur.pressure_msl },
+                            visibility: { distance: visDist },
+                            wind: { speed: { value: cur.wind_speed_10m }, direction: { cardinal: degToDir(cur.wind_direction_10m) } },
+                            precipitation: { probability: { percent: dRaw.precipitation_probability_max ? (dRaw.precipitation_probability_max[0] || 0) : 0 }, qpf: { quantity: cur.precipitation || 0 } }
+                        },
+                        hourly: hourly,
+                        daily: daily,
+                        airQuality: airQuality
+                    };
+                });
+            }
+            var serverWeatherUnavailable = false;
+            function fetchAll() {
+                document.getElementById('mwLocationName').textContent = displayLocName(loc.name);
+                updateSaveIcon();
+                renderSaved();
+                showError('');
+                if (!lastData) {
+                    document.getElementById('mwLoadingBox').hidden = false;
+                    document.getElementById('mwContentBox').hidden = true;
+                }
+                var tryServer = serverWeatherUnavailable
+                    ? Promise.resolve(false)
+                    : safeFetchJson('/api/weather?lat=' + encodeURIComponent(loc.lat) + '&lng=' + encodeURIComponent(loc.lng) + '&units=' + encodeURIComponent(units) + '&lang=' + encodeURIComponent(LANG))
+                        .then(function (res) {
+                            if (res.ok && res.j.current) {
+                                renderAll(res.j);
+                                return true;
+                            }
+                            if (res.j && res.j.quota_exceeded) {
+                                document.getElementById('mwLoadingBox').hidden = true;
+                                showError(res.j.error || (IS_HI ? 'दैनिक मौसम सीमा समाप्त हो गई है। कृपया बाद में पुनः प्रयास करें।' : 'Daily weather quota reached. Please try again later.'));
+                                return true;
+                            }
+                            serverWeatherUnavailable = true;
+                            return false;
+                        })
+                        .catch(function () { serverWeatherUnavailable = true; return false; });
+                tryServer.then(function (handled) {
+                    if (handled) return;
+                    return fetchOpenMeteoClient()
+                        .then(renderAll)
+                        .catch(function () {
+                            document.getElementById('mwLoadingBox').hidden = true;
+                            showError(IS_HI ? 'अभी लाइव मौसम लोड नहीं हो सका। कृपया अपना कनेक्शन जांचें और पुनः प्रयास करें।' : 'Unable to load live weather right now. Please check your connection and try again.');
+                        });
+                });
+            }
+
+            document.getElementById('mwSearchForm').onsubmit = function (e) {
+                e.preventDefault();
+                var q = document.getElementById('mwSearchInput').value.trim();
+                if (!q) return;
+                showError('');
+                function applySearchResult(results) {
+                    var first = results && results[0];
+                    if (!first || !first.location) { showError(IS_HI ? 'कोई मिलता-जुलता स्थान नहीं मिला।' : 'No matching location found.'); return; }
+                    var pa = first.postalAddress || {};
+                    var name = pa.locality ? (pa.administrativeArea ? pa.locality + ', ' + pa.administrativeArea : pa.locality) : (first.formattedAddress || q).split(',').slice(0, 2).join(', ');
+                    loc = { name: name, lat: first.location.latitude, lng: first.location.longitude };
+                    userChangedLoc = true;
+                    document.getElementById('mwSearchInput').value = '';
+                    fetchAll();
+                }
+                function searchOpenMeteo() {
+                    return safeFetchJson('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=1&language=' + encodeURIComponent(LANG) + '&format=json')
+                        .then(function (r) {
+                            if (!r.ok) { showError(IS_HI ? 'अभी वह स्थान खोजा नहीं जा सका।' : 'Unable to search that location right now.'); return; }
+                            var items = (r.j.results || []).map(function (it) {
+                                return {
+                                    location: { latitude: it.latitude, longitude: it.longitude },
+                                    formattedAddress: [it.name, it.admin1, it.country].filter(Boolean).join(', '),
+                                    postalAddress: { locality: it.name, administrativeArea: it.admin1, regionCode: it.country_code }
+                                };
+                            });
+                            applySearchResult(items);
+                        });
+                }
+                if (serverWeatherUnavailable) {
+                    searchOpenMeteo().catch(function () { showError(IS_HI ? 'स्थान खोज से संपर्क नहीं हो सका।' : 'Could not reach location search.'); });
+                    return;
+                }
+                safeFetchJson('/api/weather/geocode?q=' + encodeURIComponent(q) + '&lang=' + encodeURIComponent(LANG))
+                    .then(function (res) {
+                        if (res.ok && res.j.results) { applySearchResult(res.j.results); return; }
+                        serverWeatherUnavailable = true;
+                        return searchOpenMeteo();
+                    })
+                    .catch(function () {
+                        serverWeatherUnavailable = true;
+                        return searchOpenMeteo().catch(function () { showError(IS_HI ? 'स्थान खोज से संपर्क नहीं हो सका।' : 'Could not reach location search.'); });
+                    });
+            };
+
+            function isCoordLabel(name) {
+                return /^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(String(name || '').trim());
+            }
+            function extractGooglePlace(j) {
+                var comps = (j && j.results && j.results[0] && j.results[0].addressComponents) || [];
+                function pick(type) {
+                    var found = comps.find(function (c) { return c.types && c.types.indexOf(type) >= 0; });
+                    return found && found.longText ? found.longText : '';
+                }
+                var city = pick('locality') || pick('sublocality_level_1') || pick('administrative_area_level_3') || pick('administrative_area_level_2');
+                var state = pick('administrative_area_level_1');
+                if (city) return state ? city + ', ' + state : city;
+                if (j && j.results && j.results[0] && j.results[0].formattedAddress) {
+                    return j.results[0].formattedAddress.split(',').slice(0, 2).join(', ');
+                }
+                return '';
+            }
+            function reverseGeocodeClient(lat, lng) {
+                var firstTry = serverWeatherUnavailable
+                    ? Promise.resolve('')
+                    : safeFetchJson('/api/weather/reverse?lat=' + encodeURIComponent(lat) + '&lng=' + encodeURIComponent(lng) + '&lang=' + encodeURIComponent(LANG))
+                        .then(function (r) {
+                            if (!r.ok) { serverWeatherUnavailable = true; return ''; }
+                            var name = extractGooglePlace(r.j);
+                            if (name && !isCoordLabel(name)) return name;
+                            return '';
+                        })
+                        .catch(function () { serverWeatherUnavailable = true; return ''; });
+                return firstTry
+                    .then(function (name) {
+                        if (name) return name;
+                        return safeFetchJson('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng) + '&zoom=14&accept-language=' + encodeURIComponent(LANG))
+                            .then(function (r) {
+                                if (!r.ok) return '';
+                                var a = r.j.address || {};
+                                var place = a.village || a.town || a.city || a.municipality || a.suburb || a.hamlet || a.county || a.state_district || '';
+                                var state = a.state || '';
+                                if (place) return state ? place + ', ' + state : place;
+                                if (r.j.display_name) return String(r.j.display_name).split(',').slice(0, 2).join(', ');
+                                return '';
+                            })
+                            .catch(function () { return ''; });
+                    })
+                    .then(function (name) {
+                        if (name) return name;
+                        return safeFetchJson('https://photon.komoot.io/reverse?lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng) + '&lang=en')
+                            .then(function (r) {
+                                if (!r.ok || !r.j.features || !r.j.features.length) return '';
+                                var p = (r.j.features[0] && r.j.features[0].properties) || {};
+                                var place = p.city || p.town || p.village || p.district || p.county || p.name || '';
+                                var state = p.state || '';
+                                return place ? (state ? place + ', ' + state : place) : '';
+                            })
+                            .catch(function () { return ''; });
+                    })
+                    .then(function (name) {
+                        return name || (lat.toFixed(2) + ', ' + lng.toFixed(2));
+                    });
+            }
+
+            var userChangedLoc = false;
+
+            function autoDetectLocation(silent) {
+                if (!navigator.geolocation) {
+                    if (!silent) showError(IS_HI ? 'इस ब्राउज़र में लोकेशन समर्थित नहीं है।' : 'Location is not supported in this browser.');
+                    return;
+                }
+                if (!silent) {
+                    userChangedLoc = true;
+                    showError('');
+                }
+                navigator.geolocation.getCurrentPosition(function (pos) {
+                    if (silent && userChangedLoc) return;
+                    var lat = pos.coords.latitude, lng = pos.coords.longitude;
+                    reverseGeocodeClient(lat, lng).then(function (name) {
+                        if (silent && userChangedLoc) return;
+                        loc = { name: name, lat: lat, lng: lng };
+                        fetchAll();
+                    });
+                }, function () {
+                    if (!silent) {
+                        showError(IS_HI ? 'लोकेशन अनुमति अस्वीकार की गई। कृपया ऊपर किसी शहर या गाँव को खोजें।' : 'Location permission denied. Search any city or village above instead.');
+                    }
+                }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+            }
+
+            document.getElementById('mwGpsBtn').onclick = function () {
+                autoDetectLocation(false);
+            };
+
+            document.getElementById('mwSaveBtn').onclick = function () {
+                var exists = saved.some(function (s) { return Math.abs(s.lat - loc.lat) < 0.01 && Math.abs(s.lng - loc.lng) < 0.01; });
+                persistSaved(exists ? saved.filter(function (s) { return !(Math.abs(s.lat - loc.lat) < 0.01 && Math.abs(s.lng - loc.lng) < 0.01); }) : [loc].concat(saved));
+                updateSaveIcon();
+            };
+
+            document.getElementById('mwUnitC').onclick = function () {
+                units = 'METRIC';
+                this.classList.add('active');
+                document.getElementById('mwUnitF').classList.remove('active');
+                fetchAll();
+            };
+            document.getElementById('mwUnitF').onclick = function () {
+                units = 'IMPERIAL';
+                this.classList.add('active');
+                document.getElementById('mwUnitC').classList.remove('active');
+                fetchAll();
+            };
+            document.getElementById('mwRefreshBtn').onclick = fetchAll;
+            document.getElementById('mwRetryBtn').onclick = fetchAll;
+
+            tickClock();
+            setInterval(tickClock, 15000);
+            fetchAll();
+            autoDetectLocation(true);
+            saved.forEach(function (s, i) {
+                if (isCoordLabel(s.name)) {
+                    reverseGeocodeClient(s.lat, s.lng).then(function (resolved) {
+                        if (resolved && !isCoordLabel(resolved)) {
+                            saved[i] = { name: resolved, lat: s.lat, lng: s.lng };
+                            persistSaved(saved);
+                            if (Math.abs(loc.lat - s.lat) < 0.01 && Math.abs(loc.lng - s.lng) < 0.01) {
+                                loc = saved[i];
+                                document.getElementById('mwLocationName').textContent = displayLocName(loc.name);
+                            }
+                        }
+                    });
+                }
+            });
+        })();
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('/sw.js').catch(function () {});
+            });
+        }
+    </script>
+</body>
+</html>
